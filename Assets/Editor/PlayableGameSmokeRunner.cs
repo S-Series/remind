@@ -42,8 +42,9 @@ public static class PlayableGameSmokeRunner
         EffectSelect, EffectStart, EffectError, EffectReturned,
         ComponentSelect, ComponentStart, ComponentError, ComponentReturned
     }
-    private static readonly string[] SongIds = { "designant", "i" };
-    private static readonly string[] SongTitles = { "Designant", "I" };
+    private const string MaskedSongId = "designant";
+    private static readonly string[] SongIds = { "i" };
+    private static readonly string[] SongTitles = { "I" };
     private static readonly string[] TemporaryScreens =
         { "ReMind" };
     private static readonly bool[] checkedPauseResume = new bool[SongIds.Length];
@@ -408,7 +409,7 @@ public static class PlayableGameSmokeRunner
                 if (checkingFailedResult)
                 {
                     TMP_Text caption = (TMP_Text)typeof(ResultScenePresenter)
-                        .GetField("rankCaption", BindingFlags.Instance |
+                        .GetField("clearTypeValue", BindingFlags.Instance |
                             BindingFlags.NonPublic).GetValue(result);
                     if (!caption || caption.text != "FAILED")
                         throw new InvalidOperationException(
@@ -461,10 +462,10 @@ public static class PlayableGameSmokeRunner
                 GameObject rewardPanel = (GameObject)typeof(ResultScenePresenter)
                     .GetField("rewardSection", BindingFlags.Instance |
                         BindingFlags.NonPublic).GetValue(result);
-                TMP_Text rankCaption = (TMP_Text)typeof(ResultScenePresenter)
-                    .GetField("rankCaption", BindingFlags.Instance |
+                TMP_Text clearType = (TMP_Text)typeof(ResultScenePresenter)
+                    .GetField("clearTypeValue", BindingFlags.Instance |
                         BindingFlags.NonPublic).GetValue(result);
-                if (!rankCaption || rankCaption.text != "AUTO PLAY" ||
+                if (!clearType || clearType.text != "AUTO PLAY" ||
                     AppRoot.Current.LastResultWasFirstClear ||
                     AppRoot.Current.LastResultIsNewRecord ||
                     !progressPanel ||
@@ -883,6 +884,7 @@ public static class PlayableGameSmokeRunner
                     MusicSelectController).GetField("tracks",
                     BindingFlags.Instance | BindingFlags.NonPublic)
                     .GetValue(selection);
+                if (songIndex == 0) AssertMaskedSongBlocked(selection, rows);
                 int trackIndex = Array.FindIndex(rows,
                     row => row.MusicId == SongIds[songIndex]);
                 if (trackIndex < 0)
@@ -891,6 +893,12 @@ public static class PlayableGameSmokeRunner
                         SongIds[songIndex]);
                 selection.SelectTrack(trackIndex);
                 selection.SetDifficulty(2);
+                if (rows[trackIndex].Access.IsMasked ||
+                    !rows[trackIndex].GetDifficultyAccess("hard").CanPlay ||
+                    rows[trackIndex].DifficultyId != "hard" ||
+                    !rows[trackIndex].PreviewAudio)
+                    throw new InvalidOperationException(
+                        "The public smoke song is not available at Hard with preview audio.");
                 typeof(MusicSelectController).GetMethod("StartPreview",
                     BindingFlags.Instance | BindingFlags.NonPublic)
                     .Invoke(selection, new object[] { rows[trackIndex] });
@@ -1180,6 +1188,62 @@ public static class PlayableGameSmokeRunner
         gameEntryPlayback.PlaybackStarted += CaptureGameEntryStart;
     }
 
+    private static void AssertMaskedSongBlocked(MusicSelectController selection,
+        MusicTrackRow[] rows)
+    {
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        int index = Array.FindIndex(rows, row => row.MusicId == MaskedSongId);
+        if (index < 0)
+            throw new InvalidOperationException("The Masked smoke song is missing.");
+        MusicTrackRow track = rows[index];
+        track.RefreshAccess();
+        SongAccessPolicy access = track.GetDifficultyAccess(track.DifficultyId);
+        if (track.HasSongError || track.Content.HiddenType != SongHiddenType.Masked ||
+            !track.Access.IsVisible || !track.Access.IsMasked ||
+            !access.NeedsUnlock || access.CanPlay)
+            throw new InvalidOperationException(
+                "The fresh smoke player must see the Masked song without play access.");
+
+        bool hadSelection = AppRoot.Current.TryGetSelectedSong(
+            out AppRoot.SongSelection previousSelection);
+        string path = SessionState.GetString(DataPathKey, string.Empty);
+        string savedPlayer = File.ReadAllText(path);
+        selection.SelectTrack(index);
+        if ((int)typeof(MusicSelectController).GetField("selected", hidden)
+                .GetValue(selection) != index)
+            throw new InvalidOperationException("The Masked row could not be selected.");
+        typeof(MusicSelectController).GetMethod("StartPreview", hidden)
+            .Invoke(selection, new object[] { track });
+        AudioSource preview = (AudioSource)typeof(MusicSelectController)
+            .GetField("previewAudioSource", hidden).GetValue(selection);
+        float previewVolume = (float)typeof(MusicSelectController)
+            .GetField("previewTargetVolume", hidden).GetValue(selection);
+        if (track.PreviewAudio || !preview || preview.clip ||
+            preview.isPlaying || previewVolume != 0f)
+            throw new InvalidOperationException("The Masked song played preview audio.");
+
+        bool loggedHint = false;
+        Application.LogCallback captureHint = (message, stackTrace, type) =>
+        {
+            if (type == LogType.Log && message == "이용 안내: 아직 해금되지 않은 난이도입니다.")
+                loggedHint = true;
+        };
+        Application.logMessageReceived += captureHint;
+        try { selection.PlaySelectedSong(); }
+        finally { Application.logMessageReceived -= captureHint; }
+        bool hasSelection = AppRoot.Current.TryGetSelectedSong(
+            out AppRoot.SongSelection currentSelection);
+        if (!loggedHint || preview.clip || preview.isPlaying || AppRoot.Current.IsTransitioning ||
+            SceneManager.GetActiveScene().name != "MusicSelect" ||
+            hasSelection != hadSelection || hadSelection &&
+            (currentSelection.MusicId != previousSelection.MusicId ||
+             currentSelection.DifficultyId != previousSelection.DifficultyId) ||
+            File.ReadAllText(path) != savedPlayer)
+            throw new InvalidOperationException(
+                "The Masked play action did not block entry without changing selection or save.");
+        Debug.Log("GAME_MASKED_ACCESS_SMOKE_PASSED " + MaskedSongId);
+    }
+
     private static void CaptureGameEntryStart(double songTimeMs)
     {
         gameEntryStartCount++;
@@ -1271,7 +1335,7 @@ public static class PlayableGameSmokeRunner
                 .FindFirstObjectByType<ResultScenePresenter>();
             if (!presenter) return;
             TMP_Text caption = (TMP_Text)typeof(ResultScenePresenter)
-                .GetField("rankCaption", BindingFlags.Instance |
+                .GetField("clearTypeValue", BindingFlags.Instance |
                     BindingFlags.NonPublic).GetValue(presenter);
             if (!caption || string.IsNullOrEmpty(caption.text)) return;
             if (caption.text != "FAILED" || hardResult == null ||
@@ -1790,7 +1854,7 @@ public static class PlayableGameSmokeRunner
     private static void AssertHardContinuesPlaying(GameFlowController flow)
     {
         GameObject playCanvas = GameObject.Find("Play Canvas");
-        GameObject score = GameObject.Find("Score");
+        TMP_Text score = GameObject.Find("Score Num Text")?.GetComponent<TMP_Text>();
         GameObject error = (GameObject)typeof(GameFlowController).GetField(
             "errorPanel", BindingFlags.Instance | BindingFlags.NonPublic)
             .GetValue(flow);
@@ -1798,14 +1862,14 @@ public static class PlayableGameSmokeRunner
             "startNotice", BindingFlags.Instance | BindingFlags.NonPublic)
             .GetValue(flow);
         if (!playCanvas || !playCanvas.activeInHierarchy || !score ||
-            !score.activeInHierarchy || error && error.activeInHierarchy ||
+            !score.isActiveAndEnabled || error && error.activeInHierarchy ||
             string.IsNullOrWhiteSpace(flow.LastStartError) || !notice ||
             !notice.gameObject.activeInHierarchy ||
             notice.text != flow.LastStartError)
             throw new InvalidOperationException(
                 "A rejected Retry hid playback or its start notice. " +
                 "playCanvas=" + (playCanvas ? playCanvas.activeInHierarchy :
-                    false) + ", score=" + (score ? score.activeInHierarchy :
+                    false) + ", score=" + (score ? score.isActiveAndEnabled :
                     false) +
                 ", error=" + (error ? error.activeInHierarchy : false) +
                 ", lastError='" + flow.LastStartError +

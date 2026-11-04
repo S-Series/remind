@@ -1,5 +1,6 @@
 using UnityEngine;
 using REmind.Common.UI;
+using TMPro;
 
 namespace REmind.Gameplay.Demo
 {
@@ -8,7 +9,12 @@ namespace REmind.Gameplay.Demo
     public sealed class HomeMenuActions : MonoBehaviour
     {
         [SerializeField] private MenuNavigationController navigation;
-        public void OpenStory() => AppRoot.NavigateToScene("Story");
+        [SerializeField] private TMP_Text storyStatus;
+
+        public void OpenStory()
+        {
+            if (storyStatus) storyStatus.text = "추후 공개됩니다.";
+        }
 
         public void OpenMusic() => AppRoot.NavigateToScene("MusicSelect");
 

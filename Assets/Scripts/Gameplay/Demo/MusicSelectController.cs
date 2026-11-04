@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -18,6 +17,7 @@ namespace REmind.Gameplay.Demo
         {
             public RectTransform holder;
             public Image ring;
+            public GameObject selected;
             public TMP_Text level;
             public TMP_Text caption;
             [NonSerialized] public Button button;
@@ -31,27 +31,22 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private Sprite categoryNormalSprite;
         [SerializeField] private Sprite categorySelectedSprite;
         [SerializeField] private DifficultySlot[] difficultySlots;
-        [SerializeField] private Sprite difficultyNormalSprite;
-        [SerializeField] private Sprite difficultySelectedSprite;
+        [SerializeField] private GameNoticePopupController noticePopup;
         [Header("Selection Presentation")]
         [SerializeField] private AudioSource previewAudioSource;
         [SerializeField, Min(0.01f)] private float previewFadeSeconds = 0.35f;
-        [SerializeField] private RectTransform jacketContainer;
-        [SerializeField] private CanvasGroup jacketCanvasGroup;
         [SerializeField, Min(0.01f)] private float listTransitionSeconds = 0.25f;
-        [SerializeField, Min(0.01f)] private float jacketFadeSeconds = 0.16f;
         [SerializeField] private TMP_Text selectedTitle;
         [SerializeField] private TMP_Text selectedArtist;
         [SerializeField] private TMP_Text selectedBestScore;
-        [SerializeField] private TMP_Text artworkCaption;
-        [SerializeField] private Image selectedArtwork;
         [SerializeField] private GameObject[] categoryIndicators;
-        [SerializeField] private TMP_Text sortLabel;
-        [SerializeField] private TMP_Text filterLabel;
-        [SerializeField] private GameObject playNotice;
-        [SerializeField] private TMP_Text playErrorLabel;
         [SerializeField] private Color optionNormal = new(0.05f, 0.08f, 0.17f, 0.78f);
         [SerializeField] private Color optionSelected = new(0.20f, 0.29f, 0.47f, 0.98f);
+        [Header("Jacket 3D")]
+        [SerializeField] private MeshRenderer jacket3DRenderer;
+        [SerializeField] private Texture2D defaultJacket;
+        [SerializeField] private Texture2D hiddenJacket;
+        [SerializeField] private Animator jacket3DAnimator;
 
         private MusicTrackRow[] tracks = Array.Empty<MusicTrackRow>();
         private readonly List<int> visibleOrder = new();
@@ -61,12 +56,10 @@ namespace REmind.Gameplay.Demo
         private int levelFilter;
         private int sort;
         private int presentedTrack = -1;
-        private Sprite presentedArtwork;
+        private Texture presentedArtwork;
+        private bool presentedMasked;
+        private string presentedMusicId;
         private AudioClip presentedPreview;
-        private TMP_Text noticeTitle;
-        private GameObject noticePreviousSelection;
-        private readonly List<Selectable> noticeBlockedControls = new();
-        private bool IsNoticeOpen => playNotice && playNotice.activeSelf;
         private int presentedPosition = -1;
         private int previewStartSample;
         private int previewEndSample;
@@ -74,26 +67,24 @@ namespace REmind.Gameplay.Demo
         private float rowSpacing;
         private Vector2 rowBasePosition;
         private Vector2 listRestPosition;
-        private Vector2 jacketRestPosition;
-        private Vector3 jacketRestScale;
         private Coroutine listTransition;
-        private Coroutine jacketTransition;
+        private Material jacket3DMaterial;
+        private Material jacket3DSourceMaterial;
+        private static readonly int JacketTopMap = Shader.PropertyToID("_TopMap");
+        private static readonly int JacketPlayTrigger = Animator.StringToHash("Play");
         private static readonly string[] Filters = { "모두", "Lv.8 이하", "Lv.10 이하", "Lv.11 이상" };
         private static readonly string[] Sorts = { "기본", "제목", "레벨" };
+        private bool NoticeBlocksInput => noticePopup && noticePopup.BlocksInput;
 
         private void Awake()
         {
+            SetArtwork(null);
             if (trackContainer) listRestPosition = trackContainer.anchoredPosition;
             if (trackPrefab && trackPrefab.transform is RectTransform prefabRect)
             {
                 rowSpacing = Mathf.Max(1f,
                     prefabRect.rect.height * Mathf.Abs(prefabRect.localScale.y));
                 rowBasePosition = prefabRect.anchoredPosition;
-            }
-            if (jacketContainer)
-            {
-                jacketRestPosition = jacketContainer.anchoredPosition;
-                jacketRestScale = jacketContainer.localScale;
             }
             if (previewAudioSource)
             {
@@ -126,7 +117,6 @@ namespace REmind.Gameplay.Demo
 
         private void Start()
         {
-            if (playNotice) playNotice.SetActive(false);
             if (AppRoot.Current && AppRoot.Current.TryGetSelectedSong(
                     out AppRoot.SongSelection previous))
             {
@@ -148,6 +138,7 @@ namespace REmind.Gameplay.Demo
                     }
             }
             SelectUnlockedDifficultyIfNeeded();
+            presentedMusicId = null;
             Refresh();
         }
 
@@ -158,16 +149,16 @@ namespace REmind.Gameplay.Demo
 
         private void Update()
         {
-            if (AppRoot.Current && AppRoot.Current.IsTransitioning) return;
             UpdatePreviewLoop();
+            if (NoticeBlocksInput) return;
+            if (AppRoot.Current && AppRoot.Current.IsTransitioning) return;
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
-                if (playNotice.activeSelf) CloseNotice(); else Back();
+                Back();
                 return;
             }
-            if (playNotice.activeSelf) return;
             if (keyboard.rKey.wasPressedThisFrame) CycleSort();
             if (keyboard.tKey.wasPressedThisFrame) CycleLevelFilter();
             if (keyboard.qKey.wasPressedThisFrame) SetCategory((category + 4) % 5);
@@ -180,26 +171,21 @@ namespace REmind.Gameplay.Demo
 
         private void OnDisable()
         {
-            if (playNotice) playNotice.SetActive(false);
-            ReleaseNoticeFocus();
+            if (noticePopup && noticePopup.IsOpen) noticePopup.gameObject.SetActive(false);
             StopPreview();
             if (listTransition != null) StopCoroutine(listTransition);
-            if (jacketTransition != null) StopCoroutine(jacketTransition);
-            listTransition = jacketTransition = null;
+            listTransition = null;
             presentedTrack = presentedPosition = -1;
             presentedArtwork = null;
+            presentedMasked = false;
+            presentedMusicId = null;
+            SetArtwork(null);
             if (trackContainer) trackContainer.anchoredPosition = listRestPosition;
-            if (jacketContainer)
-            {
-                jacketContainer.anchoredPosition = jacketRestPosition;
-                jacketContainer.localScale = jacketRestScale;
-            }
-            if (jacketCanvasGroup) jacketCanvasGroup.alpha = 1f;
         }
 
         public void SelectTrack(int index)
         {
-            if (playNotice && playNotice.activeSelf) return;
+            if (NoticeBlocksInput) return;
             if (index < 0 || index >= tracks.Length || !tracks[index].gameObject.activeInHierarchy) return;
             selected = index;
             SelectUnlockedDifficultyIfNeeded();
@@ -209,7 +195,7 @@ namespace REmind.Gameplay.Demo
 
         private void MoveSelection(int direction)
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             if (visibleOrder.Count == 0) return;
             int position = visibleOrder.IndexOf(selected);
             selected = visibleOrder[Mathf.Clamp(position + direction, 0, visibleOrder.Count - 1)];
@@ -220,7 +206,7 @@ namespace REmind.Gameplay.Demo
 
         private void MoveDifficulty(int direction)
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             if (selected < 0 || selected >= tracks.Length) return;
             for (int step = 1; step <= MusicDifficultySlots.Count; step++)
             {
@@ -308,13 +294,13 @@ namespace REmind.Gameplay.Demo
 
         public void SetCategory(int index)
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             category = Mathf.Clamp(index, 0, 4);
             Refresh();
         }
         public void SetDifficulty(int index)
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             if (selected < 0 || selected >= tracks.Length) return;
             string id = MusicDifficultySlots.GetId(tracks[selected].Difficulties, index);
             if (id == null || !tracks[selected].TryGetLevel(id, out _)) return;
@@ -323,19 +309,21 @@ namespace REmind.Gameplay.Demo
         }
         public void CycleSort()
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             sort = (sort + 1) % Sorts.Length;
             Refresh();
+            Debug.Log("Music Select 정렬: " + Sorts[sort], this);
         }
         public void CycleLevelFilter()
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             levelFilter = (levelFilter + 1) % Filters.Length;
             Refresh();
+            Debug.Log("Music Select 레벨 필터: " + Filters[levelFilter], this);
         }
         public void ToggleFavorite()
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             if (tracks.Length == 0 || !tracks[selected].gameObject.activeInHierarchy) return;
             if (AppRoot.Current &&
                 !string.IsNullOrEmpty(AppRoot.Current.PlayerDataError))
@@ -351,7 +339,7 @@ namespace REmind.Gameplay.Demo
         }
         public void PlaySelectedSong()
         {
-            if (playNotice && playNotice.activeSelf) return;
+            if (NoticeBlocksInput) return;
             if (selected < 0 || selected >= tracks.Length ||
                 !tracks[selected].gameObject.activeInHierarchy) return;
 
@@ -369,7 +357,8 @@ namespace REmind.Gameplay.Demo
             }
             if (!AppRoot.Current)
             {
-                Debug.LogError("Start the Game from Bootstrap to keep the selected song.", this);
+                Debug.LogError("Cannot start gameplay: AppRoot is missing. Start from Bootstrap.", this);
+                ShowPlayError("게임을 초기화하지 못했습니다. 게임을 다시 실행해주세요.");
                 return;
             }
             if (AppRoot.Current.IsTransitioning) return;
@@ -379,15 +368,13 @@ namespace REmind.Gameplay.Demo
                 ShowPlayError(error);
                 return;
             }
-            StopPreview();
             if (!AppRoot.Current.TryStartSelectedGame())
-                Debug.LogError("Music Selected transition is not configured.", this);
+                ShowPlayError("게임 시작 전환을 준비할 수 없습니다.");
         }
         private void ShowPlayError(string error)
         {
-            Debug.LogError("Cannot update player selection: " + error,
-                this);
-            ShowNotice(error);
+            ShowNotice(string.IsNullOrWhiteSpace(error)
+                ? "게임을 시작할 수 없습니다." : error, "시작 오류");
         }
 
         private void ShowSelectedPuzzleHint()
@@ -401,60 +388,13 @@ namespace REmind.Gameplay.Demo
         private void ShowNotice(string message, string title = "안내")
         {
             StopPreview();
-            if (!IsNoticeOpen && playNotice)
-            {
-                noticePreviousSelection = EventSystem.current?.currentSelectedGameObject;
-                Canvas canvas = playNotice.GetComponentInParent<Canvas>();
-                if (canvas)
-                    foreach (Selectable control in canvas.GetComponentsInChildren<Selectable>(true))
-                        if (!control.transform.IsChildOf(playNotice.transform) && control.interactable)
-                        {
-                            noticeBlockedControls.Add(control);
-                            control.interactable = false;
-                        }
-            }
-            if (!noticeTitle && playNotice)
-            {
-                Transform heading = playNotice.transform.Find("Notice Window/Notice Title");
-                if (heading) noticeTitle = heading.GetComponent<TMP_Text>();
-            }
-            if (noticeTitle) noticeTitle.text = title;
-            if (!playErrorLabel && playNotice)
-            {
-                Transform body = playNotice.transform.Find(
-                    "Notice Window/Notice Body");
-                if (body) playErrorLabel = body.GetComponent<TMP_Text>();
-            }
-            if (playErrorLabel) playErrorLabel.text = message;
-            if (playNotice) playNotice.SetActive(true);
-            Button closeButton = playNotice ? playNotice.GetComponentInChildren<Button>(true) : null;
-            if (closeButton)
-            {
-                closeButton.navigation = new Navigation { mode = Navigation.Mode.None };
-                EventSystem.current?.SetSelectedGameObject(closeButton.gameObject);
-            }
-        }
-        public void CloseNotice()
-        {
-            if (playNotice) playNotice.SetActive(false);
-            ReleaseNoticeFocus();
-            if (selected >= 0 && selected < tracks.Length &&
-                tracks[selected].gameObject.activeInHierarchy)
-                StartPreview(tracks[selected]);
+            if (noticePopup) noticePopup.Show(title, message);
+            else Debug.LogError("Music Select notice popup is not configured: " + title, this);
         }
 
-        private void ReleaseNoticeFocus()
-        {
-            foreach (Selectable control in noticeBlockedControls)
-                if (control) control.interactable = true;
-            noticeBlockedControls.Clear();
-            if (noticePreviousSelection && noticePreviousSelection.activeInHierarchy)
-                EventSystem.current?.SetSelectedGameObject(noticePreviousSelection);
-            noticePreviousSelection = null;
-        }
         public void Back()
         {
-            if (IsNoticeOpen) return;
+            if (NoticeBlocksInput) return;
             if (AppRoot.Current && AppRoot.Current.IsTransitioning) return;
             AppRoot.NavigateToScene("Home");
         }
@@ -462,7 +402,6 @@ namespace REmind.Gameplay.Demo
         private void StartPreview(MusicTrackRow track)
         {
             StopPreview();
-            if (IsNoticeOpen) return;
             presentedPreview = track.PreviewAudio;
             if (!previewAudioSource || !track.PreviewAudio) return;
             AudioClip clip = track.PreviewAudio;
@@ -524,13 +463,50 @@ namespace REmind.Gameplay.Demo
 
         private void SetArtwork(MusicTrackRow track)
         {
-            if (selectedArtwork)
+            SetJacket3DArtwork(GetJacketTexture(track));
+        }
+
+        private Texture GetJacketTexture(MusicTrackRow track)
+        {
+            if (!track) return null;
+            if (track.Access.IsMasked) return hiddenJacket;
+            return track.Artwork ? track.Artwork.texture : defaultJacket;
+        }
+
+        private void SetJacket3DArtwork(Texture artwork)
+        {
+            if (!jacket3DRenderer) return;
+            jacket3DRenderer.enabled = artwork != null;
+            if (!jacket3DMaterial)
             {
-                selectedArtwork.sprite = track?.Artwork;
-                selectedArtwork.enabled = track?.Artwork != null;
+                jacket3DSourceMaterial = jacket3DRenderer.sharedMaterial;
+                if (!jacket3DSourceMaterial || !jacket3DSourceMaterial.HasProperty(JacketTopMap)) return;
+                jacket3DMaterial = new Material(jacket3DSourceMaterial);
+                jacket3DRenderer.sharedMaterial = jacket3DMaterial;
+                // Drop this controller's old texture override when scripts reload during play.
+                jacket3DRenderer.SetPropertyBlock(null);
             }
-            if (artworkCaption) artworkCaption.text = track == null
-                ? "JACKET ART" : track.Title + "    /    ReMind";
+            jacket3DMaterial.SetTexture(JacketTopMap, artwork ? artwork : Texture2D.blackTexture);
+        }
+
+        private void PlayJacketAnimation()
+        {
+            if (!jacket3DAnimator || !jacket3DAnimator.isActiveAndEnabled ||
+                !jacket3DAnimator.runtimeAnimatorController) return;
+            foreach (AnimatorControllerParameter parameter in jacket3DAnimator.parameters)
+                if (parameter.nameHash == JacketPlayTrigger && parameter.type == AnimatorControllerParameterType.Trigger)
+                {
+                    jacket3DAnimator.SetTrigger(JacketPlayTrigger);
+                    return;
+                }
+        }
+
+        private void OnDestroy()
+        {
+            if (!jacket3DMaterial) return;
+            if (jacket3DRenderer && jacket3DRenderer.sharedMaterial == jacket3DMaterial)
+                jacket3DRenderer.sharedMaterial = jacket3DSourceMaterial;
+            Destroy(jacket3DMaterial);
         }
 
         private IEnumerator AnimateList(int indexDelta)
@@ -550,46 +526,6 @@ namespace REmind.Gameplay.Demo
             }
             trackContainer.anchoredPosition = listRestPosition;
             listTransition = null;
-        }
-
-        private IEnumerator AnimateJacket(MusicTrackRow track)
-        {
-            if (!jacketCanvasGroup || !jacketContainer)
-            {
-                SetArtwork(track);
-                yield break;
-            }
-            float fromAlpha = jacketCanvasGroup.alpha;
-            Vector3 fromScale = jacketContainer.localScale;
-            Vector2 fromPosition = jacketContainer.anchoredPosition;
-            Vector3 smallScale = jacketRestScale * 0.94f;
-            Vector2 smallPosition = jacketRestPosition + new Vector2(
-                jacketContainer.rect.width * 0.03f, -jacketContainer.rect.height * 0.03f);
-            float elapsed = 0f;
-            while (elapsed < jacketFadeSeconds)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / jacketFadeSeconds);
-                jacketCanvasGroup.alpha = Mathf.Lerp(fromAlpha, 0f, t);
-                jacketContainer.localScale = Vector3.Lerp(fromScale, smallScale, t);
-                jacketContainer.anchoredPosition = Vector2.Lerp(fromPosition, smallPosition, t);
-                yield return null;
-            }
-            SetArtwork(track);
-            elapsed = 0f;
-            while (elapsed < jacketFadeSeconds)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / jacketFadeSeconds);
-                jacketCanvasGroup.alpha = t;
-                jacketContainer.localScale = Vector3.Lerp(smallScale, jacketRestScale, t);
-                jacketContainer.anchoredPosition = Vector2.Lerp(smallPosition, jacketRestPosition, t);
-                yield return null;
-            }
-            jacketCanvasGroup.alpha = 1f;
-            jacketContainer.anchoredPosition = jacketRestPosition;
-            jacketContainer.localScale = jacketRestScale;
-            jacketTransition = null;
         }
 
         private bool Matches(MusicTrackRow row)
@@ -673,16 +609,10 @@ namespace REmind.Gameplay.Demo
                 presentedTrack = -1;
                 presentedPosition = -1;
                 presentedArtwork = null;
+                presentedMasked = false;
                 StopPreview();
                 if (listTransition != null) StopCoroutine(listTransition);
-                if (jacketTransition != null) StopCoroutine(jacketTransition);
                 if (trackContainer) trackContainer.anchoredPosition = listRestPosition;
-                if (jacketContainer)
-                {
-                    jacketContainer.anchoredPosition = jacketRestPosition;
-                    jacketContainer.localScale = jacketRestScale;
-                }
-                if (jacketCanvasGroup) jacketCanvasGroup.alpha = 1f;
                 selectedTitle.text = "표시할 곡이 없습니다";
                 selectedArtist.text = "다른 분류를 선택하세요";
                 selectedBestScore.text = "0";
@@ -692,12 +622,7 @@ namespace REmind.Gameplay.Demo
             {
                 if (!tracks[selected].gameObject.activeSelf) selected = first;
                 var track = tracks[selected];
-                if (track.Access.IsMasked)
-                {
-                    if (jacketTransition != null) StopCoroutine(jacketTransition);
-                    jacketTransition = null;
-                    SetArtwork(track);
-                }
+                Texture artwork = GetJacketTexture(track);
                 if (presentedTrack != selected)
                 {
                     if (presentedTrack < 0) SetArtwork(track);
@@ -705,25 +630,27 @@ namespace REmind.Gameplay.Demo
                     {
                         if (listTransition != null) StopCoroutine(listTransition);
                         listTransition = StartCoroutine(AnimateList(selectedPosition - presentedPosition));
-                        if (jacketTransition != null) StopCoroutine(jacketTransition);
-                        jacketTransition = StartCoroutine(AnimateJacket(track));
+                        SetArtwork(track);
                     }
                     StartPreview(track);
                     presentedTrack = selected;
-                    presentedArtwork = track.Artwork;
+                    presentedArtwork = artwork;
+                    presentedMasked = track.Access.IsMasked;
                 }
-                else if (presentedArtwork != track.Artwork)
+                else if (presentedArtwork != artwork || presentedMasked != track.Access.IsMasked)
                 {
-                    if (jacketTransition != null) StopCoroutine(jacketTransition);
-                    jacketTransition = StartCoroutine(AnimateJacket(track));
-                    presentedArtwork = track.Artwork;
+                    SetArtwork(track);
+                    presentedArtwork = artwork;
+                    presentedMasked = track.Access.IsMasked;
                 }
+                if (presentedMusicId != null && !string.Equals(presentedMusicId, track.MusicId, StringComparison.Ordinal))
+                    PlayJacketAnimation();
+                presentedMusicId = track.MusicId;
                 presentedPosition = selectedPosition;
                 selectedTitle.text = track.Title;
                 selectedArtist.text = track.Artist;
                 selectedBestScore.text = track.BestScore;
-                if (!(playNotice && playNotice.activeSelf) &&
-                    presentedPreview != track.PreviewAudio)
+                if (presentedPreview != track.PreviewAudio)
                     StartPreview(track);
             }
             for (int i = 0; i < tracks.Length; i++)
@@ -749,6 +676,7 @@ namespace REmind.Gameplay.Demo
                 int chartLevel = 0;
                 bool available = id != null && tracks[selected].TryGetLevel(id, out chartLevel);
                 if (slot.button) slot.button.interactable = available;
+                if (slot.selected) slot.selected.SetActive(available && i == selectedDifficulty);
                 if (slot.level)
                     slot.level.text = available && chartLevel > 0 ? chartLevel.ToString() : "-";
                 if (slot.caption)
@@ -758,15 +686,8 @@ namespace REmind.Gameplay.Demo
                               ? " · 잠김" : string.Empty)
                         : id?.ToUpperInvariant() ?? "—";
                 if (slot.ring)
-                {
-                    if (difficultyNormalSprite && difficultySelectedSprite)
-                        slot.ring.sprite = available && i == selectedDifficulty
-                            ? difficultySelectedSprite : difficultyNormalSprite;
                     slot.ring.color = available ? Color.white : new Color(1f, 1f, 1f, 0.28f);
-                }
             }
-            sortLabel.text = "R  정렬: " + Sorts[sort];
-            filterLabel.text = "T  난이도: " + Filters[levelFilter];
         }
     }
 }

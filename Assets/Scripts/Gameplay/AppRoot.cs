@@ -412,10 +412,11 @@ namespace REmind.Gameplay
                 result.DifficultyId, out ChartProgressSnapshot previous) &&
                 previous.Cleared;
             bool newRecord = playerData.RecordAndSaveResult(result,
-                result.AttemptStart?.UnlockTargetMusicId, itemCatalog);
+                result.AttemptStart?.UnlockTargetMusicId, itemCatalog,
+                out bool applied);
             activeAttempt = null;
             pendingResult = result;
-            LastResultWasFirstClear = result.IsCleared && !result.IsFailed &&
+            LastResultWasFirstClear = applied && result.IsCleared && !result.IsFailed &&
                 !previouslyCleared;
             LastResultIsNewRecord = newRecord;
         }

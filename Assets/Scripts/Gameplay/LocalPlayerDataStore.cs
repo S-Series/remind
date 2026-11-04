@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
 using System.Text;
 using REmind.Charting;
 using REmind.Gameplay.Items;
@@ -42,13 +43,14 @@ namespace REmind.Gameplay
         [Serializable]
         private sealed class SaveDocument
         {
-            public int version = 5;
+            public int version = 6;
             public List<ChartRecord> charts = new List<ChartRecord>();
             public List<string> favoriteMusicIds = new List<string>();
             public List<string> ownedCharacterIds = new List<string>();
             public string equippedCharacterId;
             public List<SongAccessRecord> songAccess = new List<SongAccessRecord>();
             public List<ItemRecord> inventory = new List<ItemRecord>();
+            public List<SettlementReceipt> settlements = new List<SettlementReceipt>();
         }
 
         // JsonUtility normalizes missing/null lists to empty lists, hiding damaged saves.
@@ -61,6 +63,7 @@ namespace REmind.Gameplay
             [DataMember] public object[] ownedCharacterIds;
             [DataMember] public SongAccessProbe[] songAccess;
             [DataMember] public ItemProbe[] inventory;
+            [DataMember] public SettlementReceiptProbe[] settlements;
         }
 
         [DataContract]
@@ -74,6 +77,24 @@ namespace REmind.Gameplay
         {
             [DataMember] public string itemId;
             [DataMember] public long? quantity;
+        }
+
+        [DataContract]
+        private sealed class SettlementReceiptProbe
+        {
+            [DataMember] public string attemptId;
+            [DataMember] public string musicId;
+            [DataMember] public string difficultyId;
+            [DataMember] public string resultHash;
+        }
+
+        [Serializable]
+        private sealed class SettlementReceipt
+        {
+            public string attemptId;
+            public string musicId;
+            public string difficultyId;
+            public string resultHash;
         }
 
         [Serializable]
@@ -386,11 +407,50 @@ namespace REmind.Gameplay
         /// <summary>Commits the result, unlock, and first-clear fragment together.</summary>
         public bool RecordAndSaveResult(GameResultSnapshot result,
             string unlockTargetMusicId, ItemCatalog itemCatalog)
+            => RecordAndSaveResult(result, unlockTargetMusicId,
+                itemCatalog, out _);
+
+        public bool RecordAndSaveResult(GameResultSnapshot result,
+            string unlockTargetMusicId, ItemCatalog itemCatalog,
+            out bool applied)
         {
             if (result == null) throw new ArgumentNullException(nameof(result));
             if (result.IsAutoPlay)
                 throw new ArgumentException("Auto Play results cannot be recorded.",
                     nameof(result));
+
+            applied = false;
+            SettlementReceipt receipt = null;
+            if (result.AttemptStart != null)
+            {
+                if (result.AttemptStart.AttemptId == Guid.Empty)
+                    throw new ArgumentException(
+                        "A settled attempt needs an ID.", nameof(result));
+                string attemptId = result.AttemptStart.AttemptId.ToString("N");
+                string resultHash = HashResult(result, unlockTargetMusicId);
+                receipt = document.settlements.Find(item =>
+                    string.Equals(item.attemptId, attemptId,
+                        StringComparison.Ordinal));
+                if (receipt != null)
+                {
+                    if (!string.Equals(receipt.musicId, result.MusicId,
+                            StringComparison.Ordinal) ||
+                        !string.Equals(receipt.difficultyId,
+                            result.DifficultyId, StringComparison.Ordinal) ||
+                        !string.Equals(receipt.resultHash, resultHash,
+                            StringComparison.Ordinal))
+                        throw new InvalidOperationException(
+                            "The attempt ID was already settled with another result.");
+                    return false;
+                }
+                receipt = new SettlementReceipt
+                {
+                    attemptId = attemptId,
+                    musicId = result.MusicId,
+                    difficultyId = result.DifficultyId,
+                    resultHash = resultHash
+                };
+            }
 
             bool firstClear = result.IsCleared && !result.IsFailed &&
                 !(FindRecord(result.MusicId, result.DifficultyId)?.cleared ?? false);
@@ -427,7 +487,9 @@ namespace REmind.Gameplay
                                 access.unlockedDifficultyIds.Add(difficultyId);
                         }
                 }
+                if (receipt != null) document.settlements.Add(receipt);
                 Persist(document);
+                applied = true;
                 return newBest;
             }
             catch
@@ -435,6 +497,33 @@ namespace REmind.Gameplay
                 document = previous;
                 throw;
             }
+        }
+
+        private static string HashResult(GameResultSnapshot result,
+            string unlockTargetMusicId)
+        {
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+            {
+                writer.Write(result.MusicId);
+                writer.Write(result.DifficultyId);
+                writer.Write(result.Score);
+                writer.Write(result.MaxScore);
+                writer.Write((int)result.Rank);
+                writer.Write(result.PerfectPlus);
+                writer.Write(result.Perfect);
+                writer.Write(result.Great);
+                writer.Write(result.Miss);
+                writer.Write(result.MaxCombo);
+                writer.Write(result.TotalNoteCount);
+                writer.Write(result.IsCleared);
+                writer.Write(result.IsFailed);
+                writer.Write(result.IsAutoPlay);
+                writer.Write(unlockTargetMusicId ?? string.Empty);
+            }
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(stream.ToArray()))
+                .Replace("-", string.Empty).ToLowerInvariant();
         }
 
         public void Save()
@@ -484,7 +573,15 @@ namespace REmind.Gameplay
             {
                 itemId = record.itemId,
                 quantity = record.quantity
-            })
+            }),
+            settlements = document.settlements.ConvertAll(receipt =>
+                new SettlementReceipt
+                {
+                    attemptId = receipt.attemptId,
+                    musicId = receipt.musicId,
+                    difficultyId = receipt.difficultyId,
+                    resultHash = receipt.resultHash
+                })
         };
 
         private ChartRecord FindRecord(string musicId, string difficultyId)
@@ -539,12 +636,13 @@ namespace REmind.Gameplay
                 typeof(VersionProbe)).ReadObject(stream);
             if (header == null || header.version < 1)
                 throw new FormatException("Player data version is missing or invalid.");
-            if (header.version > 5)
+            if (header.version > 6)
                 throw new UnsupportedSaveVersionException(header.version);
             if (header.charts == null || header.favoriteMusicIds == null ||
                 (header.version >= 2 && header.ownedCharacterIds == null) ||
                 (header.version >= 3 && header.songAccess == null) ||
-                (header.version >= 5 && header.inventory == null))
+                (header.version >= 5 && header.inventory == null) ||
+                (header.version >= 6 && header.settlements == null))
                 throw new FormatException("Player data fields are missing.");
             if (header.version >= 4)
                 foreach (SongAccessProbe access in header.songAccess)
@@ -556,10 +654,18 @@ namespace REmind.Gameplay
                     if (item == null || string.IsNullOrWhiteSpace(item.itemId) ||
                         !item.quantity.HasValue || item.quantity.Value < 0)
                         throw new FormatException("Invalid item quantity.");
+            if (header.version >= 6)
+                foreach (SettlementReceiptProbe receipt in header.settlements)
+                    if (receipt == null ||
+                        string.IsNullOrWhiteSpace(receipt.attemptId) ||
+                        string.IsNullOrWhiteSpace(receipt.musicId) ||
+                        string.IsNullOrWhiteSpace(receipt.difficultyId) ||
+                        string.IsNullOrWhiteSpace(receipt.resultHash))
+                        throw new FormatException("Invalid settlement receipt.");
             SaveDocument document = JsonUtility.FromJson<SaveDocument>(json);
             if (document == null)
                 throw new FormatException("Player data is empty or malformed.");
-            if (document.version < 1 || document.version > 5 ||
+            if (document.version < 1 || document.version > 6 ||
                 document.charts == null ||
                 document.favoriteMusicIds == null)
                 throw new FormatException("Unsupported player data format.");
@@ -623,8 +729,35 @@ namespace REmind.Gameplay
                 if (item == null || string.IsNullOrWhiteSpace(item.itemId) ||
                     item.quantity < 0 || !itemIds.Add(item.itemId))
                     throw new FormatException("Invalid or duplicate item record.");
-            document.version = 5;
+            if (document.version < 6)
+                document.settlements = new List<SettlementReceipt>();
+            if (document.settlements == null)
+                throw new FormatException("Invalid settlement receipt list.");
+            var attemptIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (SettlementReceipt receipt in document.settlements)
+            {
+                if (receipt == null ||
+                    !Guid.TryParseExact(receipt.attemptId, "N",
+                        out Guid attemptId) || attemptId == Guid.Empty ||
+                    !string.Equals(receipt.attemptId,
+                        attemptId.ToString("N"), StringComparison.Ordinal) ||
+                    string.IsNullOrWhiteSpace(receipt.musicId) ||
+                    string.IsNullOrWhiteSpace(receipt.difficultyId) ||
+                    !IsValidResultHash(receipt.resultHash) ||
+                    !attemptIds.Add(receipt.attemptId))
+                    throw new FormatException("Invalid or duplicate settlement receipt.");
+            }
+            document.version = 6;
             return document;
+        }
+
+        private static bool IsValidResultHash(string value)
+        {
+            if (value == null || value.Length != 64) return false;
+            foreach (char digit in value)
+                if ((digit < '0' || digit > '9') &&
+                    (digit < 'a' || digit > 'f')) return false;
+            return true;
         }
 
         private sealed class UnsupportedSaveVersionException :

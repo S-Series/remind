@@ -4192,7 +4192,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uC774\uC57C\uAE30"
+  m_text: "\uC900\uBE44 \uC911"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 798c2f5704ab4c01a821b7819437389c, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 798c2f5704ab4c01a821b7819437389c, type: 2}
@@ -7843,6 +7843,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Demo.HomeMenuActions
   navigation: {fileID: 1420131757}
+  storyStatus: {fileID: 9000000182}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

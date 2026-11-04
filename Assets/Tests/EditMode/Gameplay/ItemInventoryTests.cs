@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using NUnit.Framework;
+using REmind.Gameplay.Characters;
 using REmind.Gameplay.Items;
 using UnityEditor;
 using UnityEngine;
@@ -158,7 +159,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsTrue(reloaded.OwnsCharacter("non"));
             Assert.IsTrue(reloaded.OwnsSong("song"));
             Assert.IsTrue(reloaded.IsSongDifficultyUnlocked("song", "hard"));
-            StringAssert.Contains("\"version\": 5", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 6", File.ReadAllText(path));
         }
 
         [Test]
@@ -208,6 +209,182 @@ namespace REmind.Gameplay.Tests
             store.RecordAndSaveResult(clear, null, catalog);
             Assert.AreEqual(1L, LocalPlayerDataStore.Load(path)
                 .MemoryFragmentCount);
+        }
+
+        [Test]
+        public void AttemptReceiptPreventsDuplicateResultBeforeAndAfterReload()
+        {
+            Guid attemptId = Guid.NewGuid();
+            GameResultSnapshot clear = AttemptResult(attemptId);
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+
+            Assert.IsTrue(store.RecordAndSaveResult(clear, null, catalog,
+                out bool firstApplied));
+            Assert.IsTrue(firstApplied);
+            string saved = File.ReadAllText(path);
+            Assert.IsFalse(store.RecordAndSaveResult(clear, null, catalog,
+                out bool duplicateApplied));
+            Assert.IsFalse(duplicateApplied);
+            Assert.AreEqual(saved, File.ReadAllText(path));
+
+            store = LocalPlayerDataStore.Load(path);
+            Assert.IsFalse(store.RecordAndSaveResult(clear, null, catalog,
+                out bool reloadedApplied));
+            Assert.IsFalse(reloadedApplied);
+            Assert.AreEqual(saved, File.ReadAllText(path));
+            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.IsTrue(store.TryGetProgress("song", "hard",
+                out ChartProgressSnapshot progress));
+            Assert.AreEqual(1, progress.PlayCount);
+
+            Assert.IsFalse(store.RecordAndSaveResult(
+                AttemptResult(Guid.NewGuid()), null, catalog,
+                out bool nextApplied));
+            Assert.IsTrue(nextApplied);
+            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.IsTrue(store.TryGetProgress("song", "hard",
+                out progress));
+            Assert.AreEqual(2, progress.PlayCount);
+        }
+
+        [Test]
+        public void ReusedAttemptIdWithChangedResultOrSongIsRejected()
+        {
+            Guid attemptId = Guid.NewGuid();
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            store.RecordAndSaveResult(AttemptResult(attemptId), null, catalog);
+            string saved = File.ReadAllText(path);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                store.RecordAndSaveResult(AttemptResult(attemptId,
+                    score: 800000d), null, catalog));
+            Assert.Throws<InvalidOperationException>(() =>
+                store.RecordAndSaveResult(AttemptResult(attemptId,
+                    musicId: "other"), null, catalog));
+            Assert.AreEqual(saved, File.ReadAllText(path));
+        }
+
+        [Test]
+        public void ReusedAttemptIdWithChangedUnlockTargetLeavesSettlementUnchanged()
+        {
+            GameResultSnapshot clear = AttemptResult(Guid.NewGuid());
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            store.RecordAndSaveResult(clear, "designant", catalog);
+            string saved = File.ReadAllText(path);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                store.RecordAndSaveResult(clear, "other", catalog));
+            Assert.AreEqual(saved, File.ReadAllText(path));
+
+            store = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.IsTrue(store.TryGetProgress("song", "hard",
+                out ChartProgressSnapshot progress));
+            Assert.AreEqual(1, progress.PlayCount);
+            Assert.IsTrue(store.IsSongDifficultyUnlocked("designant", "hard"));
+            Assert.IsFalse(store.HasAnyUnlockedDifficulty("other"));
+            Assert.IsFalse(store.RecordAndSaveResult(clear, "designant",
+                catalog, out bool reapplied));
+            Assert.IsFalse(reapplied);
+            Assert.AreEqual(saved, File.ReadAllText(path));
+        }
+
+        [Test]
+        public void AppRootRedeliveryDoesNotRelightFirstClearOrNewRecord()
+        {
+            GameResultSnapshot clear = AttemptResult(Guid.NewGuid());
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            var rootObject = new GameObject("Receipt result owner");
+            rootObject.SetActive(false);
+            try
+            {
+                AppRoot app = rootObject.AddComponent<AppRoot>();
+                SetField(app, "playerData", store);
+                SetField(app, "itemCatalog", catalog);
+
+                app.ActivateAttempt(clear.AttemptStart);
+                app.PublishResult(clear);
+                Assert.IsTrue(app.LastResultWasFirstClear);
+                Assert.IsTrue(app.LastResultIsNewRecord);
+                string saved = File.ReadAllText(path);
+
+                app.ActivateAttempt(clear.AttemptStart);
+                app.PublishResult(clear);
+                Assert.IsFalse(app.LastResultWasFirstClear);
+                Assert.IsFalse(app.LastResultIsNewRecord);
+                Assert.AreEqual(saved, File.ReadAllText(path));
+                Assert.AreEqual(1L, app.MemoryFragmentCount);
+                Assert.IsTrue(app.TryGetChartProgress("song", "hard",
+                    out ChartProgressSnapshot progress));
+                Assert.AreEqual(1, progress.PlayCount);
+                Assert.IsTrue(app.TryTakeResult(out GameResultSnapshot delivered));
+                Assert.AreSame(clear, delivered);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(rootObject); }
+        }
+
+        [Test]
+        public void FailedAttemptWriteCanRetryResultFragmentAndUnlockTogether()
+        {
+            GameResultSnapshot clear = AttemptResult(Guid.NewGuid());
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            Directory.CreateDirectory(path + ".tmp");
+            try
+            {
+                Assert.Throws<UnauthorizedAccessException>(() =>
+                    store.RecordAndSaveResult(clear, "designant", catalog));
+                Assert.IsFalse(store.TryGetProgress("song", "hard", out _));
+                Assert.AreEqual(0L, store.MemoryFragmentCount);
+                Assert.IsFalse(store.HasAnyUnlockedDifficulty("designant"));
+                Assert.IsFalse(File.Exists(path));
+            }
+            finally { Directory.Delete(path + ".tmp"); }
+
+            store.RecordAndSaveResult(clear, "designant", catalog,
+                out bool applied);
+            Assert.IsTrue(applied);
+            store = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.IsTrue(store.IsSongDifficultyUnlocked("designant", "hard"));
+            Assert.IsFalse(store.RecordAndSaveResult(clear, "designant",
+                catalog, out applied));
+            Assert.IsFalse(applied);
+            Assert.IsTrue(store.TryGetProgress("song", "hard",
+                out ChartProgressSnapshot progress));
+            Assert.AreEqual(1, progress.PlayCount);
+        }
+
+        [TestCase("")]
+        [TestCase(",\"settlements\":null")]
+        [TestCase(",\"settlements\":[{}]")]
+        [TestCase(",\"settlements\":[{\"attemptId\":\"\",\"musicId\":\"song\",\"difficultyId\":\"hard\",\"resultHash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]")]
+        [TestCase(",\"settlements\":[{\"attemptId\":\"00000000000000000000000000000000\",\"musicId\":\"song\",\"difficultyId\":\"hard\",\"resultHash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]")]
+        [TestCase(",\"settlements\":[{\"attemptId\":\"0123456789abcdef0123456789abcdef\",\"musicId\":\"song\",\"difficultyId\":\"hard\",\"resultHash\":\"bad\"}]")]
+        public void VersionSixRejectsMissingOrDamagedReceipts(
+            string receiptField)
+        {
+            File.WriteAllText(path,
+                "{\"version\":6,\"charts\":[],\"favoriteMusicIds\":[]," +
+                "\"ownedCharacterIds\":[],\"songAccess\":[]," +
+                "\"inventory\":[]" + receiptField + "}");
+            Assert.Throws<InvalidDataException>(() =>
+                LocalPlayerDataStore.Load(path));
+        }
+
+        [Test]
+        public void VersionSixRejectsDuplicateAttemptReceipts()
+        {
+            const string receipt =
+                "{\"attemptId\":\"0123456789abcdef0123456789abcdef\"," +
+                "\"musicId\":\"song\",\"difficultyId\":\"hard\"," +
+                "\"resultHash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}";
+            File.WriteAllText(path,
+                "{\"version\":6,\"charts\":[],\"favoriteMusicIds\":[]," +
+                "\"ownedCharacterIds\":[],\"songAccess\":[]," +
+                "\"inventory\":[],\"settlements\":[" + receipt + "," +
+                receipt + "]}");
+            Assert.Throws<InvalidDataException>(() =>
+                LocalPlayerDataStore.Load(path));
         }
 
         [Test]
@@ -334,5 +511,19 @@ namespace REmind.Gameplay.Tests
         private static void SetField(object target, string name, object value) =>
             target.GetType().GetField(name, PrivateInstance)
                 .SetValue(target, value);
+
+        private static GameResultSnapshot AttemptResult(Guid attemptId,
+            string musicId = "song", double score = 750000d)
+        {
+            GameRuleConfig rule = ScriptableObject.CreateInstance<GameRuleConfig>();
+            CharacterGaugeRuleSnapshot gauge;
+            try { gauge = CharacterGaugeRuleSnapshot.Capture(rule); }
+            finally { UnityEngine.Object.DestroyImmediate(rule); }
+            var start = new GameAttemptStartSnapshot(attemptId,
+                musicId, "hard", false, gauge, null);
+            return new GameResultSnapshot(musicId, "hard", score,
+                1_000_000, RankGrade.B, 1, 0, 0, 0, 1, 1,
+                true, false, false, start);
+        }
     }
 }

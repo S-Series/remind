@@ -165,6 +165,12 @@ namespace REmind.Gameplay.Demo
         public void SetSpaceTapEnabled(bool value)
         {
             if (refreshing || settings == null || !CanEdit) return;
+            if (value)
+            {
+                if (status) status.text = "Space Tap is unused by left/right Floor notes.";
+                Refresh();
+                return;
+            }
             try
             {
                 settings.SetSpaceTapEnabled(value);
@@ -395,7 +401,12 @@ namespace REmind.Gameplay.Demo
                 keepBackgroundToggle.SetIsOnWithoutNotify(
                     settings.KeepAudioInBackground);
             if (spaceTapToggle)
+            {
                 spaceTapToggle.SetIsOnWithoutNotify(settings.SpaceTapEnabled);
+                spaceTapToggle.interactable = settings.SpaceTapEnabled;
+                TMP_Text label = spaceTapToggle.GetComponentInChildren<TMP_Text>(true);
+                if (label) label.text = settings.SpaceTapEnabled ? "Legacy Space Tap (disable only)" : "Space Tap (unused)";
+            }
             refreshing = false;
         }
 
