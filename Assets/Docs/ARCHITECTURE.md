@@ -115,7 +115,31 @@ Validated Runtime Package
 
 ## 5. Application-specific Systems
 
-### 중앙 Floor / FloorLong / Knob 확장 경계 (2026-10-11)
+### Floor 표시 좌표의 소유권 (2026-11-04)
+
+`NoteFieldLayout.LaneX`는 Floor Left를 Main 1·2, Right를 Main 3·4 표시 좌표의 평균으로 계산한다.
+현재 Game/우측 Preview는 ±10이며 편집 필드는 ±7.5다. 전체 필드 반폭 20과 Knob 정규화 X의
+변환 폭은 유지한다. Maker 배치·FloorRenderer와 Game의 Tap/Long 시작·끝·리본은 이 공용 좌표를
+사용하고, 같은 깊이의 Knob 누적 이동량을 더한다. 채보 레인 8/9와 판정 입력 의미는 바뀌지 않는다.
+
+### Knob 상대 이동과 저장 X 기울기 (2026-11-05)
+
+`KnobPathMap`은 시간순 경로별 오프셋을 Snapshot 생성 시 계산한다. 각 경로 첫 저장 X를 빼고
+앞선 경로들의 끝-시작 변화량을 더하므로 실제 Start는 직전 경로 끝에 이어지며 공백·종료 후 유지한다.
+저장점 범위 [-1,1]은 유지하고 누적 실행 X에는 clamp를 적용하지 않는다.
+`KnobPathView`도 같은 공용 오프셋으로 Preview/Game의 선·노트 위치를 만든다. Maker 편집 좌표는
+원래 저장 X이며 Start도 배치·드래그·방향키·팝업으로 수정한다. Preview와 편집 필드의 좌표를 섞지 않는다.
+기울기는 이동 방향이나 누적 실행 X와 별개로 보간된 저장 X × -5°를 목표로 한다. 비영점 수직 경로도
+기울고, 같은 부호의 저장 X에서 이동 방향이 바뀌어도 roll 부호는 유지한다. 최대 기울기는 ±5°다.
+Start/Step마다 직전 각도를 기준으로 100ms SmoothStep 전환하며 연속 보간점은 전환을 재시작하지 않는다.
+일반 종료에서는 실제 마지막 각도부터 200ms SmoothStep 복귀한다. 길이 0 Start+Step과 마지막 Step은
+해당 Step+100ms부터 200ms 복귀한다. 다음 경로가 개입하면 당시 각도를 인계하고 이전 꼬리는 더하지 않는다.
+전환 기준각을 Snapshot 생성 시 계산하므로 seek·역재생·재시작에도 세션별 mutable 누적 상태가 없다.
+Knob는 `ScratchCameraTiltMap`의 방향 impulse를 사용하지 않는다. 일반 Scratch의 기존 공격·복귀·BPM
+규칙은 유지한다. `ChartPathPresentation`은 roll과 -0.25배 yaw를 Maker/Game에 전달하며 별도 smoothing은 없다.
+카메라는 `[start,end)` Camera 우선을 유지하고 종료 시 현재 chart time의 누적 Knob와 저장 X 기울기로 복귀한다.
+
+### 과거 중앙 Floor / FloorLong / Knob 확장 경계 (2026-10-11)
 
 기존 레인 `0`~`9`와 좌우 Scratch/Long Scratch는 보존하며, 별도 `CenterTap`/`CenterHold`/`Knob`을
 중앙 레인 `10`에 추가한다. 제작 형식과 실행 패키지는 새 종류가 있을 때만 v2를 쓴다.
@@ -175,6 +199,11 @@ v1/v2를 읽을 때 기존 값을 보존하고 Space Tap은 OFF로 이행한다.
 전달 Material을 공유하고 텍스처·색상을 덮어쓰지 않는다. 미지정 시 흰 fallback을 사용한다.
 UV는 경로 전체 길이를 0~1로 사용하며, 곡선의 64개 고정 구간 계산은 표시와 판정이 공유한다.
 경로 표시와 판정 계산을 분리하며 사용자 아트 교체는 표시 책임 안에서 진행한다.
+ChartMaker 오른쪽 Knob Preview는 앞뒤 연장 없이 실제 경로와 아이콘 전체를
+1/64마디 위로 평행 이동한다. 마디 위치 75단위를 기본 표시 2.5단위로 변환해
+기존 ScrollMap 결과에 더한 뒤 Preview 배속을 적용한다. line-speed/BPM 경계에서
+경로를 미래 위치로 재샘플하지 않으며 편집 줌은 이 오프셋에 관여하지 않는다.
+표시 종료는 원래 note.EndTimeMs를 따르고, 편집 좌표·저장·판정·Game 표시는 바꾸지 않는다.
 Game의 기존 좌우 위치 ±15와 중앙 Tap X=0은 유지한다. 이전 EditMode 299/299·두 제품
 빌드·씬 probe는 방향 Hold 모델의 기록이며 새 위치 추적 모델의 검증 결과가 아니다.
 2026-10-08 시작 전 Step 수정 후 고정 검증본의 집중 EditMode 87/87, 전체 316/316와 두 제품

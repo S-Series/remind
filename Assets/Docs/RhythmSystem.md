@@ -2,6 +2,7 @@
 
 > 상태: 현행 코드의 시간·입력·판정 계약
 > 검토 기준: 2026-09-29, Unity 6000.3.15f1
+> Floor 좌우 이행/Knob 경로/Camera 범위 대조: 2026-10-23.
 > 구현 변경 시 관련 공용·Game 테스트와 이 문서를 함께 갱신한다.
 
 ## 1. 적용 범위와 원본
@@ -22,6 +23,7 @@ ChartMaker의 자동 Preview는 같은 Snapshot의 target을 사용한다.
 | 0~3 | Main 1~4 | Z / X / C / V | `<Keyboard>/z`, `x`, `c`, `v` |
 | 4~7 | AirMain 1~4 | M / , / . / / | `<Keyboard>/m`, `comma`, `period`, `slash` |
 | 8~9 | Ground Left/Right (Scratch) | Left Shift / Right Shift | `<Keyboard>/leftShift`, `rightShift` |
+| 10 | 이전 중앙 입력 호환용, 새 판정 노트 없음 | 기존 저장 키만 보존 | `<Keyboard>/space` |
 
 표의 생략된 경로도 모두 `<Keyboard>/` 접두사를 사용한다.
 AirMain에는 단일 판정 노트만 두고 Air Long을 지원하지 않는다.
@@ -29,7 +31,13 @@ AirMain에는 단일 판정 노트만 두고 Air Long을 지원하지 않는다.
 중복 키 배정을 거부하고 Game 진입 시 입력 액션의 런타임 복제본에 적용한다.
 ChartMaker 키 설정에는 영향을 주지 않는다.
 
-`RhythmInputRouter`는 `Rhythm/Lane01~Lane10`의 performed/canceled에서 레인,
+기존 중앙 Floor 단타/롱은 공용 정규화에서 왼쪽 Scratch/LongScratch로 옮긴다.
+새 Floor는 레인 `8/9`의 독립 키를 사용하며 Space를 양쪽으로 확장하지 않는다.
+Knob는 표시 경로이며 어떤 입력도 소비하지 않는다. `CentralTapSpace`와 저장 키는
+호환용으로 남지만 새 좌우 Floor에는 효과가 없다. Settings는 미사용으로 안내하고
+기존 ON 값을 끄는 것만 허용하며 새 ON 선택은 제공하지 않는다.
+
+`RhythmInputRouter`는 `Rhythm/Lane01~Lane10`과 활성화된 `CentralTapSpace`의 performed/canceled에서 레인,
 원래 `context.time`, press/release를 복사한다. `NoteJudgementSystem`이 sequence를
 부여하고 chart time·sequence 순서로 정렬한다. 콜백 수신 프레임 시각으로 대체하지 않는다.
 아래에서 **양입력은 누름(press), 음입력은 뗌(release)**을 뜻하며 두 키 동시 입력을
@@ -93,17 +101,22 @@ Great는 결과 enum과 규칙 확장에 남아 있지만 기본 창에서 Perfe
 소비하지 않는다. 여기서 “간접 판정”은 같은 레인의 50ms 밖~100ms Good 입력을 뜻한다.
 
 단일 노트 미입력은 target + userOffset + MissWindow를 **넘은** 시각에 Miss다.
-Long 마지막 End 미입력도 해당 End 창을 넘으면 Miss다. 코드에서는 strictly outside를
+기존 Hold/LongScratch 마지막 End 미입력도 해당 End 창을 넘으면 Miss다. 코드에서는 strictly outside를
 표현하기 위해 0.000001ms를 더한다. 정확한 마감 시각에는 입력이 먼저 처리된다.
+CenterHold는 End 창을 기다리지 않고 아래 6.2절의 자동 End 규칙을 사용한다.
 
 공용 세션은 Snapshot의 노트 순서(시작 시각, ID)로 같은 레인의 유효 후보를 찾는다.
 현행 알고리즘을 “절대 오차가 가장 작은 노트를 검색”하는 것으로 설명하지 않는다.
-하나의 press는 최초로 소비된 노트/합류 지점에서 처리를 끝낸다. 같은 레인·같은 시각의
-중복 시작은 컴파일러가 거부한다. 모든 구간 중첩 조합의 정책이 확정됐다는 뜻은 아니다.
+하나의 press는 최초로 소비된 노트/합류 지점에서 처리를 끝낸다. 기존 레인 `0`~`9`의 같은
+레인·같은 시각 중복 시작은 컴파일러가 거부한다. 중앙 Floor 이행 충돌은 원본 보존 오류로
+처리한다. Maker codec의 롱 내부 단타 제한은 Core의 허용 범위와 구분하며 [ChartFormat.md](ChartFormat.md)
+18.3절을 따른다. Knob 경로에는 판정 레인 충돌을 적용하지 않는다.
 
 ## 6. Long / Scratch lifecycle
 
-단일 Tap·Scratch·Air는 해당 레인의 press로 처리한다. 공용 Long은 순서 있는
+### 6.1 기존 Hold / LongScratch
+
+단일 Tap·Scratch·Air는 해당 레인의 press로 처리한다. 기존 Hold/LongScratch는 순서 있는
 Start/Mid/End 지점과 그 사이 구간을 가진다. Long Tap(Hold)은 Start/End,
 Long Scratch는 0개 이상의 Mid를 포함한다.
 
@@ -120,6 +133,14 @@ Long Scratch는 0개 이상의 Mid를 포함한다.
 이전 초안의 Hold “종료 90ms 전부터 자동 성공”과 “시작 실패면 모든 이후 구간 복구 불가”
 규칙은 현행 구현 기준이 아니다. Scratch motion은 공용 경로/표시 데이터이며
 `N/G/I/R`과 이동량의 파일 표현은 [ChartFormat.md](ChartFormat.md)에 둔다.
+
+### 6.2 이전 중앙 Floor와 Knob 경로
+
+CenterHold의 이전 양손 유지·자동 End 판정은 새 채보에서 사용하지 않는다.
+기존 데이터는 좌측 LongScratch로 정규화되어 6.1절의 동일 키 Start/Mid/End 규칙을 따른다.
+Knob는 Snapshot의 별도 경로이며 점수·콤보·체력과 판정 타깃 수에 포함하지 않는다.
+경로의 좌표·기울기, Camera 우선 범위와 끝 시각 복귀는 [ChartFormat.md](ChartFormat.md)
+18.3절을 따른다.
 
 ## 7. 한 프레임의 처리와 지연 입력
 
@@ -144,7 +165,8 @@ Effect 또는 자동 결과가 확정됐다면 되돌리지 않고 `DiscardedLat
 `GamePlay.Pause`는 곡 시각을 보존하고 AudioSource를 Stop한다. Resume은 보존 위치의
 샘플에서 다시 예약하며 논리 시각이 샘플 반올림 때문에 역행하지 않도록 한다.
 판정·Effect 세션은 Resume에 유지되고 성공한 Play/Restart에서 초기화/교체된다.
-Resume 시 실제로 놓인 키는 `BreakReleasedHolds`로 유지 상태를 끊는다.
+Resume 시 `BreakReleasedHolds`는 기존 Hold/LongScratch의 해당 레인 키가 놓였으면 유지 상태를 끊는다.
+CenterHold는 중앙 입력의 실제 합집합을 확인하며 어느 키도 눌려 있지 않으면 유지 상태를 끊는다.
 3초 재개 카운트다운이나 모든 키 해제 대기 기능이 있다고 가정하지 않는다.
 
 ESC Pause/Resume에는 같은 프레임 중복 전환 차단이 있다. 세션 정리와 입력 대기열

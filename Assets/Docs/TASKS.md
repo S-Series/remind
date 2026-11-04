@@ -3,6 +3,61 @@
 > 상태: Working Document  
 > 현재 작업과 바로 다음 작업만 기록한다.
 
+## Game 안내 팝업 — 2026-11-04
+
+- 공용 안내 팝업과 MusicSelect의 Puzzle 조건·잠금·소유권 부족·시작 오류 연결을
+  완료했다. 기존 숨김 공개 정책을 유지하고, 독립 Overlay Canvas를 사용한다.
+- 격리 Unity 집중 **11/11 통과**: 실제 UI 모듈 합성 Enter/Esc의 중복/즉시 닫힘 방지,
+  배경 입력 차단, 선택 복원, 재열기·비활성화, 실제 씬 raycast·스크롤 초기화·씬 정리.
+  격리 ProjectSettings 25개 파일은 복원했고 원본 ChartMaker 설정 3개 값은 동일했다.
+- 최종 Overlay의 정상 합성 캡처는 미확보다. 오프스크린 Camera 변환 이미지는
+  실제 Overlay 외관 증거로 사용하지 않는다. Player 물리 키·외관 확인은 남는다.
+  범위와 중간 fixture 수정은 [검증 기록](../../Logs/GameNoticePopup/20261104/README.md)에 있다.
+
+## 순차 작업 완료 기록 — 2026-10-12
+
+- [Result 검토](../../Logs/IntegrationBaseline/20261012-result-current/README.md)는
+  씬 `bae4ffa...`의 revised 0/10초·missing UI를 확인했다. `Animator.Update`로
+  15° 회전과 17,234픽셀 변화를 확인했으며 실시간 Player 검수는 아니다.
+  이후 사용자 씬 추가 편집은 재검증하지 않았다. Rank 텍스트 삭제 등 UI 의도를 보존한다.
+- [원본 smoke와 binder](../../Logs/IntegrationBaseline/20261012-access-smoke/README.md)는
+  Masked 곡 미리듣기·플레이 차단, `i/Hard` 실패→Retry→AutoPlay 결과·저장 재로드,
+  Hard·Effect 실패·컴포넌트 비활성화 경로를 통과했다. binder는 필수 참조 37개 보존,
+  난이도·판정 수·비율 배열 각각 4개와 선택 Rank 참조 null을 확인했다.
+  이 결과도 격리된 `bae4ffa...` 씬 기준이다. `RhythmSystem.md`의 CenterHold 자동 End와
+  `Assets/Art/UI/ResultUI/README.md`의 실제 폴더 안내를 수정했다.
+- [AttemptId receipt v6](../../Logs/IntegrationBaseline/20261012-settlement-receipts/README.md)는
+  현재 결과 기록·첫 클리어 조각·해금과 receipt의 원자 저장, 동일 ID 재적용 방지,
+  충돌 거절·v1~v5 이행과 AppRoot의 중복 첫 클리어 표시 방지를 확인했다.
+  집중 **88/88**과 후속 별도 **2/2**가 통과했고 독립 검토에서 핵심 결함은 발견되지 않았다.
+  시작 snapshot 없는 legacy 결과는 receipt가 없다. 이력은 삭제하지 않으며,
+  일반 보상·월드·소비처는 미연결이다. 경제 기능 추가 시 결과 hash 조건을 확장해야 한다.
+- [v2 순수 Core 기준 기록](../../Tools/Performance/README.md)의 두 실행
+  `Logs/Performance-20261012-v2-mixed-a2`·`Logs/Performance-20261012-v2-mixed-b`는
+  혼합 채보 7노트·14입력·27판정(Perfect+ 25, Miss 2)을 확인했다.
+  전체 6개 사례의 입력·trace 12파일이 두 실행에서 동일했다.
+  Player 프레임·GC나 GameRule 점수·체력·콤보의 검증·성능 완료를 뜻하지 않는다.
+
+## 첫 플레이 흐름 통합 기준선 — 2026-10-12
+
+- 격리본의 실제 v1 곡 `i/Hard`에서 실패→Result→Retry 새 시도,
+  pause/resume/restart→AutoPlay와 시간 도약으로 완주→곡 선택 복귀,
+  임시 설정·진행·즐겨찾기 저장 재로드를 통과했다. 최초 Masked `designant`
+  미리듣기 실패는 구 harness 가정이며, 격리 runner의 대상만 `i` 한 곡으로
+  제한하고 assertion은 유지했다. 범위·중간 실패·로그는
+  [검증 보고서](../../Logs/IntegrationBaseline/20261012-first-play-loop/README.md)에 남겼다.
+- 기존 v2 집중 검사 60개가 통과했고, Home 정리 오류 수정 후 별도 재실행은
+  [1/1 통과](../../Logs/IntegrationBaseline/20261012-first-play-loop/editmode-home-final.xml)했다.
+  격리 전용 합성 입력 probe는 Space의 CenterTap/CenterHold와 RightShift의 선형
+  Knob tracking·Step(목표 500ms, 입력 420ms)을
+  [최종 4/4 통과](../../Logs/IntegrationBaseline/20261012-first-play-loop/editmode-input-adapter-v2-step.xml)했다.
+  v2 package→Input System→RhythmInputRouter→Game 판정→세션에서 AutoPlay 없이
+  모두 Perfect+를 확인했다. 장치 시각을 fixture에서 채보 0/420ms로 매핑한 검사로,
+  DSP 실시간 동기화·물리 입력·렌더링 검수는 아니다.
+- Game Player 빌드는 성공했다. Player 실행·실입력·청음·첫 사용자 검수는
+  미검수이며, 자동 완주는 사람의 실시간 클리어를 검증하지 않는다.
+  출하 패키지 12개는 모두 v1이고, v2 중앙 Floor/Knob 입문 채보는 아직 없다.
+
 ## 아이템 인벤토리 통합 기준선 — 2026-10-11
 
 - Game 전용 아이템 정의·카탈로그와 `player-progress-v1.json` 내부 v5 인벤토리를
@@ -598,21 +653,29 @@ DemoPlay의 테스트 fixture 이동, 이에 따른 프로필·회귀 검사·�
 
 ## Next — 작업 순서
 
-1. **A 경계 수정 확인.** 10/1 Hard 실패 고정·전환 종료 후 재생·실행 실패 오류 복귀를
-   기준선으로 삼는다. 현재 자동 검사와 빌드 근거는 위 보고서에 있다. 실제 Player
-   화면·청음·물리 입력과 ChartMaker 복합 채보 검수는 B/C에서 수행한다.
-2. **D1/D2 후속: 능력과 정산.** NON의 기본 보유·장착→시작 조건 고정→Result와
-   저장소 재로드까지 확인했다. 사용자가 능력 중첩·발동·만료, 종료 자격·보상·월드
-   진행·중복 지급 정책을 결정한다. 다음에는 조건부 능력 한 개의 횟수·수명·동일
-   시각 판정을 검증하고 실제 정산·저장 계약을 한 캐릭터의 재시도/중단까지 잇는다.
-   기능을 더하기 전에 `GameFlowController`의 시작/시도 책임 추출을 검토한다.
-   현재 예시 계산은 실제 지급이 아니다.
-3. **연속 도전 한 경로.** 정책 확정 후 A곡 조건 달성→B곡 전환→해금 저장을
-   구현하고 실패·중단·재시도·제약 충돌과 저장 복구를 검증한다.
-4. **E2: 성능과 나머지 수용 검수.** 순수 Core 2,000노트 전체 재생 66~69ms는
-   프레임 시간이나 개선율이 아니다. 능력·정산 경계가 안정되면 Unity Player
-   프레임/GC 기준선을 측정하고 탐색 개선 전후 판정 동등성을 확인한다. B/C 수동
-   검수와 출시 범위 결정도 이어간다.
+1. **사용자 UI 최종 편집 동결 후 화면과 v2 입문 채보를 검수한다.** 기존 격리본의
+   자동 흐름·binder 통과를 이후 편집된 Result 씬 전체의 검증으로 간주하지 않는다.
+   최종 화면·Player 실행·실입력·청음·첫 사용자 플레이를 확인하고, 모두 v1인 출하
+   패키지 12개와 별개로 중앙 Floor/Knob 입문 채보를 제작·검증한다.
+2. **실제 보상·월드·기억 조각 소비처 한 경로를 완성한다.** 소비처 선택은 사용자 응답을
+   기다린다. 지급 횟수·종료 자격·반올림·상한·월드 대상과 초과량 정책은 미정이다.
+   현재 결과·첫 클리어 조각·해금의 `AttemptId` 중복 방지는 receipt v6로 완료됐다.
+   후속 완료 기준은 경제 정책을 포함한 hash 확장, 기록+보상+월드+해금의 원자 저장,
+   구매 차감+획득의 원자 저장과 저장 실패 복구다. 일반 반복 보상·월드·소비처는 미연결이다.
+3. **조건부 스킬 하나를 검증한다.** 후보는 저체력 시 1회 회복이며 아직 확정되지 않았다.
+   NON은 무능력으로 유지한다. 발동 체력 기준·회복량·Hard에서의 생존 처리는 사용자
+   결정을 기다린다. 재시도·중단과 일반/롱/자동 Miss/Knob 판정에서 발동·소모·정리를
+   검증한다. `GameFlowController`의 시작 트랜잭션·시도 수명은 필요한 분리 경계만
+   검토하며, 책임 추출을 실행한 상태로 기록하지 않는다.
+4. **입문 경험과 대표 히든 연속 도전을 연결한다.** 위 정산·스킬 경계가 안정된 뒤
+   중앙 노트 입문 경험과 A곡 기믹 달성→B곡 전환→해금 저장 한 경로를 연결한다.
+   A/B 게이지·스킬 이월, 재시도 출발점, 기록 인정과 해금 조건을 먼저 정하고,
+   실패·중단·제약 충돌과 저장 복구를 검증한다.
+5. **Player 측정 기기·예산·격리 저장 경로를 확정한다.** v2 순수 Core의 입력·trace
+   기준 기록은 확보했으나 Player 프레임/GC 기준선은 아직 없다. 2026-09-30의
+   2,000노트 전체 재생 66~69ms는 현행 성능 기준이나 개선율로 쓰지 않는다.
+   최신 Player 측정과 탐색 개선 전후 판정·GameRule 결과 동등성을 확인한 뒤
+   계정·업데이트와 출시 수용 검수를 진행한다.
 
 이후의 기능·콘텐츠·레거시 정리·배포 작업은 ROADMAP의 D2~F에서 관리한다.
 구형 `ChartLoader`/`NoteData` 경로는 참조 확인 뒤 정리했다. 남은 `TempLoader`는

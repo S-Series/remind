@@ -6,6 +6,120 @@
 
 ## 1. Current State
 
+### Game 안내 팝업과 MusicSelect 연결 (2026-11-04)
+
+`GameNoticePopupController`는 씬이 소유하는 제목·본문·확인 모달이다.
+기존 `MenuNavigationController`/`NavigationScope`를 사용하며 singleton을 추가하지 않는다.
+MusicSelect의 Puzzle 조건·잠금·소유권 부족·시작 오류는 이 팝업으로 전달한다.
+숨김 정보의 공개 여부는 기존 `SongAccessPolicy`가 결정하며, Invisible 곡의
+목록 노출이나 제목·재킷·힌트 공개 정책을 변경하지 않는다.
+
+팝업을 여는 프레임의 submit/cancel은 닫기로 재사용하지 않는다. 닫기는
+LateUpdate에 완료하고 원래 선택을 복원하며, 해당 프레임까지 MusicSelect의
+키보드·버튼·Play·Back을 차단한다. 비활성화 시 자신의 navigation scope와
+선택 참조를 정리한다. 씬 배치와 Unity 회귀 검증은 별도 검증 기록에 남긴다.
+
+MusicSelect에는 독립 Screen Space Overlay Canvas로 배치해 3D 재킷의 깊이와
+분리했다. 격리 Unity 집중 검사는 **11/11 통과**했다. 실제 UI 입력 모듈의
+합성 Enter/Esc, 실제 씬의 raycast·선택 복원·스크롤·씬 정리를 포함한다.
+최종 Overlay의 정상 합성 캡처는 확보하지 못했으므로 외관 검수 완료로 간주하지 않는다.
+[검증 기록](../../Logs/GameNoticePopup/20261104/README.md)을 따른다.
+
+### MusicSelect 전환 중 미리듣기 유지 (2026-10-13)
+
+미리듣기 루프/페이드를 전환 입력 가드 앞에서 갱신하고, 플레이 전환 요청 직전의
+StopPreview 호출을 제거했다. MusicSelect 씬이 살아 있는 진입/퇴장 전환 구간에는
+오디오가 계속 갱신되며 입력은 기존처럼 차단한다. 비활성화/씬 종료의 정리와
+접근 거절·오디오 로드 실패 시 중지는 유지한다. 새 오디오 서비스나 수명 연장은 없다.
+Scene activation으로 MusicSelect가 내려간 뒤에는 미리듣기가 끝나며 Game은 기존처럼
+전환 완료까지 재생을 기다린다. Outro 전체를 넘기는 오디오 연결은 이번 범위가 아니다.
+컴파일과 격리 PlayMode 재생 상태·페이드·루프·입력 차단·disable 정리 검사 1/1이
+통과했다. 실제 청음과 전체 씬 전환의 오디오 연결은 검증하지 않았다.
+[검증 기록](../../Logs/PreviewDuringTransition/README.md)을 따른다.
+
+### MusicSelect 난이도의 Selected 오브젝트 표시 (2026-10-13)
+
+각 DifficultySlot에 사용자가 준비한 하위 `Selected` GameObject를 명시적으로
+연결했다. 선택 가능한 난이도 중 현재 선택한 한 개만 활성화하고, 비선택·없는
+난이도·가려진 곡·표시곡 없음은 비활성화한다. 링의 선택 스프라이트 교체와
+사용하지 않는 난이도 스프라이트 참조 2개는 제거했다. 사용자가 배치한 기본 링
+이미지·Selected의 구성은 그대로 두며, 없는 난이도의 버튼 비활성화·alpha 0.28,
+레벨/캡션·잠금 정책과 기존 선택/키보드 입력 경로는 유지한다.
+Gameplay 컴파일과 격리 PlayMode 실제 씬 집중 검사 1/1이 통과했다.
+새 Selected의 최종 외관과 물리 키 입력은 검증하지 않았다.
+[검증 기록](../../Logs/DifficultySelectedObjects/README.md)을 따른다.
+
+### Jacket 3D 기본/히든 이미지와 곡 변경 트리거 (2026-10-13)
+
+MusicSelectController의 `Jacket 3D` 섹션에 `Default Jacket`, `Hidden Jacket`,
+`Jacket 3D Animator` 참조를 추가했다. 이미지 슬롯은 Texture2D이고 아직 비워 두었다.
+Animator는 사용자가 배치한 기존 Jacket 3D Animator에 연결했다.
+가려진 곡은 Hidden Jacket, 일반 곡은 실제 재킷 또는 Default Jacket을 사용한다.
+선택 없음이나 필요한 이미지 슬롯 미할당 시에는 재킷을 숨긴다. Hidden 미할당 시
+기본 이미지나 실제 곡 재킷을 대신 노출하지 않는다. 해금 상태와 최종 텍스처를
+함께 추적하므로 이미지가 없는 상태에서도 숨김/해금 전환을 반영한다.
+
+첫 진입은 트리거 없이 표시하고, 실제 MusicId가 바뀔 때 이미지 적용 후 정확한
+`Play` Trigger를 Reset/Set한다. 같은 곡의 정렬·난이도·필터·Refresh는 재발동하지
+않으며, 선택 없음 사이에도 마지막 곡을 기억해 같은 곡 복귀를 구분한다.
+Animator/Controller/Trigger가 없거나 비활성화된 경우 안전하게 건너뛴다.
+기존 사용자 Animator Controller·클립·Orbit Spin은 수정하지 않았다.
+격리 PlayMode 실제 씬 검사 1/1에서 fallback·숨김·임시 저장소의 해금·같은 곡
+갱신·연속 선택과 기존 Play 상태 전환을 확인했다. 새 이미지 에셋을 만들지 않았고,
+이번 검사는 재질/Animator 상태 검사이며 실제 사용자 이미지의 GPU 외관 검수는 아니다.
+[검증 기록](../../Logs/Jacket3DFallbackTrigger/README.md)을 따른다.
+
+### Jacket 3D의 실제 렌더 이미지 교체 수정 (2026-10-12)
+
+현재 MusicSelect 카메라의 GPU 렌더에서 texture-only MPB가 선택 텍스처를 보관해도
+Jacket은 검은 박스로 표시되고 A/B 픽셀 차이가 0인 문제를 재현했다. Controller가
+전용 런타임 머테리얼을 한 번 복제해 Top 텍스처를 직접 변경하도록 수정했다.
+Inspector의 Body 머테리얼 Top도 갱신하며 원본 에셋과 Front/Side는 보존한다.
+기존 MPB는 인스턴스 생성 시 제거한다. Masked/empty/비활성화에서는 표시를 숨기고,
+재활성화 시 선택 이미지를 복원하며 종료 시 원본 참조 복구와 인스턴스 해제를 수행한다.
+격리 PlayMode 실제 씬/카메라 검사 1/1에서 A/B 즉시·20프레임 후 각각 255,112픽셀
+변경과 재선택 일치, 원본 재질 보존·정리를 확인했다. 이전 MPB 읽기값 검사는
+실제 화면 검증이 아니었다. [렌더 증거](../../Logs/Jacket3DRenderFix/README.md)를 따른다.
+
+### MusicSelect의 빈 표시 참조 정리 (2026-10-12)
+
+현재 씬에서 비어 있는 2D 재킷·정렬/필터 라벨·플레이 안내 팝업 참조와 전용
+애니메이션/포커스 코드를 제거했다. 선택 곡의 Artwork는 기존 3D 재킷의 `_TopMap`에
+즉시 반영한다. 곡 접근 검사·미리듣기·목록 전환·정렬/필터·난이도/분류는 유지하며,
+정렬/필터 상태와 접근 안내는 로그로 전달한다. `categoryIndicators[0]`은 All의 빈 슬롯이다.
+격리 PlayMode의 합성 키 입력·선택·3D 표시·Masked 차단 검사 1/1을 통과했다.
+후속 화살표 이동 확인도 통과했으나, 난이도 변경 검사는 `i`의 등록 난이도가 한 개라
+fixture 전제에서 중단됐다. Shift 입력 시 예외가 없는 것만 확인했다.
+실제 Player 외관·청음·물리 키 입력은 검증하지 않았다.
+실행 범위와 중간 입력 fixture 실패는
+[검증 기록](../../Logs/MusicSelectEmptyFieldsSupport/README.md)에 남겼다.
+
+### 노트 표시 프리팹의 Game / ChartMaker 분리 (2026-10-12)
+
+ChartMaker의 편집 필드와 배치 미리보기는 `Notes/Chart Maker`의 Tap_CM·Air_CM·Floor_CM을
+사용하고, 실제 게임과 Maker의 인게임 미니보기는 `Notes/Ingame`의 Tap·Air·Floor를 사용한다.
+기존 `chartPreview*` 필드는 이름과 달리 편집용 참조이므로 직렬화 이름은 유지했다.
+Mesh Tap/Air는 생성 시 공용 bounds 계산으로 클릭 영역을 만들며 기존 `NoteView`에 등록한다.
+선택 후보의 렌더 순서 비교는 SpriteRenderer와 MeshRenderer 모두에 적용한다.
+Mesh 선택 강조는 재질의 `_TopColor`와, 투명 윗면의 Air도 보이도록 `_EdgeColor`를
+MaterialPropertyBlock으로 변경한다. alpha와 기존 renderer/material별 override는 보존하며
+해제 시 원본 block을 복원한다. 공유 재질은 변경하지 않고 재질 인스턴스도 생성하지 않는다.
+
+대체 프리팹이 없는 일반 Long Tap·좌우 Scratch/Long Scratch·KnobPoint·특수 마커는
+Legacy를 유지한다. 일반 Long의 Sprite 기반 길이·곡선 표시는 이번 변경 범위에 포함하지 않는다.
+사용자 프리팹·재질·폴더 대소문자와 채보 포맷·공용 판정은 변경하지 않았다.
+Floor 생성 테스트는 편집/게임 프리팹을 구분하고 두 Floor의 길이 계산을 검사한다.
+새 Mesh Tap/Air의 클릭 영역·NoteView 등록·미니보기 재질 분리 회귀 테스트를 추가했다.
+Tap/Air/Floor의 선택·해제, override 범위, alpha 복원과 공유 재질 비오염 검사도 추가했다.
+격리 Unity 6000.3.15f1에서 최종 Floor/표시 fixture 21/21과 Tap·Air의 실제 Collider 선택,
+드래그 callback·삭제/Undo·배치 미리보기 정리 probe 1/1이 통과했다. 원본 상수와 MPB 색상
+읽기값의 미세 정밀도 차이로 실패했던 6건은 선택 전 읽기값과 해제 후 읽기값을 정확히
+비교하도록 테스트 기준을 수정했다. 제품의 복원 코드는 변경하지 않았다.
+새 프리팹 6종의 실제 GPU 렌더에서 오류 색상이 없고, 편집용 3종의 선택 강조와 해제 후
+동일 픽셀 복원을 확인했다. Game 씬 3회 로드·7종 노트 표시 생성·등록·씬 종료 정리도
+확인했다. 실제 물리 입력·곡 전체 재생·최종 외관 승인은 이번 검증 범위에 포함하지 않는다.
+실행 근거와 최종 소스 해시는 [프리팹 통합 보고서](../../Logs/IntegrationBaseline/20261012-chartmaker-prefab/README.md)를 따른다.
+
 ### 중앙 Floor / FloorLong 제작·판정 확장, EditMode 통합·독립 빌드 확인 (2026-10-11)
 
 새 Floor 단타는 `CenterTap`, FloorLong은 `CenterHold`로 중앙 레인 `10`을 사용한다.

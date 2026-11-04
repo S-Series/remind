@@ -24,9 +24,11 @@ minimum whole-replay time and median current-thread allocations. `trials.csv`
 keeps every timing and allocation sample. Replay aborts if automatic deadlines
 stop advancing or the frame limit is reached.
 
-`full_scan_entries` is exact: `NextAutomaticTime` and `ProcessAutomatic` each
-walk every session entry once per call. `input_scan_upper_bound` is input calls
-times note count; `Input` can return early. Delegate call counts are measured.
+`non_knob_full_scan_entries` is exact for the non-Knob list:
+`NextAutomaticTime` and `ProcessAutomatic` each walk it once per call.
+`input_scan_upper_bound` is input calls times non-Knob note count; `Input` can
+return early. Knob target scans are additional and are not counted in either
+column. Delegate call counts are measured.
 Each `*-inputs.csv` stores input order and timestamps; each `*-trace.csv` stores
 resolution order, note identity/kind/lane, segment, grade, offsets, evaluation
 time, and automatic-Miss flag. Compare complete traces after an optimization:
@@ -42,6 +44,35 @@ The comparison checks every input and trace file byte for byte; the hash in
 every compiled ChartCore source and the harness, processor name, SDK, and
 Unity/.NET/MSBuild process counts at both ends. A source change during a run
 invalidates its timing result. Process interference marks timing provisional.
+The input file SHA-256 values are also saved in `environment.json`.
+
+## Current v2 correctness baseline, 2026-10-12
+
+`Logs/Performance-20261012-v2-mixed-a2/` and
+`Logs/Performance-20261012-v2-mixed-b/` use identical current ChartCore and
+harness hashes. The seven-note `v2-mixed` case has CenterTap, two CenterHolds,
+a Step Knob, a linearly tracked Knob, and two ordinary Taps. Its 14 ordered
+inputs swap Space to Left Shift at 500 ms without a gap; a Right Shift Down at
+1000 ms is consumed by the Knob Step while a separate Space Down hits the
+CenterTap. Right Shift tracks the linear Knob from 2000 to 2500 ms. The second
+CenterHold releases at 2500 ms and receives a later Space Down at 2501 ms,
+which cannot rejoin it. One ordinary Tap is intentionally missed.
+
+The compiled chart has 27 judgement units. Both runs produced exactly 27
+resolution events, 25 Perfect+ and two Miss. The complete traces include note
+kind, lane, segment, grade, target/evaluation time, automatic-Miss flag, note
+completion, and target kind. Thus the ordered inputs to Game scoring are
+identical; this pure-core harness does not calculate GameRule score/health/combo.
+All 12 input and trace files for the six cases match byte for byte across the
+two runs. The mixed input SHA-256 is
+`DC4C0CAE3EAF874B5A34BD82AB9D6DF1E5358380096A63BEDAB3664E25B9FB6D`.
+Both runs recorded no Unity/.NET/MSBuild process at their boundaries and no
+source change. The mixed case whole-replay median was 0.025 ms with 640 B of
+current-thread allocation in each run. This tiny synthetic case is a
+correctness fixture, not a Player frame or GC benchmark. The first attempted
+run, `20261012-v2-mixed-a`, failed because the old generator assigned a regular
+Tap to newly added central lane 10; the generator now confines legacy cases to
+lanes 0–9. That failed run is excluded from the baseline.
 
 The initial pre-ability run is in `Logs/Performance-initial-20260930-v4/`:
 
@@ -76,6 +107,10 @@ run. Each cell below is the median of nine whole-replay trials in that run:
 All ten input/trace files match byte for byte between the old baseline and run
 A, and again between runs A and B. CPU time differences between the old and
 new runs are environment variation, not an optimization result.
+
+The 2026-09-30 numbers are historical: current Floor/Knob code and harness
+input coverage differ, so 66–69 ms cannot serve as a current performance
+baseline or as an improvement comparison.
 
 The zero allocation result applies only to the timed pure-core replay. Whole
 replay times are not per-frame times or Unity Player performance. D2 character

@@ -1,8 +1,8 @@
 # Chart Format
 
-> 현행 계약 검토: 2026-10-11. 중앙 Floor/FloorLong 추가 후 수정본의 Unity EditMode 413/413과 두 제품 독립 빌드를 확인했다. 집중 검사·별도 probe·snapshot 차이와 미검수 범위는 [TASKS.md](TASKS.md) 및 [통합 보고서](../../Logs/IntegrationBaseline/20261011-center-floor/README.md)를 따른다. 이번 문서 갱신은 검증 후 수정이다.
-> 제작 원본: `REmindChart` JSON `formatVersion: 1`, 중앙 노트 포함 시 `2` (`.rd`).
-> Game 전달 파일: Runtime Package `Version: 1`, 중앙 노트 포함 시 `2` (`.rmp.json`).
+> 현행 계약 검토: 2026-11-04. Floor 좌우 표시는 Main 1·2 / 3·4라인의 중간값을 사용한다. 이번 Floor 수정은 [23/23 집중 검증](../../Logs/FloorMidpoint/20261104/after-results-r2.xml), Knob 시작·종료 easing은 [172/172 검증](../../Logs/KnobTiltEase/20261104/results-r1.xml)을 따른다. 기존 통합·독립 빌드 이력은 [TASKS.md](TASKS.md)에 둔다. 이번 변경 후 독립 Player 빌드와 원본 화면 수동 검수는 실행하지 않았다.
+> 제작 원본: 일반 `.rd`는 `formatVersion: 1`, Knob 또는 유한 Camera가 있으면 `3`. 기존 `2`는 읽기 호환한다.
+> Runtime Package: 일반 채보는 `Version: 1`, Knob 경로 또는 유한 Camera는 `3`. 기존 `1/2`도 공용 정규화를 거쳐 읽는다.
 
 현행 형식은 18~20절에 모았다. 기존 문서의 절 번호를 유지하며, 1~17절의 초기
 설계 초안은 문서 끝의 부록으로 이동했다. 부록의 JSON은 현행 파일 예제로 사용하지 않는다.
@@ -247,72 +247,77 @@ native v1, v2와 버전 헤더가 없는 파일은 기존 `1600 units/measure`�
 레거시 `TempChartData` JSON의 `NotePos`도 기존 1600 단위로 해석한다. 이 경로는
 불러오기 호환용이며 저장할 때는 현재 ChartMaker Editor JSON으로 변환한다.
 
-### 18.3 중앙 Floor / FloorLong / Knob 노드 버전 2
+### 18.3 좌우 Floor, Knob 경로와 Camera 범위
 
-기존 v1의 좌우 Scratch/Long Scratch, 레인 `0`~`9`, 기존 종류 값 `0`~`4`는 유지한다.
-`CenterTap`(종류 값 `5`), `Knob`(종류 값 `6`), `CenterHold`(종류 값 `7`)는 중앙 레인 `10`을 사용한다.
-새 Floor 단타는 `CenterTap`, 새 FloorLong은 `CenterHold`다. 기존 좌우 노트를 변환하지 않는다.
-새 중앙 노트가 없는 채보는 계속 v1으로 저장한다. v2는 기존 `notes`의 9열과
-`eventDictionary`를 유지하고 최상위 `centerNotes` 배열을 추가한다.
+Floor/Floor Long은 기존 `Scratch/LongScratch`, 레인 `8/9`를 사용한다. 새 Floor 버튼도
+좌우 배치를 사용하며 레인 키와 롱 End의 release 규칙을 바꾸지 않는다.
+Floor의 왼쪽 표시 X는 Main 1·2라인의 중간, 오른쪽은 Main 3·4라인의 중간이다.
+`NoteFieldLayout`이 실제 Main 좌표의 평균으로 계산한다. 현재 Game/우측 Preview의 Main 1~4는
+-15/-5/5/15이므로 Floor는 -10/+10이다. 편집 필드는 Main -11.25/-3.75/3.75/11.25의
+중간인 -7.5/+7.5를 유지한다. 외곽 ±20은 전체 필드 경계이며 Floor 위치가 아니다.
+Knob 이동 중에는 같은 Y의 라인 중심 이동량을 이 중간 좌표에 한 번 더한다. Tap, Long의
+시작·끝 표시와 리본은 같은 기준을 사용한다. Step 정각은 기존대로 Step 후 위치를 사용한다. 기존 중앙
+`CenterTap/CenterHold`는 왼쪽으로 이행한다. 같은 왼쪽 지점 충돌이나 롱 중첩은 공용
+`ChartLegacyMigration.Normalize`가 오류를 반환한다. 입력 원본을 덮어쓰거나 합치지 않는다.
 
-```json
-{
-  "formatVersion": 2,
-  "centerNotes": [
-    { "position": 0, "kind": "tap" },
-    { "position": 2400, "kind": "holdStart" },
-    { "position": 3600, "kind": "holdEnd" },
-    { "position": 4800, "kind": "knobStart", "x": -0.5, "curve": "sin" },
-    { "position": 7200, "kind": "knobMiddle", "x": 0.5, "curve": "cos" },
-    { "position": 7200, "kind": "knobMiddle", "x": -0.5, "second": true, "curve": "linear" },
-    { "position": 9600, "kind": "knobMiddle", "x": 0.5, "curve": "linear" }
-  ]
-}
-```
+Maker 텍스트 codec은 이전부터 같은 좌측 롱 내부의 단타를 거부한다. Core가 해당 조합을
+허용하더라도 이행한 복제본을 Maker codec으로 검증하고 `FLOOR_MIGRATION_LEFT_SEQUENCE`
+오류를 반환한다. 이 경우 입력 `.rd`와 열려 있는 문서를 보존한다. Core에 새 금지 규칙을
+추가한 것은 아니다. 사용자 편집으로 충돌을 해결한 뒤 저장한다.
 
-- `position`은 `measure * 4800 + position`의 절대 정수 위치이며 채보 범위 안이어야 한다.
-  Knob의 `x`는 유한한 `[-1, 1]` 값이다. Floor/FloorLong은 중앙 고정이며 `x`를 판정에 사용하지 않는다.
-  새 Floor 저장은 `position`과 `kind`만 기록한다. `second: true`, `curve`, `interpolation`은 Floor에 허용하지 않는다.
-- FloorLong은 `holdStart` → 이후 위치의 `holdEnd` 쌍이다. Maker는 시간 순으로 쌍을 만들며
-  중첩 Start, 앞선 Start 없는 End, 같은 위치의 양 끝점, 미완성 Start는 Maker 읽기·저장·adapter 실행 준비에서
-  오류다. 실행용 노트는 Start/End 정확히 두 점을 가지며 Mid를 추가하지 않는다.
-  단타와 FloorLong Start의 같은 위치는 거부하며 공용 컴파일러도 같은 timestamp를 오류로 처리한다.
-  롱 유지 도중 및 End 시각의 단타는 허용한다. Knob과의 같은 위치 및 기존 좌우 동시 노트는 유지한다.
-- ChartMaker의 Knob 노드는 **Start / Middle** 두 종류다. 새 저장에는 `knobStart`,
-  `knobMiddle`만 기록하며 End는 기록하지 않는다. Start는 이전 노드와 연결하지 않는다.
-  Middle은 직전 노드와 연결하고, 해당 노드 이전에 Start가 없으면 선을 그리지 않는다.
-  연결되지 않은 Middle과 단독 Start도 저장하며, Preview에는 아이콘만 표시한다.
-- Start부터 이후 Middle까지 한 경로다. 다음 Start가 나오거나 노드 목록이 끝나면
-  마지막 Middle에서 경로가 끝난다. adapter가 실행용 Start/Mid/End를 만들며, 연결되지
-  않은 노드에는 Gameplay 판정 대상을 생성하지 않는다. UI가 종료 규칙을 다시 구현하지 않는다.
-- 노드의 `curve`는 **그 노드에서 다음 Middle로 나가는 구간**의 `linear`, `sin`, `cos`다.
-  생략하면 `linear`다. 목적지에 incoming 구간을 저장하는 이전 방식과 책임이 다르다.
-  Linear는 직선, Sin은 `sin(t * π/2)`, Cos는 `1 - cos(t * π/2)`의 ¼주기다.
-  `t`는 두 노드 사이의 작성 position 비율이다. Sin은 처음 빠르고 끝에서 완만하며,
-  Cos는 처음 완만하고 끝에서 빠르다. X 방향이 반대여도 같은 진행 비율을 사용한다.
-- 곡선은 공용 `KnobPathEvaluator`의 64개 고정 구간으로 선형 근사한다. 편집 Ribbon,
-  Game/Preview 표시와 판정은 같은 표본을 사용한다. BPM·Scroll 변경 위치도 표시 정점에
-  포함하며, 구간을 나눠도 원래 곡선의 진행 비율을 유지한다.
-- 같은 `position`에는 최대 2개를 둔다. 두 번째 항목은 `second: true`로 저장하며,
-  First와 다른 X를 가져야 한다. First → Second 순서가 같은 시각의 가로 이동 순서다.
-  이 구간은 노드의 곡선 종류와 무관하게 실행용 Step으로 처리하고 기존 ±80ms 방향 Down
-  판정을 사용한다. Second의 `curve`는 그 이후 구간에 적용된다. Second를 Start로 바꾸면
-  First와 연결하지 않고 새 경로를 시작한다. 중복 Tap, First 없는 Second, 같은 X의 두 지점,
-  세 번째 지점은 거부한다.
-- 이전 v2의 `knobMid` / `knobEnd`는 읽을 때 Middle로 변환한다. 기존 incoming
-  `interpolation: "step"`은 호환용으로 보존한다. 이전 노드의 곡선을 직접 변경하면 다음 Middle의
-  호환용 incoming Step을 해제한다. 같은 줄 Second Point의 Step은 유지한다. 새 편집의 곡선 종류에는 Step을 제공하지
-  않으며 같은 줄의 가로 이동은 Second Point로 작성한다. 공용 enum은
-  `Linear=0`, `Step=1`, `Sin=2`, `Cos=3`이며 Runtime Package의 incoming 구간 값으로 투영한다.
-  Step은 기존 v2 및 Second Point의 실행 의미로 유지한다.
+Knob는 판정 노트가 아닌 `ChartDocument.KnobPaths`의 선과 카메라 경로다. Snapshot의
+`KnobPaths/KnobPathMap`으로 평가하며 점수·콤보·체력·판정 타깃이나 입력 소비에 포함하지 않는다.
+경로가 있는 채보는 첫 Start 전에도 Powered 누적 이동을 섞지 않고 중심 X=0을 사용한다.
+Start를 포함한 모든 점은 저장 X(-1~1)를 자유롭게 편집한다. 배치·드래그·방향키·팝업은
+입력한 저장 X를 그대로 사용하며, 팝업 표시 단위는 -2.5~2.5다.
+실제 X는 `직전 경로 끝 X + 현재 저장 X - 해당 경로의 첫 저장 X`다. 예를 들어 실제 끝이 3이고
+다음 경로의 저장점이 2→4라면 실제 3→5로 이어진다. 이 예시는 상대 이동의 설명이며 저장 X 범위를
+확장하지 않는다. 공백과 마지막 종료 후에도 끝 위치를 유지하며 누적 실행 X는 clamp하지 않는다.
+편집 필드의 선·아이콘은 저장 X를, Game/우측 Preview 라인과 카메라는 누적 `XNormalized × 20`을
+사용한다. 임의 seek·역방향 Preview·재시작은 프레임 이력 없이 같은 chart time으로 평가한다.
+Camera가 비활성일 때 카메라도 같은 누적 X를 따르며 `TiltDegrees`를 한 번만 적용한다.
+Knob roll의 목표는 이동 방향이나 누적 X가 아닌 **보간된 저장 X × -5°**다. 저장 X=0은 중립,
+양수는 음의 roll, 음수는 양의 roll이며 최대 ±5°다. 수직 경로도 비영점 저장 X이면 기울고,
+저장 X의 부호가 같은 상태에서 이동 방향만 바뀌면 기울기 부호는 바뀌지 않는다.
+각 Start와 Step에서는 직전 각도부터 현재 목표까지 **100ms SmoothStep 전환**한다.
+연속 보간점은 전환을 재시작하지 않는다. 경로 종료 시 실제 각도에서 **200ms SmoothStep 복귀**하며,
+100ms보다 짧은 일반 경로도 부분 전환 값을 그대로 인계하므로 경계에서 튀지 않는다.
+길이 0 Start+Step과 마지막 점이 Step인 경로는 마지막 Step 시각부터 100ms 전환을 마친 뒤
+200ms 복귀한다. 다음 경로가 시작하면 그 시각의 이전 각도를 이어받고 다음 경로만 평가한다.
+이전 꼬리를 더하지 않으므로 기울기가 증폭되지 않는다. yaw는 roll의 -0.25배다.
+Knob의 기존 방향 impulse·±10° 효과는 사용하지 않는다. 일반 Scratch의 선형 attack·20ms release와
+BPM 비례 impulse·최대 ±10°는 바꾸지 않는다. 명시 Camera 구간이 우선하며 종료 시 현재 곡 시각의
+Knob 기울기를 사용한다. Powered의 추가 X kick은 Knob 중심에 더하지 않는다.
 
-ChartMaker의 기존 Eraser 위치에 있는 **Knob** 버튼으로 배치를 시작한다.
-첫 Start를 배치하면 이후 배치 종류는 Middle로 전환된다. **Tab**은 Linear → Sin → Cos → Linear,
-**Shift+Tab**은 Start ↔ Middle로 전환한다. 선택한 Knob 아이콘이 있으면
-그 노드를 수정하고, 없으면 현재 Knob 배치 모드를 바꾼다. 텍스트 입력·팝업·Preview 재생
-중에는 기존 입력 차단을 따른다. End 배치와 `Finish Knob Path`는 제공하지 않는다.
-Edit 메뉴의 Start/Middle, Linear/Sin/Cos 선택과 중간 노드 삽입, X 스냅은 유지한다.
-배치 중 Middle은 이전 노드에서 마우스까지 앞 노드의 곡선으로 연결을 미리 표시한다.
+Maker Knob 노드는 Start/Middle 두 종류다. `Tab`은 outgoing Linear → Sin → Cos를,
+`Shift+Tab`은 Start ↔ Middle을 순환한다. Sin/Cos는 ¼주기 연결이다. Middle은 앞선 Start에
+속한 노드가 없으면 아이콘만 표시한다. 같은 줄의 두 번째 노드는 Second Point이며
+First→Second를 가로 Step으로 연결한다. 별도 Knob End 배치/이동 cursor는 제공하지 않는다.
+
+새 `.rd` v3의 `centerNotes`에는 Knob 노드만 쓴다. 각 행은 `position`,
+`kind`(`knobStart/knobMiddle`), `x`(-1~1), `curve`(`linear/sin/cos`),
+`interpolation`(`linear/step`)과 선택적 `second: true`를 가진다. 기존 v2 중앙 Floor는
+읽을 때 좌측 행으로 이행하며 새 저장에 중앙 Floor 행을 남기지 않는다.
+공용 경로는 incoming 보간값을 사용하므로 Maker의 앞 노드 outgoing curve를 다음 점에 투영한다.
+
+우측 Preview의 아이콘·리본은 `ScrollMap.FloorPositionAtChartPosition(position) × Preview 배속`이다.
+앞뒤 가이드와 추가 `1/64마디` 오프셋은 없다. 편집 필드 X 폭은 ±15,
+Game/우측 Preview는 ±20이다. 편집 줌은 우측 Preview 경로와 리본 폭을 바꾸지 않는다.
+
+Camera는 첫 클릭으로 Start, 이후 위치 클릭으로 End를 배치한다. End 표시를 드래그하거나
+편집 팝업의 End measure/position을 수정할 수 있다. 기존 Offset X와 L/N/R Spin 편집도 유지한다.
+저장 전에 종료점을 완성해야 한다. 새 v3의 `cameraRanges`는 기존 Camera 행과 1:1 대응하며
+`position`, `endPosition`, `legacy`를 저장한다. legacy만 End=-1을 허용한다.
+
+새 Camera의 활성 범위는 `[Start, End)`이다. 활성 중에는 Start 시점 라인 중심 + Offset X를
+카메라 기준으로 사용하고 Camera 회전만 적용한다. Knob 라인은 계속 진행하지만 Knob/Powered의
+기울기·kick은 카메라에 중복 적용하지 않는다. End 정확 시각부터 현재 시각의 Knob 상태로 복귀한다.
+종료점 없는 기존 Camera는 `IsLegacyReference=true`로 읽고 다음 Camera 갱신까지 지속한다.
+유한 Camera끼리의 겹침은 공용 컴파일러가 거부한다.
+
+Knob가 없는 채보의 기존 Powered 경로는 유지한다. 그 뒤 시작한 Camera는 Maker/Game 모두
+같은 누적 라인 기준을 사용한다. Instant/Release의 마지막 `150 position` 경계도 Maker의
+최대 편집 위치 clamp와 맞춘다. `ChartAuthoringLimits.MeasureCount=1000`을 공유한다.
 
 편집 노드는 `Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab`의 1:1 비율 Sprite 아이콘이다.
 SpriteRenderer의 Sprite는 교체할 수 있으며 원본 이미지의 종횡비를 제한하지 않는다.
@@ -330,59 +335,6 @@ Game과 Maker에는 별도의 이동 커서나 방향 화살표가 없다. `knob
 흰색 경로를 표시하며 코드에서 Tint를 지정하지 않는다. 저장·출력·Preview 검사의 범위와
 수동 검수는 [TASKS.md](TASKS.md)에 둔다.
 
-ChartMaker의 **Floor / Floor Long** 버튼은 중앙 단타 / 중앙 롱을 배치한다. 롱은 첫 배치가
-Start, 그 이후 위치의 다음 배치가 End다. 양 끝점은 선택·시간 이동·삭제·Undo 대상이며
-드래그 중 구간 표시를 갱신한다. 기존 좌우 Scratch/Long Scratch는 읽기·편집·저장을 유지한다.
-
-Game/Maker의 중앙 단타·롱 끝점과 구간은 기존 `Assets/Prefabs/Notes/Ingame/Floor.prefab`의
-MeshRenderer·재질을 사용한다. 구간은 중앙 X=0에서 양 끝점의 FloorPosition 사이에 생성한다.
-공용 `FloorNoteGeometry`가 자식 Renderer의 로컬 bounds로 구간 길이를 맞추고 Maker 클릭 영역을
-보완한다. 구간 생성과 길이 조정은 원래 Mesh·재질을 유지한다. 실제 화면 외관 검수는 별도다.
-
-Game 중앙 Floor/FloorLong은 논리 좌/우 Shift 입력을 받는다. Space Tap 설정이 ON이면 Space도
-추가로 받지만 노브 위치 조작은 계속 논리 좌/우 입력만 사용한다. Space Tap은 기본 OFF이며
-Home→Settings→Controls에서 변경하고 다음 플레이부터 적용한다.
-
-FloorLong Start에는 판정 창 안의 새 Down이 필요하다. 이미 누른 키만 유지하는 것으로
-시작할 수 없다. 이후 Shift 좌/우와 활성화된 Space 중 하나라도 눌려 있으면 유지한다.
-같은 timestamp의 Up→Down 및 Down→Up 교체는 연속 유지로 인정한다. 양수 시간의 입력 공백은
-구간을 끊으며 해제 유예·재합류·추가 tick은 없다. End에서 정확한 Up 없이 자동 판정하고,
-유지 성공이면 Start 등급을 보존해 구간 점수를 1회 확정한다. 미합류·끊긴 유지·Start Miss는
-End에서 Miss다. End 시각의 Up은 허용하며 그 이전의 입력 공백은 실패다.
-유효한 Knob Step은 새 Down을 먼저 소비하므로 같은 Down으로 새 FloorLong을 시작할 수 없다.
-이미 시작한 FloorLong의 유지에는 그 키의 실제 눌림 상태를 반영한다. 기존 일반 Hold와
-좌우 Long Scratch의 End release 규칙은 바꾸지 않는다.
-
-위치 추적 Knob의 확정 규칙은 다음과 같다. 기존 Tap의 네 등급 판정 창과 Long Scratch의
-End release 규칙은 변경하지 않는다.
-
-- 각 Knob 시작 시 플레이어 위치를 그 Start의 `x`로 지정한다. 단, 아래의 유효한 시작 전
-  Step 입력이 있으면 이미 이동한 위치를 유지하고 시작값으로 되돌리지 않는다. 이후 입력 또는
-  다음 Knob 시작이 없으면 마지막 위치를 유지한다. 시작 새 Down/종료의 정확한 Up은 요구하지 않는다.
-- 수동 이동은 논리 단위로 고정 `5 units/s`, 범위는 `[-2.5, 2.5]`다.
-  공간 판정과 사선 추적 보정 범위는 `±0.25`이며 유지 체크 간격은 `100ms`다.
-- 사선은 범위 안에서 올바른 방향 키를 유지하면 경로를 따라간다. 해제하면 위치를 유지하고,
-  양키를 함께 유지하면 수동 이동·사선 추적은 중립이다. 놓친 뒤 위치를 맞추면 복귀할 수 있다.
-- 목표 X가 일정한 세로 구간에서 정상 판정 중이면 어느 키를 눌러도 이탈하지 않는다.
-  무입력 위치 0과 목표 0이 일치하는 경우도 정상 판정이다.
-- 정상 시작·위치 추적·세로·사선 판정은 `Perfect+`, 실패는 `Miss`다.
-  이전 겹침/교대 `150ms`·짧은 해제 `50ms` 유예는 이 모델에 재사용하지 않는다.
-- Step 목적지 시각의 `±80ms` 안에서 올바른 방향의 새 Down을 받으면 즉시 목적지 X로
-  이동한다. 이 입력은 중앙 Floor/FloorLong Start보다 먼저 소비하며, 소비하지 않은 Shift Down은 Floor에 쓸 수 있다.
-  `±80ms`는 Knob 시작 전에도 양쪽 경계를 포함해 허용한다. 시작 100ms·Step 150ms의
-  Down 70ms는 70ms에 목적지로 이동하고 100ms에도 그 위치를 유지한다.
-- 조기 Step 입력은 직전 구간의 남은 판정만 `Perfect+`로 예약하고 각각의 원래 timestamp에
-  확정한다. 시작 전 입력이면 아직 확정하지 않은 해당 이전 구간의 Start/tick도 포함한다.
-  과거 Miss를 되돌리거나 다음 구간의 미래 판정을 일괄 보상하지 않는다.
-  늦은 입력은 해당 입력 시각 이후 정렬만 바꾸며, Step Down 자체로 점수를 즉시 추가하지 않는다.
-  예약은 해당 Knob의 직전 구간에만 적용된다. 시작 전 snap으로 진행 중인 다른 Knob에서
-  위치가 벗어나면 그 Knob은 Miss가 될 수 있으며 다른 Knob까지 성공으로 보정하지 않는다.
-
-`PlayableJudgementSession.PlayerKnobX`는 실제 플레이어 논리 위치다. `PlayerKnobNoteId`는
-유효한 시작 전 입력을 인정한 시점부터 해당 Knob을 가리키고 Reset 시 null로 돌아간다.
-Game adapter도 이 상태를 노출하지만 별도 cursor는 생성하지 않는다. 기존 cursor 연결
-검사는 이전 표시 구조의 기록이며, 화면·물리 입력·청음·최종 밸런스 검수는 별도다.
-
 ## 19. Effect 파라미터
 
 Effect의 조정값은 같은 `.rd`의 `eventDictionary[].parameters` 객체에 둔다.
@@ -399,20 +351,12 @@ Effect별 필드, 범위, ChartMaker 작업 순서, 실행·정리·Preview 제�
 `ChartMakerRuntimePackageExporter`가 편집 데이터에서 공용 `ChartDocument`를
 구성하고 `RuntimeChartPackageCodec.Export`로 컴파일·직렬화한다.
 
-중앙 노트가 없는 Package는 `Version: 1`, CenterTap/CenterHold/Knob을 포함하면 `Version: 2`를
-사용한다. `.rd`의 `formatVersion`과는 별개의 계약이며 필드도
-`MusicId`, `DifficultyId`, `ChartOffsetMs`, `Notes`, `Effects`,
-`Parameters` 등 PascalCase다. 노트 위치·Timing·Line Speed·Camera·Scratch Tilt와
-Effect 정의/파라미터를 포함하며, Game 전용 UI나 사용자 진행 데이터를 포함하지 않는다.
-
-CenterHold는 `Kind: 7`, `Lane: 10`과 기존 Start/End 지점 필드만 사용한다. 새 DTO 필드를
-추가하지 않으며 컴파일 결과는 HoldStart/HoldEnd 판정 타깃 두 개와 점수 단위 한 개다.
-공용 `NoteType.CenterHold` 값은 `12`이며 Runtime Package의 Kind 값과 구분한다.
-
-v2의 Knob 지점에는 `KnobX`, `KnobDirection`과 선택적 `KnobInterpolation`을 포함한다.
-`KnobInterpolation`은 목적지 incoming 구간의 정수 enum이며 생략하면 `Linear=0`이다.
-Import 후 공용 컴파일러가 경로를 다시 검증한다. v1 Package에는 중앙 레인/새 종류와 Knob 지점
-필드를 허용하지 않는다. 기존 v1 파일을 일괄 재작성하거나 좌우 채보를 중앙으로 바꾸지 않는다.
+일반 채보는 `Version: 1`, Knob 경로나 유한 Camera를 포함하면 `Version: 3`을 사용한다.
+`.rd` 버전과 별개이며 `MusicId`, `DifficultyId`, `ChartOffsetMs`, `Notes`, `Effects`,
+`Parameters`, `KnobPaths` 등 PascalCase 필드를 사용한다. Knob는 `Notes`나 판정 타깃에
+넣지 않는다. Camera는 선택적 `EndPosition/IsLegacyReference`로 범위를 보존한다.
+기존 v1/v2의 중앙 Floor·판정 Knob는 Import 후 공용 정규화로 좌측 노트·경로로 옮긴다.
+좌측과 충돌하면 원본을 유지하고 오류를 반환한다. 기존 v1 파일을 일괄 재작성하지 않는다.
 
 Game의 `GameplayChartPreparation`은 Package를 Import할 때 공용 문서를 복원하고
 다시 컴파일한다. 이후 공용 Effect 파라미터와 실행 준비를 검증하여

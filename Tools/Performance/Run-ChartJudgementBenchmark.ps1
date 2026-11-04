@@ -97,6 +97,13 @@ try {
         Select-Object -ExpandProperty Id))
     $meta.DotNetProcessCountEnd = @((Get-Process -Name dotnet -ErrorAction SilentlyContinue)).Count
     $meta.MSBuildProcessCountEnd = @((Get-Process -Name MSBuild -ErrorAction SilentlyContinue)).Count
+    $meta.InputFiles = @(Get-ChildItem -LiteralPath $runDirectory -Filter '*-inputs.csv' -File |
+        Sort-Object Name | ForEach-Object {
+            [ordered]@{
+                Path = $_.Name
+                Sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            }
+        })
     $meta.SourceChangedDuringRun =
         ($sourceFiles | ConvertTo-Json -Compress -Depth 3) -ne
         ((Get-CoreSourceManifest) | ConvertTo-Json -Compress -Depth 3)

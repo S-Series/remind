@@ -60,7 +60,7 @@ Game은 검증된 실행 패키지를 읽으며 ChartMaker 저장 모델을 직�
 - 곡·난이도 데이터는 제작 중인 콘텐츠이며 정식 검수는 별도다.
 - ReMind는 임시 화면이다. Character는 Home 위 오버레이에서 기본 NON 장착과
   플레이 시작 조건에 연결됐다. 조건부 능력과 실제 보상 지급은 아직 연결되지 않았다.
-  Story 버튼은 남아 있으나 대상 씬은 제거돼 경로 정리가 필요하다.
+  Story 버튼은 준비 중으로 표시하며, 클릭·키보드 제출 시 추후 공개 안내를 보여준다.
 - ChartMaker 자동 Preview는 공용 Snapshot을 소비한다. 실제 입력을 받는 제작용
   Test Play의 범위와 GameRule 공유는 별도로 확정한다.
 - Early/Late 정보는 판정 이벤트에 있다. 전용 분포 그래프·고스팅 검사·Visual Offset
