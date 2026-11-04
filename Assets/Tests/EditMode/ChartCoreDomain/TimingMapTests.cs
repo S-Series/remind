@@ -313,7 +313,7 @@ namespace REmind.Charting.Tests
             document.CameraEvents.Add(new ChartCameraEvent(
                 0,
                 -5d,
-                ChartCameraSpinDirection.Left));
+                ChartCameraSpinDirection.Left, isLegacyReference: true));
 
             CameraMotionMap cameraMap = ChartCompiler
                 .Compile(document)
@@ -338,7 +338,7 @@ namespace REmind.Charting.Tests
             document.CameraEvents.Add(new ChartCameraEvent(
                 4800,
                 0d,
-                ChartCameraSpinDirection.Right));
+                ChartCameraSpinDirection.Right, isLegacyReference: true));
 
             CameraMotionPoint point = ChartCompiler
                 .Compile(document)

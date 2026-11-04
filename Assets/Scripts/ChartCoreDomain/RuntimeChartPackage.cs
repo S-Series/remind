@@ -47,7 +47,7 @@ namespace REmind.Charting
     /// </summary>
     public static class RuntimeChartPackageCodec
     {
-        private const int CurrentVersion = 2;
+        private const int CurrentVersion = 3;
 
         public static string Export(ChartDocument document, string musicId,
             string difficultyId, string gimmickId, string revision,
@@ -55,6 +55,9 @@ namespace REmind.Charting
             IReadOnlyDictionary<string, string> effectParameterJson)
         {
             ValidateMetadata(musicId, difficultyId, chartOffsetMs);
+            ChartNormalizationResult normalized = ChartLegacyMigration.Normalize(document);
+            if (!normalized.Succeeded) throw new FormatException(FirstError(normalized.Issues));
+            document = normalized.Document;
             ChartCompileResult compiled = ChartCompiler.Compile(document,
                 floorUnitsPerPosition);
             if (!compiled.Succeeded)
@@ -80,8 +83,21 @@ namespace REmind.Charting
                 dto.Speed.Add(new NumberEventDto { Position = item.Position,
                     Value = item.Multiplier });
             foreach (ChartCameraEvent item in document.CameraEvents)
+            {
+                if (item.EndPosition.HasValue) dto.Version = CurrentVersion;
                 dto.Camera.Add(new CameraDto { Position = item.Position,
-                    OffsetX = item.OffsetX, Spin = (int)item.SpinDirection });
+                    OffsetX = item.OffsetX, Spin = (int)item.SpinDirection,
+                    EndPosition = item.EndPosition, IsLegacyReference = item.IsLegacyReference ? (bool?)true : null });
+            }
+            foreach (ChartKnobPath path in document.KnobPaths)
+            {
+                dto.Version = CurrentVersion;
+                dto.KnobPaths ??= new List<KnobPathDto>();
+                var value = new KnobPathDto { Id = path.Id };
+                foreach (var point in path.Points) value.Points.Add(new KnobPathPointDto
+                    { Position = point.Position, X = point.X, Incoming = (int)point.Incoming });
+                dto.KnobPaths.Add(value);
+            }
             foreach (ChartScratchCameraTiltEvent item in
                 document.ScratchCameraTiltEvents)
                 dto.Tilt.Add(new TiltDto { Position = item.Position,
@@ -92,9 +108,6 @@ namespace REmind.Charting
                     Command = item.CommandId, Order = item.Order });
             foreach (ChartDocumentNote item in document.Notes)
             {
-                if (item.Kind == ChartNoteKind.CenterTap || item.Kind == ChartNoteKind.CenterHold ||
-                    item.Kind == ChartNoteKind.Knob)
-                    dto.Version = CurrentVersion;
                 var note = new NoteDto { Id = item.Id,
                     Kind = (int)item.Kind, Lane = item.Lane,
                     Start = item.StartPosition, End = item.EndPosition };
@@ -110,6 +123,9 @@ namespace REmind.Charting
                                 ? (int?)point.KnobInterpolation : null });
                 dto.Notes.Add(note);
             }
+
+            if (dto.Version == CurrentVersion) dto.KnobPaths ??= new List<KnobPathDto>();
+            else foreach (var item in dto.Camera) item.IsLegacyReference = null;
 
             var required = new HashSet<string>(StringComparer.Ordinal);
             foreach (ChartEffectEvent item in document.EffectEvents)
@@ -151,14 +167,14 @@ namespace REmind.Charting
                 throw new FormatException("Invalid runtime chart package.",
                     exception);
             }
-            if (dto == null || (dto.Version != 1 && dto.Version != CurrentVersion))
+            if (dto == null || dto.Version < 1 || dto.Version > CurrentVersion)
                 throw new FormatException("Unsupported runtime chart package version.");
             ValidateMetadata(dto.MusicId, dto.DifficultyId,
                 dto.ChartOffsetMs);
             if (dto.Timing == null || dto.Speed == null ||
                 dto.Camera == null || dto.Tilt == null ||
                 dto.Effects == null || dto.Notes == null ||
-                dto.Parameters == null)
+                dto.Parameters == null || (dto.Version == CurrentVersion && dto.KnobPaths == null))
                 throw new FormatException("Runtime chart package is incomplete.");
 
             var document = new ChartDocument(dto.UnitsPerMeasure,
@@ -170,8 +186,26 @@ namespace REmind.Charting
                 document.LineSpeedEvents.Add(new ChartLineSpeedEvent(
                     item.Position, item.Value));
             foreach (CameraDto item in dto.Camera)
+            {
+                if (item == null || (dto.Version < 3 && item.EndPosition.HasValue))
+                    throw new FormatException("Invalid Camera range for this package version.");
                 document.CameraEvents.Add(new ChartCameraEvent(item.Position,
-                    item.OffsetX, (ChartCameraSpinDirection)item.Spin));
+                    item.OffsetX, (ChartCameraSpinDirection)item.Spin, item.EndPosition,
+                    dto.Version < 3 || item.IsLegacyReference == true));
+            }
+            if (dto.KnobPaths != null)
+                foreach (var item in dto.KnobPaths)
+                {
+                    if (dto.Version < 3 || item == null || item.Points == null)
+                        throw new FormatException("Invalid Knob path data for this package version.");
+                    var path = new ChartKnobPath(item.Id);
+                    foreach (var point in item.Points)
+                    {
+                        if (point == null) throw new FormatException("Knob path point is missing.");
+                        path.Points.Add(new ChartKnobPathPoint(point.Position, point.X, (ChartKnobInterpolation)point.Incoming));
+                    }
+                    document.KnobPaths.Add(path);
+                }
             foreach (TiltDto item in dto.Tilt)
                 document.ScratchCameraTiltEvents.Add(
                     new ChartScratchCameraTiltEvent(item.Position,
@@ -273,6 +307,7 @@ namespace REmind.Charting
             [DataMember] public List<EffectDto> Effects = new List<EffectDto>();
             [DataMember] public List<NoteDto> Notes = new List<NoteDto>();
             [DataMember] public List<ParameterDto> Parameters = new List<ParameterDto>();
+            [DataMember(EmitDefaultValue = false)] public List<KnobPathDto> KnobPaths;
         }
 
         [DataContract] private sealed class NumberEventDto
@@ -285,6 +320,19 @@ namespace REmind.Charting
             [DataMember] public int Position;
             [DataMember] public double OffsetX;
             [DataMember] public int Spin;
+            [DataMember(EmitDefaultValue = false)] public int? EndPosition;
+            [DataMember(EmitDefaultValue = false)] public bool? IsLegacyReference;
+        }
+        [DataContract] private sealed class KnobPathDto
+        {
+            [DataMember] public string Id;
+            [DataMember] public List<KnobPathPointDto> Points = new List<KnobPathPointDto>();
+        }
+        [DataContract] private sealed class KnobPathPointDto
+        {
+            [DataMember] public int Position;
+            [DataMember] public double X;
+            [DataMember] public int Incoming;
         }
         [DataContract] private sealed class TiltDto
         {

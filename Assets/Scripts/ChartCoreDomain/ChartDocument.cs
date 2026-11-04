@@ -104,6 +104,7 @@ namespace REmind.Charting
             new List<ChartTimingEvent>();
         private readonly List<ChartDocumentNote> notes =
             new List<ChartDocumentNote>();
+        private readonly List<ChartKnobPath> knobPaths = new List<ChartKnobPath>();
         private readonly List<ChartLineSpeedEvent> lineSpeedEvents =
             new List<ChartLineSpeedEvent>();
         private readonly List<ChartCameraEvent> cameraEvents =
@@ -134,6 +135,7 @@ namespace REmind.Charting
         public IList<ChartScratchCameraTiltEvent> ScratchCameraTiltEvents =>
             scratchCameraTiltEvents;
         public IList<ChartDocumentNote> Notes => notes;
+        public IList<ChartKnobPath> KnobPaths => knobPaths;
     }
 
     /// <summary>Passive editing data only. Runtime configuration lives outside ChartDocument.</summary>
@@ -201,16 +203,21 @@ namespace REmind.Charting
         public ChartCameraEvent(
             int position,
             double offsetX,
-            ChartCameraSpinDirection spinDirection)
+            ChartCameraSpinDirection spinDirection, int? endPosition = null,
+            bool isLegacyReference = false)
         {
             Position = position;
             OffsetX = offsetX;
             SpinDirection = spinDirection;
+            EndPosition = endPosition;
+            IsLegacyReference = isLegacyReference;
         }
 
         public int Position { get; set; }
         public double OffsetX { get; set; }
         public ChartCameraSpinDirection SpinDirection { get; set; }
+        public int? EndPosition { get; set; }
+        public bool IsLegacyReference { get; set; }
     }
 
     /// <summary>
@@ -241,6 +248,24 @@ namespace REmind.Charting
         public int Position { get; set; }
         public ChartLane Lane { get; set; }
         public ChartScratchCameraTiltEventType EventType { get; set; }
+    }
+
+    public sealed class ChartKnobPathPoint
+    {
+        public ChartKnobPathPoint(int position, double x,
+            ChartKnobInterpolation incoming = ChartKnobInterpolation.Linear)
+        { Position = position; X = x; Incoming = incoming; }
+        public int Position { get; set; }
+        public double X { get; set; }
+        public ChartKnobInterpolation Incoming { get; set; }
+    }
+
+    public sealed class ChartKnobPath
+    {
+        private readonly List<ChartKnobPathPoint> points = new List<ChartKnobPathPoint>();
+        public ChartKnobPath(string id) { Id = id; }
+        public string Id { get; set; }
+        public IList<ChartKnobPathPoint> Points => points;
     }
 
     public sealed class ChartDocumentNote

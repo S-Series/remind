@@ -98,6 +98,10 @@ namespace REmind.Charting
                 return Failed(issues);
             }
 
+            ChartNormalizationResult normalized = ChartLegacyMigration.Normalize(document);
+            if (!normalized.Succeeded) return new ChartCompileResult(null, new List<CompileIssue>(normalized.Issues).ToArray());
+            document = normalized.Document;
+
             double positionUnitsPerBeat =
                 document.PositionUnitsPerMeasure /
                 (double)document.BeatsPerMeasure;
@@ -144,6 +148,8 @@ namespace REmind.Charting
                 return Failed(issues);
             }
 
+            var knobPaths = CompileKnobPaths(document, timingMap, scrollMap, issues);
+
             CompileNotes(
                 document,
                 timingMap,
@@ -172,8 +178,38 @@ namespace REmind.Charting
                 playableNotes.ToArray(),
                 judgementTargets.ToArray(),
                 judgementSegments.ToArray(),
-                effects.ToArray());
+                effects.ToArray(), knobPaths.ToArray());
             return new ChartCompileResult(snapshot, issues.ToArray());
+        }
+
+        private static List<PlayableKnobPath> CompileKnobPaths(ChartDocument document,
+            TimingMap timing, ScrollMap scroll, List<CompileIssue> issues)
+        {
+            var result = new List<PlayableKnobPath>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var note in document.Notes) if (note != null) ids.Add(note.Id);
+            for (int index = 0; index < document.KnobPaths.Count; index++)
+            {
+                var path = document.KnobPaths[index];
+                if (path == null) { issues.Add(new CompileIssue("KNOB_PATH_NULL", "Knob path is missing.")); continue; }
+                var check = new ChartDocumentNote(path.Id, ChartNoteKind.Knob, (int)ChartLane.Center,
+                    path.Points.Count == 0 || path.Points[0] == null ? 0 : path.Points[0].Position,
+                    path.Points.Count == 0 || path.Points[path.Points.Count-1] == null ? 0 : path.Points[path.Points.Count-1].Position);
+                check.Points.Clear();
+                for (int i = 0; i < path.Points.Count; i++)
+                {
+                    var point = path.Points[i];
+                    check.Points.Add(point == null ? null : new ChartNotePoint(point.Position,
+                        i == 0 ? ChartNotePointKind.Start : i == path.Points.Count - 1 ? ChartNotePointKind.End : ChartNotePointKind.Mid)
+                        { KnobX = point.X, KnobInterpolation = point.Incoming });
+                }
+                if (ValidateNote(check, index, ids, issues)) result.Add(new PlayableKnobPath(path, timing, scroll));
+            }
+            result.Sort((a,b) => a.StartTimeMs.CompareTo(b.StartTimeMs));
+            for (int i = 1; i < result.Count; i++)
+                if (result[i].StartTimeMs < result[i-1].EndTimeMs || result[i].StartTimeMs == result[i-1].StartTimeMs)
+                    issues.Add(new CompileIssue("KNOB_PATH_OVERLAP", $"Knob paths '{result[i-1].Id}' and '{result[i].Id}' overlap."));
+            return result;
         }
 
         private static List<PlayableEffectEvent> CompileEffects(
@@ -475,6 +511,13 @@ namespace REmind.Charting
                         $"Camera event {i} has a negative position."));
                 }
 
+                if (cameraEvent.EndPosition.HasValue
+                    ? cameraEvent.EndPosition.Value <= cameraEvent.Position
+                    : !cameraEvent.IsLegacyReference)
+                    issues.Add(new CompileIssue("CAMERA_EVENT_END", $"Camera event {i} requires an explicit end after its start."));
+                if (cameraEvent.EndPosition.HasValue && cameraEvent.IsLegacyReference)
+                    issues.Add(new CompileIssue("CAMERA_EVENT_LEGACY_RANGE", "Legacy Camera reference cannot also have an explicit end."));
+
                 if (!IsFinite(cameraEvent.OffsetX))
                 {
                     issues.Add(new CompileIssue(
@@ -520,6 +563,11 @@ namespace REmind.Charting
                 return null;
             }
 
+            for (int i = 1; i < cameraEvents.Count; i++)
+                if (cameraEvents[i-1].EndPosition.HasValue && cameraEvents[i].Position < cameraEvents[i-1].EndPosition.Value)
+                    issues.Add(new CompileIssue("CAMERA_EVENT_OVERLAP", "Camera ranges must not overlap."));
+            if (HasErrors(issues)) return null;
+
             List<CameraMotionPoint> points =
                 new List<CameraMotionPoint>(cameraEvents.Count);
 
@@ -541,7 +589,9 @@ namespace REmind.Charting
                     scrollMap.FloorPositionAtTime(timeMs),
                     cameraEvent.OffsetX,
                     cameraEvent.SpinDirection,
-                    spinDurationMs));
+                    spinDurationMs,
+                    cameraEvent.EndPosition,
+                    cameraEvent.EndPosition.HasValue ? (double?)timingMap.TimeAtPosition(cameraEvent.EndPosition.Value) : null));
             }
 
             return new CameraMotionMap(points);
@@ -845,9 +895,6 @@ namespace REmind.Charting
                         note.Kind == ChartNoteKind.Knob ? direction :
                             (ChartKnobDirection?)null);
                 }
-                JudgementTarget[] knobTargets = note.Kind == ChartNoteKind.Knob
-                    ? CompileKnobTargets(note, points, timingMap, scrollMap)
-                    : null;
                 var playableNote = new PlayableNoteSnapshot(
                     note.Id,
                     note.Kind,
@@ -858,15 +905,8 @@ namespace REmind.Charting
                     endTimeMs,
                     startFloorPosition,
                     endFloorPosition,
-                    points,
-                    knobTargets);
+                    points);
                 playableNotes.Add(playableNote);
-
-                if (knobTargets != null)
-                {
-                    judgementTargets.AddRange(knobTargets);
-                    continue;
-                }
 
                 if (!isLong)
                 {
@@ -921,46 +961,7 @@ namespace REmind.Charting
             return ChartKnobDirection.None;
         }
 
-        private static JudgementTarget[] CompileKnobTargets(ChartDocumentNote note,
-            PlayableNotePoint[] points, TimingMap timing, ScrollMap scroll)
-        {
-            var targets = new List<JudgementTarget>();
-            for (int index = 0; index < points.Length; index++)
-            {
-                if (index > 0 && points[index].KnobInterpolation != ChartKnobInterpolation.Step) continue;
-                double delta = index > 0 ? points[index].KnobX - points[index - 1].KnobX : 0d;
-                targets.Add(new JudgementTarget(note.Id + "@knob:" + index,
-                    note.Id, note.Kind, index == 0 ? JudgementTargetKind.KnobStart :
-                        JudgementTargetKind.KnobTurn, note.Lane, points[index].Position,
-                    points[index].TimeMs, points[index].FloorPosition, index,
-                    delta < 0 ? ChartKnobDirection.Left : delta > 0
-                        ? ChartKnobDirection.Right : ChartKnobDirection.None));
-            }
-            double end = points[points.Length - 1].TimeMs;
-            int segment = 0;
-            for (int tick = 1; ; tick++)
-            {
-                double time = Math.Min(end, points[0].TimeMs +
-                    tick * KnobJudgementRules.HoldTickIntervalMs);
-                while (segment + 1 < points.Length - 1 &&
-                    points[segment + 1].TimeMs <= time) segment++;
-                bool turn = false;
-                for (int index = 1; index < points.Length; index++)
-                    turn |= points[index].TimeMs == time &&
-                        points[index].KnobInterpolation == ChartKnobInterpolation.Step;
-                if (!turn)
-                    targets.Add(new JudgementTarget(note.Id + "@tick:" + tick,
-                        note.Id, note.Kind, JudgementTargetKind.KnobTick, note.Lane,
-                        (int)Math.Round(timing.PositionAtTime(time)), time,
-                        scroll.FloorPositionAtTime(time), segment,
-                        points[segment].KnobDirection));
-                if (time >= end) break;
-            }
-            targets.Sort(CompareTargets);
-            return targets.ToArray();
-        }
-
-        private static bool ValidateNote(
+        internal static bool ValidateNote(
             ChartDocumentNote note,
             int index,
             HashSet<string> noteIds,

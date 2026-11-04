@@ -155,7 +155,8 @@ namespace REmind.Charting
             PlayableNoteSnapshot[] notes,
             JudgementTarget[] judgementTargets,
             JudgementSegment[] judgementSegments,
-            PlayableEffectEvent[] effectEvents = null)
+            PlayableEffectEvent[] effectEvents = null,
+            PlayableKnobPath[] knobPaths = null)
         {
             TimingMap = timingMap ??
                 throw new ArgumentNullException(nameof(timingMap));
@@ -181,6 +182,7 @@ namespace REmind.Charting
             EffectEvents = Array.AsReadOnly(effectEvents != null
                 ? (PlayableEffectEvent[])effectEvents.Clone()
                 : Array.Empty<PlayableEffectEvent>());
+            KnobPathMap = new KnobPathMap(knobPaths ?? Array.Empty<PlayableKnobPath>(), TimingMap);
             foreach (PlayableNoteSnapshot note in Notes)
                 JudgementUnitCount += note.Kind == ChartNoteKind.Knob
                     ? note.KnobTargets.Count : Math.Max(1, note.Points.Count - 1);
@@ -195,6 +197,8 @@ namespace REmind.Charting
         public IReadOnlyList<JudgementSegment> JudgementSegments { get; }
         public IReadOnlyList<PlayableEffectEvent> EffectEvents { get; }
         public int JudgementUnitCount { get; }
+        public KnobPathMap KnobPathMap { get; }
+        public IReadOnlyList<PlayableKnobPath> KnobPaths => KnobPathMap.Paths;
     }
 
     public sealed class PlayableEffectEvent

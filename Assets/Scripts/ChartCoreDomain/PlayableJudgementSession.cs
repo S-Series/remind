@@ -64,7 +64,8 @@ namespace REmind.Charting
         private readonly double userOffsetMs;
         private int generation;
         private bool halted;
-        private readonly KnobJudgementSession knobs;
+        private readonly bool[] centralHeld = new bool[3];
+        private bool IsCentralInputHeld => centralHeld[0] || centralHeld[1] || centralHeld[2];
 
         public PlayableJudgementSession(PlayableChartSnapshot chart,
             Func<PlayableNoteSnapshot, int, double,
@@ -79,7 +80,6 @@ namespace REmind.Charting
             if (double.IsNaN(userOffsetMs) || double.IsInfinity(userOffsetMs))
                 throw new ArgumentOutOfRangeException(nameof(userOffsetMs));
             this.userOffsetMs = userOffsetMs;
-            knobs = new KnobJudgementSession(chart, resolved, userOffsetMs);
             foreach (PlayableNoteSnapshot note in chart.Notes)
                 if (note.Kind != ChartNoteKind.Knob)
                     entries.Add(new Entry { Note = note });
@@ -91,21 +91,29 @@ namespace REmind.Charting
             {
                 int count = 0;
                 foreach (Entry entry in entries) if (!entry.Complete) count++;
-                return count + knobs.PendingNoteCount;
+                return count;
             }
         }
 
-        public double PlayerKnobX => knobs.PlayerX;
-        public string PlayerKnobNoteId => knobs.PlayerNoteId;
+        public double PlayerKnobX => 0d;
+        public string PlayerKnobNoteId => null;
 
-        public void UpdateKnobDisplayTime(double chartTimeMs, bool autoPlay = false) =>
-            knobs.UpdateDisplayTime(chartTimeMs, autoPlay);
+        public void UpdateKnobDisplayTime(double chartTimeMs, bool autoPlay = false) { }
+
+        private bool UpdateCentralInput(int lane, bool pressed)
+        {
+            int side = lane - (int)ChartLane.GroundLeft;
+            if (side < 0 || side >= centralHeld.Length) return false;
+            bool fresh = pressed && !centralHeld[side];
+            centralHeld[side] = pressed;
+            return fresh;
+        }
 
         public void Reset()
         {
             unchecked { generation++; }
             halted = false;
-            knobs.Reset();
+            Array.Clear(centralHeld, 0, centralHeld.Length);
             foreach (Entry entry in entries)
             {
                 entry.SegmentIndex = 0;
@@ -124,12 +132,12 @@ namespace REmind.Charting
         {
             if (isPressed == null) throw new ArgumentNullException(nameof(isPressed));
             if (halted) return;
-            knobs.SynchronizeHeld(isPressed, chartTimeMs);
+            for (int i = 0; i < centralHeld.Length; i++) centralHeld[i] = isPressed((int)ChartLane.GroundLeft + i);
             UpdateCenterHolds(chartTimeMs ?? 0d);
             foreach (Entry entry in entries)
                 if (!entry.Complete && entry.Held &&
                     !(entry.Note.Kind == ChartNoteKind.CenterHold
-                        ? knobs.IsCentralInputHeld : isPressed(entry.Note.Lane)))
+                        ? IsCentralInputHeld : isPressed(entry.Note.Lane)))
                 {
                     entry.Held = false;
                     entry.Joined = false;
@@ -144,10 +152,9 @@ namespace REmind.Charting
                 double.IsInfinity(chartTimeMs)) return;
             int currentGeneration = generation;
             FlushCenterReleasesBefore(chartTimeMs);
-            bool freshPress = knobs.UpdateInput(lane, chartTimeMs, pressed);
+            bool freshPress = UpdateCentralInput(lane, pressed);
             if (currentGeneration != generation) return;
             UpdateCenterHolds(chartTimeMs);
-            if (pressed && freshPress && knobs.TryConsumePress(lane, chartTimeMs)) return;
             foreach (Entry entry in entries)
             {
                 bool centralTap = entry.Note.Kind == ChartNoteKind.CenterTap;
@@ -232,7 +239,7 @@ namespace REmind.Charting
         public double NextAutomaticTime(bool autoPlay)
         {
             if (halted) return double.PositiveInfinity;
-            double next = knobs.NextAutomaticTime(autoPlay);
+            double next = double.PositiveInfinity;
             foreach (Entry entry in entries)
             {
                 if (entry.Complete) continue;
@@ -261,7 +268,6 @@ namespace REmind.Charting
             if (halted) return;
             int currentGeneration = generation;
             FlushCenterReleasesBefore(timeMs);
-            knobs.ProcessAutomatic(timeMs, autoPlay);
             if (currentGeneration != generation) return;
             foreach (Entry entry in entries)
             {
@@ -316,7 +322,6 @@ namespace REmind.Charting
         {
             if (halted) return;
             halted = true;
-            knobs.Halt();
             unchecked { generation++; }
         }
 
@@ -335,7 +340,7 @@ namespace REmind.Charting
             foreach (Entry entry in entries)
             {
                 if (entry.Complete || entry.Note.Kind != ChartNoteKind.CenterHold || !entry.Joined) continue;
-                if (knobs.IsCentralInputHeld)
+                if (IsCentralInputHeld)
                 {
                     entry.Held = true;
                     entry.CenterReleaseTimeMs = null;

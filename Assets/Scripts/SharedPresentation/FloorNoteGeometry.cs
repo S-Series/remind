@@ -33,13 +33,5 @@ namespace REmind.Presentation
             obj.transform.localScale = scale;
         }
 
-        public static void EnsureClickArea(GameObject obj)
-        {
-            if (obj.GetComponentInChildren<Collider2D>(true)) return;
-            Bounds bounds = LocalBounds(obj);
-            var collider = obj.AddComponent<BoxCollider2D>();
-            collider.offset = new Vector2(bounds.center.x, bounds.center.y);
-            collider.size = new Vector2(Mathf.Max(1f, bounds.size.x), Mathf.Max(5f, bounds.size.y));
-        }
     }
 }

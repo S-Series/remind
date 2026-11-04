@@ -7,693 +7,324 @@ namespace REmind.Charting.Tests
 {
     public sealed class CenterKnobJudgementTests
     {
-        [TestCase(0)]
-        [TestCase(1200)]
-        [TestCase(2400)]
-        public void SecondPoint_JumpsAtItsTimestampAndSurvivesPackageRoundTrip(int position)
+        private static ChartDocument Doc() => new ChartDocument(4800, 4, 120);
+        private static ChartDocumentNote Legacy(string id, params (int position,double x,ChartKnobInterpolation incoming)[] points)
         {
-            var document = Document();
-            document.Notes.Add(Knob("horizontal", (0, -0.5d, false),
-                (position, -0.5d, false), (position, 0.5d, true), (2400, 0.5d, false)));
-            // At a path boundary the pair occupies Start/Mid or Mid/End, never three points.
-            if (position == 0) document.Notes[0].Points.RemoveAt(1);
-            if (position == 2400)
-            {
-                document.Notes[0].Points.RemoveAt(3);
-                document.Notes[0].Points[2].Kind = ChartNotePointKind.End;
-            }
-            var snapshot = Compile(document);
-            double time = snapshot.TimingMap.TimeAtPosition(position);
-            Assert.That(KnobPathEvaluator.TargetX(snapshot.Notes[0], snapshot.TimingMap, time - 0.001), Is.EqualTo(-1.25));
-            Assert.That(KnobPathEvaluator.TargetX(snapshot.Notes[0], snapshot.TimingMap, time), Is.EqualTo(1.25));
-            var imported = RuntimeChartPackageCodec.Import(Export(document)).Snapshot;
-            Assert.That(imported.Notes[0].Points.Select(p => p.Position),
-                Is.EqualTo(snapshot.Notes[0].Points.Select(p => p.Position)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 9, time, true);
-            Input(session, 9, time + 1, false);
-            Advance(session, 1100);
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(session.PendingNoteCount, Is.Zero);
-        }
-
-        [Test]
-        public void SecondPoint_StandaloneHorizontalPathSupportsManualAndAutoPlay()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("instant", (0, -0.5d, false), (0, 0.5d, true)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 9, 0d, true);
-            Assert.That(results.Count, Is.EqualTo(2));
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(1.25));
-            results.Clear();
-            session = Session(document, results);
-            session.ProcessAutomatic(0d, true);
-            Assert.That(results.Count, Is.EqualTo(2));
-            Assert.That(session.PlayerKnobX, Is.EqualTo(1.25));
-            Assert.That(session.PendingNoteCount, Is.Zero);
-        }
-
-        [TestCase(false, false)]
-        [TestCase(true, false)]
-        [TestCase(false, true)]
-        public void SecondPoint_RejectsLinearCoincidentOrThirdPoint(bool coincident, bool third)
-        {
-            var document = Document();
-            var note = Knob("invalid", (0, -0.5d, false), (1200, -0.5d, false),
-                (1200, coincident ? -0.5d : 0.5d, coincident || third), (2400, 0.5d, false));
-            if (third) note.Points.Insert(3, new ChartNotePoint(1200, ChartNotePointKind.Mid)
-                { KnobX = -0.25, KnobInterpolation = ChartKnobInterpolation.Step });
-            document.Notes.Add(note);
-            Assert.That(ChartCompiler.Compile(document).Succeeded, Is.False);
-        }
-
-        [TestCase(ChartKnobInterpolation.Sin)]
-        [TestCase(ChartKnobInterpolation.Cos)]
-        public void QuarterCurve_SharedTargetsPackageAndFramePartitionsAgree(ChartKnobInterpolation curve)
-        {
-            var document = Document();
-            var note = Knob("curve", (0, -0.5d, false), (2400, 0.5d, false));
-            note.Points[1].KnobInterpolation = curve;
-            document.Notes.Add(note);
-            var snapshot = Compile(document);
-            double middle = curve == ChartKnobInterpolation.Sin ? Math.Sin(Math.PI / 4) : 1 - Math.Cos(Math.PI / 4);
-            Assert.That(KnobPathEvaluator.TargetX(snapshot.Notes[0], snapshot.TimingMap, 500),
-                Is.EqualTo((-0.5 + middle) * 2.5).Within(0.000001));
-            Assert.That(KnobPathEvaluator.TargetX(snapshot.Notes[0], snapshot.TimingMap, 0), Is.EqualTo(-1.25));
-            Assert.That(KnobPathEvaluator.TargetX(snapshot.Notes[0], snapshot.TimingMap, 1000), Is.EqualTo(1.25));
-            var imported = RuntimeChartPackageCodec.Import(Export(document)).Snapshot;
-            Assert.That(imported.Notes[0].Points[1].KnobInterpolation, Is.EqualTo(curve));
-            var coarseResults = new List<ChartJudgementResolution>();
-            var fineResults = new List<ChartJudgementResolution>();
-            var coarse = Session(document, coarseResults);
-            var fine = Session(document, fineResults);
-            foreach (var session in new[] { coarse, fine }) Input(session, 9, 0, true);
-            for (int time = 10; time <= 1000; time += 10)
-                Input(fine, 9, time, time < 400 || time >= 700);
-            Input(coarse, 9, 400, false);
-            Input(coarse, 9, 700, true);
-            Advance(coarse, 1000);
-            Assert.That(fineResults.Select(r => r.Grade), Is.EqualTo(coarseResults.Select(r => r.Grade)));
-            Assert.That(fine.PlayerKnobX, Is.EqualTo(coarse.PlayerKnobX).Within(0.000001));
-        }
-
-        [TestCase(8)]
-        [TestCase(9)]
-        [TestCase(10)]
-        public void CenterTapAcceptsEachIndependentFreshInput(int lane)
-        {
-            var document = Document();
-            document.Notes.Add(new ChartDocumentNote("tap", ChartNoteKind.CenterTap, 10, 0));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            session.Input(lane, 0d, true);
-            session.Input(lane, 0d, true);
-            Assert.That(results.Count, Is.EqualTo(1));
-            Assert.That(results[0].Grade, Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-        }
-
-        [Test]
-        public void OppositeFreshTapWorksWhileFirstSideRemainsHeld()
-        {
-            var document = Document();
-            document.Notes.Add(new ChartDocumentNote("first", ChartNoteKind.CenterTap, 10, 0));
-            document.Notes.Add(new ChartDocumentNote("second", ChartNoteKind.CenterTap, 10, 480));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 8, 0d, true);
-            Input(session, 8, 200d, true);
-            Assert.That(results.Count, Is.EqualTo(1));
-            Input(session, 9, 200d, true);
-            Assert.That(results.Count, Is.EqualTo(2));
-        }
-
-        [Test]
-        public void FirstFlatAndNoInputZeroPathScorePerfectPlusWithoutEntryPress()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("zero", (0, 0d, false), (2400, 0d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 1000d);
-            Assert.That(results.Count, Is.EqualTo(11));
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(session.PendingNoteCount, Is.Zero);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-        }
-
-        [Test]
-        public void MissedDiagonalDoesNotPreventLaterZeroFlatFromScoring()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("return", (0, 0d, false), (1200, 1d, false),
-                (2400, 0d, false), (3600, 0d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 1500d);
-            Assert.That(results.Single(r => r.TargetTimeMs == 500d).Grade, Is.EqualTo(ChartJudgementGrade.Miss));
-            Assert.That(results.Where(r => r.TargetTimeMs >= 1000d)
-                .All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-        }
-
-        [Test]
-        public void StartsInitializeXAndGapsPreserveActualValueUntilNextStartOrReset()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("first", (0, -0.4d, false), (1200, -0.4d, false)));
-            document.Notes.Add(Knob("second", (2400, 0.6d, false), (3600, 0.6d, false)));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            Advance(session, 0d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-1d));
-            Input(session, 9, 100d, true);
-            Advance(session, 800d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-1d));
-            Advance(session, 1000d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(1.5d));
-            session.Reset();
-            Assert.That(session.PlayerKnobX, Is.Zero);
-        }
-
-        [Test]
-        public void CorrectDiagonalTracksAndReleaseKeepsActualPosition()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("diagonal", (0, -1d, false), (2400, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 9, 0d, true);
-            Advance(session, 400d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-0.5d).Within(0.000001d));
-            Input(session, 9, 400d, false);
-            Advance(session, 1000d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-0.5d).Within(0.000001d));
-            Assert.That(results.Single(r => r.TargetTimeMs == 500d).Grade, Is.EqualTo(ChartJudgementGrade.Miss));
-        }
-
-        [TestCase(8)]
-        [TestCase(9)]
-        [TestCase(10)]
-        public void AnyKeyCannotDislodgeAnAlignedFlat(int lane)
-        {
-            var document = Document();
-            document.Notes.Add(Knob("flat", (0, 0d, false), (2400, 0d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, lane, 0d, true);
-            Advance(session, 1000d);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-        }
-
-        [Test]
-        public void BothKeysAreNeutralAndSpaceNeverMovesDiagonal()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("diagonal", (0, 0d, false), (2400, 1d, false)));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            session.Input(8, 0d, true);
-            session.Input(9, 0d, true);
-            Input(session, 10, 0d, true);
-            Advance(session, 500d);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-            Input(session, 8, 500d, false);
-            Advance(session, 600d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(0.5d).Within(0.000001d));
-        }
-
-        [Test]
-        public void OutsideRangeMovesAtFixedSpeedThenReacquiresPath()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("diagonal", (0, 0d, false), (2400, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 500d);
-            Input(session, 9, 500d, true);
-            Advance(session, 600d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(0.5d).Within(0.000001d));
-            Advance(session, 1000d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d).Within(0.000001d));
-            Assert.That(results.Last().Grade, Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-        }
-
-        [Test]
-        public void ManualMovementClampsAtPhysicalBounds()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("diagonal", (0, 0d, false), (4800, 1d, false)));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            Input(session, 8, 0d, true);
-            Advance(session, 2000d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-2.5d));
-        }
-
-        [TestCase(100d, ChartJudgementGrade.PerfectPlus)]
-        [TestCase(100.001d, ChartJudgementGrade.Miss)]
-        public void SpatialToleranceIncludesExactlyQuarterUnit(double duration, ChartJudgementGrade expected)
-        {
-            var document = Document();
-            document.Notes.Add(Knob("range", (0, 0d, false), (2400, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            // A release after following the path leaves exactly the requested spatial error at tick 200.
-            Input(session, 9, 0d, true);
-            Input(session, 9, 200d - duration, false);
-            Advance(session, 200d);
-            Assert.That(results.Last().Grade, Is.EqualTo(expected));
-        }
-
-        [TestCase(920d, true)]
-        [TestCase(919.999d, false)]
-        [TestCase(1080d, true)]
-        [TestCase(1080.001d, false)]
-        public void StepWindowIncludesBothEightyMillisecondEdges(double inputTime, bool accepts)
-        {
-            var document = Document();
-            document.Notes.Add(Knob("step", (0, 0d, false), (2400, 1d, true), (3600, 1d, false)));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            Input(session, 9, inputTime, true);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(accepts ? 2.5d : 0d).Within(0.000001d));
-        }
-
-        [Test]
-        public void StepNeedsFreshCorrectDirectionAndSpaceCannotSnap()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("step", (0, 0d, false), (2400, 1d, true), (3600, 1d, false)));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            Input(session, 9, 800d, true);
-            Input(session, 9, 950d, true);
-            Input(session, 10, 950d, true);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-            Input(session, 9, 950d, false);
-            Input(session, 8, 950d, true);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-            Input(session, 9, 950d, true);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d));
-        }
-
-        [Test]
-        public void PreStartStepSnapsImmediatelyKeepsOwnerAndResolvesOnOriginalTimes()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("preview", (240, 0d, false), (360, 1d, true), (1200, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 69d);
-            Assert.That(session.PlayerKnobNoteId, Is.Null);
-            Input(session, 9, 70d, true);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d));
-            Assert.That(session.PlayerKnobNoteId, Is.EqualTo("preview"));
-            Assert.That(results, Is.Empty);
-            Advance(session, 100d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d));
-            Assert.That(results.Count, Is.EqualTo(1));
-            Assert.That(results[0].TargetTimeMs, Is.EqualTo(100d));
-            Assert.That(results[0].EvaluationTimeMs, Is.EqualTo(100d));
-            Advance(session, 500d);
-            Assert.That(results.Single(r => r.TargetKind == JudgementTargetKind.KnobTurn).EvaluationTimeMs,
-                Is.EqualTo(150d));
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(results.Count, Is.EqualTo(Compile(document).JudgementUnitCount));
-            session.Reset();
-            Assert.That(session.PlayerKnobNoteId, Is.Null);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-        }
-
-        [TestCase("too-early")]
-        [TestCase("wrong-direction")]
-        [TestCase("space")]
-        [TestCase("not-fresh")]
-        public void InvalidPreStartInputCannotSelectFutureCursorOrReplaceStart(string invalid)
-        {
-            var document = Document();
-            document.Notes.Add(Knob("preview", (240, -0.4d, false), (360, 1d, true), (1200, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            if (invalid == "not-fresh") Input(session, 9, 0d, true);
-            Input(session, invalid == "wrong-direction" ? 8 : invalid == "space" ? 10 : 9,
-                invalid == "too-early" ? 69.999d : 70d, true);
-            Assert.That(session.PlayerKnobNoteId, Is.Null);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-            Advance(session, 100d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-1d));
-            Assert.That(session.PlayerKnobNoteId, Is.EqualTo("preview"));
-            Assert.That(results[0].Grade, Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-        }
-
-        [Test]
-        public void PreStartStepDoesNotCompensateAnotherNoteAndDoesNotReplayItsScore()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("previous", (0, 0d, false), (240, 0d, false)));
-            document.Notes.Add(Knob("preview", (240, 0d, false), (360, 1d, true), (1200, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 9, 70d, true);
-            Input(session, 9, 75d, false);
-            Input(session, 9, 75d, true);
-            Advance(session, 150d);
-            Assert.That(results.Single(r => r.Note.Id == "previous" && r.TargetTimeMs == 100d).Grade,
-                Is.EqualTo(ChartJudgementGrade.Miss));
-            Assert.That(results.Where(r => r.Note.Id == "preview")
-                .All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(results.Count(r => r.TargetKind == JudgementTargetKind.KnobTurn), Is.EqualTo(1));
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d));
-            Assert.That(session.PlayerKnobNoteId, Is.EqualTo("preview"));
-        }
-
-        [Test]
-        public void PreStartSnapAlsoFulfillsStartWhenStepFollowsAnIntermediatePoint()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("preview", (240, 0d, false), (288, 0.5d, false),
-                (360, 1d, true), (1200, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 9, 70d, true);
-            Advance(session, 150d);
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(results.Count, Is.EqualTo(2));
-        }
-
-        [Test]
-        public void OverlappingWindowsConsumeOneDownForEarliestEligibleStepOnly()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("previous", (0, 0d, false), (240, 1d, true)));
-            document.Notes.Add(Knob("preview", (240, 0d, false), (360, 1d, true), (1200, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 9, 70d, true);
-            Assert.That(session.PlayerKnobNoteId, Is.EqualTo("previous"));
-            Advance(session, 150d);
-            Assert.That(results.Single(r => r.Note.Id == "previous" && r.TargetTimeMs == 100d).Grade,
-                Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-            Assert.That(results.Single(r => r.Note.Id == "preview" && r.TargetTimeMs == 150d).Grade,
-                Is.EqualTo(ChartJudgementGrade.Miss));
-            Assert.That(session.PlayerKnobNoteId, Is.EqualTo("preview"));
-        }
-
-        [Test]
-        public void EarlyStepReservesOnlyPendingPreviousSpanAtOriginalTimes()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("step", (0, 0d, false), (1920, -1d, false),
-                (2520, 1d, true), (3600, 0d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 900d);
-            Input(session, 9, 970d, true);
-            Assert.That(results.Last().TargetTimeMs, Is.EqualTo(900d));
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d));
-            session.UpdateKnobDisplayTime(1049d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d), "Early snap must not attach to the previous span.");
-            Advance(session, 1500d);
-            Assert.That(results.Single(r => r.TargetTimeMs == 900d).Grade, Is.EqualTo(ChartJudgementGrade.Miss));
-            var reserved = results.Single(r => r.TargetTimeMs == 1000d);
-            Assert.That(reserved.Grade, Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-            Assert.That(reserved.EvaluationTimeMs, Is.EqualTo(1000d));
-            Assert.That(results.Single(r => r.TargetTimeMs == 1050d).Grade, Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-            Assert.That(results.Last().Grade, Is.EqualTo(ChartJudgementGrade.Miss));
-            Assert.That(results.Count, Is.EqualTo(Compile(document).JudgementUnitCount));
-        }
-
-        [Test]
-        public void LateStepDoesNotRestorePastMissAndRepeatedPressCannotScoreAgain()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("step", (0, 0d, false), (2400, 1d, true), (3600, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 1000d);
-            Input(session, 9, 1080d, true);
-            Input(session, 9, 1090d, false);
-            Input(session, 9, 1090d, true);
-            Advance(session, 1500d);
-            Assert.That(results.Single(r => r.TargetTimeMs == 1000d).Grade, Is.EqualTo(ChartJudgementGrade.Miss));
-            Assert.That(results.Single(r => r.TargetTimeMs == 1100d).Grade, Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-            Assert.That(results.Count(r => r.TargetKind == JudgementTargetKind.KnobTurn), Is.EqualTo(1));
-        }
-
-        [Test]
-        public void StepDownHasPriorityOverCentralTapAndSecondIndependentDownCanHitTap()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("step", (0, 0d, false), (2400, 1d, true), (3600, 1d, false)));
-            document.Notes.Add(new ChartDocumentNote("tap", ChartNoteKind.CenterTap, 10, 2400));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Before(session, 1000d);
-            session.Input(9, 1000d, true);
-            Assert.That(results.Any(r => r.Note.Kind == ChartNoteKind.CenterTap), Is.False);
-            session.Input(10, 1000d, true);
-            Advance(session, 1000d);
-            Assert.That(results.Count(r => r.Note.Kind == ChartNoteKind.CenterTap), Is.EqualTo(1));
-            Assert.That(results.Count(r => r.TargetKind == JudgementTargetKind.KnobTurn), Is.EqualTo(1));
-        }
-
-        [Test]
-        public void AdjacentNotesScorePriorEndBeforeResettingTheVisiblePosition()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("a", (0, -1d, false), (1200, -1d, false)));
-            document.Notes.Add(Knob("b", (1200, 1d, false), (2400, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 1000d);
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d));
-        }
-
-        [Test]
-        public void StepAtTouchingEndDoesNotOverwriteNextStartPosition()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("a", (0, 0d, false), (1200, 1d, true)));
-            document.Notes.Add(Knob("b", (1200, -1d, false), (2400, -1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Input(session, 9, 500d, true);
-            Assert.That(results.All(r => r.Grade == ChartJudgementGrade.PerfectPlus), Is.True);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-2.5d));
-        }
-
-        [Test]
-        public void LateEndStepCanSnapWithinWindowWithoutRestoringFinalMiss()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("end", (0, 0d, false), (1200, 1d, true)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            Advance(session, 500d);
-            Input(session, 9, 580d, true);
-            Advance(session, 1000d);
-            Assert.That(results.Last().Grade, Is.EqualTo(ChartJudgementGrade.Miss));
-            Assert.That(results.Count, Is.EqualTo(6));
-            Assert.That(session.PlayerKnobX, Is.EqualTo(2.5d));
-        }
-
-        [Test]
-        public void ProjectionDoesNotCommitRenderWatermarkOrChangeInputReplay()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("curve", (0, 0d, false), (2400, 1d, false)));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            Advance(session, 0d);
-            session.UpdateKnobDisplayTime(90d);
-            Assert.That(session.PlayerKnobX, Is.Zero);
-            session.Input(9, 50d, true);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(0.225d).Within(0.000001d));
-            Advance(session, 100d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(0.25d).Within(0.000001d));
-        }
-
-        [Test]
-        public void PauseResumeKeepsSongTimeAndSynchronizesHeldWithoutFreshSnap()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("curve", (0, -1d, false), (2400, 1d, false)));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            Input(session, 9, 0d, true);
-            Advance(session, 400d);
-            session.BreakReleasedHolds(_ => false, 400d);
-            session.UpdateKnobDisplayTime(400d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-0.5d).Within(0.000001d));
-            Advance(session, 600d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(-0.5d).Within(0.000001d));
-        }
-
-        [Test]
-        public void PositionLinearUsesSharedTimingAcrossBpmAndScrollChanges()
-        {
-            var document = Document();
-            document.TimingEvents.Add(new ChartTimingEvent(1200, 240d));
-            document.LineSpeedEvents.Add(new ChartLineSpeedEvent(600, 2d));
-            document.Notes.Add(Knob("curve", (0, -1d, false), (2400, 1d, false)));
-            var chart = Compile(document);
-            Assert.That(KnobPathEvaluator.TargetX(chart.Notes[0], chart.TimingMap, 250d),
-                Is.EqualTo(-1.25d).Within(0.000001d));
-            Assert.That(KnobPathEvaluator.TargetX(chart.Notes[0], chart.TimingMap, 625d),
-                Is.EqualTo(1.25d).Within(0.000001d));
-            var session = Session(document, new List<ChartJudgementResolution>());
-            Input(session, 9, 0d, true);
-            Advance(session, 625d);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(1.25d).Within(0.000001d));
-        }
-
-        [Test]
-        public void FineAndCoarseRenderFramesHaveIdenticalScoresAndActualPosition()
-        {
-            Assert.That(Replay(7d), Is.EqualTo(Replay(10000d)));
-        }
-
-        [Test]
-        public void HaltInMissCallbackStopsRemainingBatchAndResetStartsFresh()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("curve", (0, 0d, false), (2400, 1d, false)));
-            var results = new List<ChartJudgementResolution>();
-            PlayableJudgementSession session = null;
-            session = new PlayableJudgementSession(Compile(document), Judge, (_, __) => 100d,
-                r => { results.Add(r); if (r.Grade == ChartJudgementGrade.Miss) session.Halt(); });
-            session.ProcessAutomatic(1000d, false);
-            Assert.That(results.Count, Is.EqualTo(3));
-            Assert.That(session.NextAutomaticTime(false), Is.EqualTo(double.PositiveInfinity));
-            double stopped = session.PlayerKnobX;
-            session.Input(9, 2000d, true);
-            session.UpdateKnobDisplayTime(2000d, true);
-            Assert.That(session.PlayerKnobX, Is.EqualTo(stopped));
-            session.Reset();
-            Assert.That(session.PlayerKnobX, Is.Zero);
-            session.ProcessAutomatic(1000d, true);
-            Assert.That(results.Last().Grade, Is.EqualTo(ChartJudgementGrade.PerfectPlus));
-            Assert.That(session.PendingNoteCount, Is.Zero);
-        }
-
-        [Test]
-        public void RuntimeV2RoundTripsStepAndAbsentInterpolationDefaultsToLinear()
-        {
-            var document = Document();
-            document.Notes.Add(Knob("step", (0, 0d, false), (2400, 1d, true)));
-            string json = Export(document);
-            StringAssert.Contains("\"Version\":2", json);
-            var chart = RuntimeChartPackageCodec.Import(json).Snapshot;
-            Assert.That(chart.Notes[0].Points[1].KnobInterpolation, Is.EqualTo(ChartKnobInterpolation.Step));
-            chart = RuntimeChartPackageCodec.Import(json.Replace(",\"KnobInterpolation\":1", "")
-                .Replace("\"KnobInterpolation\":1,", "")).Snapshot;
-            Assert.That(chart.Notes[0].Points[1].KnobInterpolation, Is.EqualTo(ChartKnobInterpolation.Linear));
-            Assert.Throws<FormatException>(() => RuntimeChartPackageCodec.Import(
-                json.Replace("\"Version\":2", "\"Version\":1")));
-        }
-
-        [TestCase("x")]
-        [TestCase("interpolation")]
-        [TestCase("start-step")]
-        [TestCase("overlap")]
-        [TestCase("direction")]
-        public void InvalidPathsStillFailValidation(string invalid)
-        {
-            var document = Document();
-            var note = Knob("curve", (0, -1d, false), (2400, 1d, false));
-            if (invalid == "x") note.Points[1].KnobX = 1.001d;
-            if (invalid == "interpolation") note.Points[1].KnobInterpolation = (ChartKnobInterpolation)5;
-            if (invalid == "start-step") note.Points[0].KnobInterpolation = ChartKnobInterpolation.Step;
-            if (invalid == "direction") note.Points[0].KnobDirection = ChartKnobDirection.Left;
-            if (invalid == "overlap") document.Notes.Add(Knob("other", (0, 0d, false), (2400, 1d, false)));
-            document.Notes.Add(note);
-            Assert.That(ChartCompiler.Compile(document).Succeeded, Is.False);
-        }
-
-        [Test]
-        public void LegacyV1ScratchLanesRetainIndependentInputAndNoKnobFields()
-        {
-            var document = Document();
-            document.Notes.Add(new ChartDocumentNote("left", ChartNoteKind.Scratch, 8, 0));
-            document.Notes.Add(new ChartDocumentNote("right", ChartNoteKind.Scratch, 9, 0));
-            string json = Export(document);
-            StringAssert.Contains("\"Version\":1", json);
-            StringAssert.DoesNotContain("KnobX", json);
-            StringAssert.DoesNotContain("KnobInterpolation", json);
-            Assert.That(RuntimeChartPackageCodec.Import(json).Snapshot.JudgementUnitCount, Is.EqualTo(2));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            session.Input(8, 0d, true);
-            session.Input(9, 0d, true);
-            Assert.That(results.Count, Is.EqualTo(2));
-        }
-
-        private static string Replay(double frame)
-        {
-            var document = Document();
-            document.TimingEvents.Add(new ChartTimingEvent(1200, 240d));
-            document.Notes.Add(Knob("curve", (0, 0d, false), (1920, -1d, false),
-                (3120, 1d, true), (4800, 0d, false)));
-            var results = new List<ChartJudgementResolution>();
-            var session = Session(document, results);
-            double[] times = { 0d, 230d, 550d, 840d, 1000d, 1200d };
-            int[] lanes = { 8, 8, 9, 9, 8, 8 };
-            bool[] down = { true, false, true, false, true, false };
-            double last = 0d;
-            for (int index = 0; index < times.Length; index++)
-            {
-                for (double time = last + frame; time < times[index]; time += frame)
-                    Advance(session, time);
-                Input(session, lanes[index], times[index], down[index]);
-                last = times[index];
-            }
-            Advance(session, 2000d);
-            return string.Join("|", results.Select(r => r.TargetTimeMs.ToString("R") + ":" + r.Grade)) +
-                "/" + Math.Round(session.PlayerKnobX, 8);
-        }
-
-        private static ChartDocument Document() => new ChartDocument(4800, 4, 120d);
-        private static ChartDocumentNote Knob(string id, params (int position, double x, bool step)[] points)
-        {
-            var note = new ChartDocumentNote(id, ChartNoteKind.Knob, 10, points[0].position,
-                points[points.Length - 1].position);
+            var note = new ChartDocumentNote(id,ChartNoteKind.Knob,10,points[0].position,points[points.Length-1].position);
             note.Points.Clear();
-            for (int index = 0; index < points.Length; index++)
-                note.Points.Add(new ChartNotePoint(points[index].position,
-                    index == 0 ? ChartNotePointKind.Start : index == points.Length - 1
-                        ? ChartNotePointKind.End : ChartNotePointKind.Mid)
-                    { KnobX = points[index].x, KnobInterpolation = points[index].step
-                        ? ChartKnobInterpolation.Step : ChartKnobInterpolation.Linear });
+            for(int i=0;i<points.Length;i++) note.Points.Add(new ChartNotePoint(points[i].position,
+                i==0?ChartNotePointKind.Start:i==points.Length-1?ChartNotePointKind.End:ChartNotePointKind.Mid)
+                {KnobX=points[i].x,KnobInterpolation=points[i].incoming});
             return note;
         }
-        private static PlayableChartSnapshot Compile(ChartDocument document)
+        private static PlayableChartSnapshot Compile(ChartDocument d)
         {
-            var result = ChartCompiler.Compile(document);
-            Assert.That(result.Succeeded, Is.True, string.Join(", ", result.Issues.Select(i => i.Code)));
-            return result.Snapshot;
+            var r=ChartCompiler.Compile(d,1d/30);Assert.That(r.Succeeded,Is.True,string.Join(",",r.Issues.Select(x=>x.Code)));return r.Snapshot;
         }
-        private static ChartJudgementGrade Judge(PlayableNoteSnapshot note, int point, double offset) =>
-            Math.Abs(offset) <= 100d ? ChartJudgementGrade.PerfectPlus : ChartJudgementGrade.None;
-        private static PlayableJudgementSession Session(ChartDocument document,
-            List<ChartJudgementResolution> results) =>
-            new PlayableJudgementSession(Compile(document), Judge, (_, __) => 100d, results.Add);
-        private static string Export(ChartDocument document) =>
-            RuntimeChartPackageCodec.Export(document, "song", "hard", "", "", 0d, 1d, null);
-        private static void Before(PlayableJudgementSession session, double time)
+        private static string Export(ChartDocument d)=>RuntimeChartPackageCodec.Export(d,"song","normal","","",0,1d/30,null);
+        private static PlayableJudgementSession Session(PlayableChartSnapshot s,List<ChartJudgementResolution> results)=>
+            new PlayableJudgementSession(s,(_,__,offset)=>Math.Abs(offset)<=80?ChartJudgementGrade.PerfectPlus:ChartJudgementGrade.None,
+                (_,__)=>175,results.Add);
+        private static ChartDocument Diagonal(int start=0,int end=2400)
         {
-            while (session.NextAutomaticTime(false) < time)
-                session.ProcessAutomatic(session.NextAutomaticTime(false), false);
+            var d=Doc();d.Notes.Add(Legacy("path",(start,-0.5,ChartKnobInterpolation.Linear),(end,0.5,ChartKnobInterpolation.Linear)));return d;
         }
-        private static void Input(PlayableJudgementSession session, int lane, double time, bool pressed)
+
+        [TestCase(0)] [TestCase(1200)] [TestCase(2400)]
+        public void SecondPointJumpsAtItsTimestampAndRoundTripsAsUnscoredPath(int position)
         {
-            Before(session, time);
-            session.Input(lane, time, pressed);
-            Advance(session, time);
+            var d=Doc();var list=new List<(int,double,ChartKnobInterpolation)> { (0,-0.5,ChartKnobInterpolation.Linear) };
+            if(position>0) list.Add((position,-0.5,ChartKnobInterpolation.Linear));
+            list.Add((position,0.5,ChartKnobInterpolation.Step));
+            if(position<2400) list.Add((2400,0.5,ChartKnobInterpolation.Linear));
+            d.Notes.Add(Legacy("step",list.ToArray()));var s=Compile(d);double t=s.TimingMap.TimeAtPosition(position);
+            Assert.That(s.KnobPathMap.EvaluateAtTime(t).XNormalized,Is.EqualTo(1d));
+            Assert.That(s.KnobPathMap.EvaluateAtTime(t-0.001).XNormalized,Is.Zero);
+            var imported=RuntimeChartPackageCodec.Import(Export(d)).Snapshot;
+            Assert.That(imported.KnobPaths[0].Points.Select(x=>x.Position),Is.EqualTo(s.KnobPaths[0].Points.Select(x=>x.Position)));
+            Assert.That(imported.Notes,Is.Empty);Assert.That(imported.JudgementTargets,Is.Empty);Assert.That(imported.JudgementUnitCount,Is.Zero);
         }
-        private static void Advance(PlayableJudgementSession session, double time)
+
+        [TestCase(false,false)] [TestCase(true,false)] [TestCase(false,true)]
+        public void InvalidCoincidentLinearOrThirdPointStillRejects(bool coincident,bool third)
         {
-            while (session.NextAutomaticTime(false) <= time)
-                session.ProcessAutomatic(session.NextAutomaticTime(false), false);
-            session.UpdateKnobDisplayTime(time);
+            var d=Doc();var n=Legacy("bad",(0,-0.5,ChartKnobInterpolation.Linear),(1200,-0.5,ChartKnobInterpolation.Linear),
+                (1200,coincident?-0.5:0.5,coincident||third?ChartKnobInterpolation.Step:ChartKnobInterpolation.Linear),(2400,0.5,ChartKnobInterpolation.Linear));
+            if(third)n.Points.Insert(3,new ChartNotePoint(1200,ChartNotePointKind.Mid){KnobX=-0.25,KnobInterpolation=ChartKnobInterpolation.Step});
+            d.Notes.Add(n);Assert.That(ChartCompiler.Compile(d).Succeeded,Is.False);
         }
+
+        [TestCase(ChartKnobInterpolation.Linear)] [TestCase(ChartKnobInterpolation.Sin)] [TestCase(ChartKnobInterpolation.Cos)]
+        public void CurvesUseAuthoredPositionAndIgnoreFrameHistory(ChartKnobInterpolation curve)
+        {
+            var d=Doc();d.Notes.Add(Legacy("curve",(0,-1,ChartKnobInterpolation.Linear),(4800,1,curve)));
+            d.TimingEvents.Add(new ChartTimingEvent(1200,240));d.LineSpeedEvents.Add(new ChartLineSpeedEvent(2400,2));
+            var s=Compile(d);var imported=RuntimeChartPackageCodec.Import(Export(d)).Snapshot;
+            foreach(int position in new[]{4000,600,3600,1200,4799,0,4800})
+            {
+                double time=s.TimingMap.TimeAtPosition(position),expected=KnobPathEvaluator.Interpolate(-1,1,position/4800d,curve)+1d;
+                Assert.That(s.KnobPathMap.EvaluateAtTime(time).XNormalized,Is.EqualTo(expected).Within(1e-10));
+                Assert.That(imported.KnobPathMap.EvaluateAtTime(time).XNormalized,Is.EqualTo(expected).Within(1e-10));
+            }
+            Assert.That(s.KnobPaths[0].Points.Last().FloorPosition,Is.EqualTo(s.ScrollMap.FloorPositionAtChartPosition(4800)));
+        }
+
+        [TestCase(8,false)] [TestCase(9,false)] [TestCase(10,false)]
+        [TestCase(8,true)] [TestCase(9,true)] [TestCase(10,true)]
+        public void KnobCannotProduceManualOrAutomaticJudgementOrPendingUnits(int lane,bool autoPlay)
+        {
+            var s=Compile(Diagonal());var events=new List<ChartJudgementResolution>();var session=Session(s,events);
+            for(int t=0;t<=2000;t+=20){session.Input(lane,t,true);session.Input(lane,t+1,false);session.ProcessAutomatic(t,autoPlay);session.UpdateKnobDisplayTime(t,autoPlay);}
+            Assert.That(events,Is.Empty);Assert.That(session.PendingNoteCount,Is.Zero);Assert.That(session.NextAutomaticTime(autoPlay),Is.EqualTo(double.PositiveInfinity));
+            Assert.That(s.JudgementUnitCount,Is.Zero);Assert.That(s.Notes,Is.Empty);Assert.That(s.JudgementSegments,Is.Empty);
+        }
+
+        [Test]
+        public void KnobStepDoesNotConsumeEitherFloorPressOrChangeItsDenominator()
+        {
+            var d=Doc();d.Notes.Add(Legacy("path",(0,0,ChartKnobInterpolation.Linear),(1200,1,ChartKnobInterpolation.Step),(2400,1,ChartKnobInterpolation.Linear)));
+            d.Notes.Add(new ChartDocumentNote("left",ChartNoteKind.Scratch,8,1200));d.Notes.Add(new ChartDocumentNote("right",ChartNoteKind.Scratch,9,1200));
+            var s=Compile(d);var events=new List<ChartJudgementResolution>();var session=Session(s,events);
+            session.Input(8,500,true);session.Input(9,500,true);
+            Assert.That(events.Count,Is.EqualTo(2));Assert.That(events.All(x=>x.Note.Kind==ChartNoteKind.Scratch),Is.True);
+            Assert.That(s.JudgementUnitCount,Is.EqualTo(2));Assert.That(session.PendingNoteCount,Is.Zero);
+        }
+
+        [Test]
+        public void BeforeStartIsZeroAndGapEndAndSeekRetainAccumulatedPathValues()
+        {
+            var d=Diagonal(1200,2400);d.Notes.Add(Legacy("next",(4800,-1,ChartKnobInterpolation.Linear),(6000,-0.5,ChartKnobInterpolation.Linear)));
+            var m=Compile(d).KnobPathMap;Assert.That(m.HasPaths,Is.True);
+            Assert.That(m.EvaluateAtTime(499).HasPath,Is.False);Assert.That(m.EvaluateAtTime(499).XNormalized,Is.Zero);
+            Assert.That(m.EvaluateAtTime(500).XNormalized,Is.Zero);Assert.That(m.EvaluateAtTime(1500).XNormalized,Is.EqualTo(1d));
+            Assert.That(m.EvaluateAtTime(2000).XNormalized,Is.EqualTo(1d));Assert.That(m.EvaluateAtTime(9000).XNormalized,Is.EqualTo(1.5d));
+            Assert.That(m.EvaluateAtTime(750).XNormalized,Is.EqualTo(0.5d).Within(1e-10));
+        }
+
+        [TestCase(1200,false)] [TestCase(0,false)] [TestCase(2400,true)]
+        public void PathsRejectOverlapButAllowEndAtNextStart(int nextStart,bool valid)
+        {
+            var d=Diagonal();d.Notes.Add(Legacy("other",(nextStart,0,ChartKnobInterpolation.Linear),(4800,1,ChartKnobInterpolation.Linear)));
+            var r=ChartCompiler.Compile(d);Assert.That(r.Succeeded,Is.EqualTo(valid));
+            if(valid)Assert.That(r.Snapshot.KnobPathMap.EvaluateAtTime(1000).XNormalized,Is.EqualTo(1d));
+            else Assert.That(r.Issues.Any(x=>x.Code=="KNOB_PATH_OVERLAP"),Is.True);
+        }
+
+        [TestCase(-1)] [TestCase(1)]
+        public void ContinuousTiltFollowsAuthoredXAndReturnsAfterPathEnd(int direction)
+        {
+            var d=Doc();d.Notes.Add(Legacy("path",(0,0,ChartKnobInterpolation.Linear),(2400,direction,ChartKnobInterpolation.Linear)));
+            var m=Compile(d).KnobPathMap;
+            Assert.That(m.EvaluateAtTime(100).TiltDegrees,Is.EqualTo(-direction*0.5d));
+            Assert.That(m.EvaluateAtTime(1200).TiltDegrees,Is.Zero.Within(1e-10));
+        }
+
+        [TestCase(-1)] [TestCase(1)]
+        public void ZeroDurationStepUsesAuthoredTargetWithFixedAttackAndReturn(int direction)
+        {
+            var d=Doc();d.Notes.Add(Legacy("step",(0,0,ChartKnobInterpolation.Linear),(0,direction,ChartKnobInterpolation.Step)));
+            foreach(double bpm in new[]{120d,240d})
+            {
+                d.BaseBpm=bpm;var map=Compile(d).KnobPathMap;
+                foreach(var sample in new[]{(0d,0d),(20d,-0.52d),(100d,-5d),(200d,-2.5d),(300d,0d)})
+                    Assert.That(map.EvaluateAtTime(sample.Item1).TiltDegrees,Is.EqualTo(direction*sample.Item2).Within(1e-10));
+            }
+        }
+
+        [TestCase(double.NaN)] [TestCase(double.PositiveInfinity)]
+        public void NonFinitePathTimeRejects(double time)=>Assert.Throws<ArgumentOutOfRangeException>(()=>Compile(Diagonal()).KnobPathMap.EvaluateAtTime(time));
+
+        [Test]
+        public void NewPassivePathsAndLegacyKnobNormalizeWithoutMutatingSource()
+        {
+            var d=Diagonal();var n=d.Notes[0];var normalized=ChartLegacyMigration.Normalize(d);
+            Assert.That(normalized.Succeeded,Is.True);Assert.That(normalized.Document.Notes,Is.Empty);Assert.That(d.Notes.Single(),Is.SameAs(n));
+            normalized.Document.KnobPaths[0].Points[0].X=0.9;
+            Assert.That(n.Points[0].KnobX,Is.EqualTo(-0.5));
+            StringAssert.Contains("\"Version\":3",Export(d));
+            var source=Doc();var path=new ChartKnobPath("native");path.Points.Add(new ChartKnobPathPoint(0,-1));path.Points.Add(new ChartKnobPathPoint(2400,1));source.KnobPaths.Add(path);
+            Assert.That(Compile(source).KnobPathMap.EvaluateAtTime(500).XNormalized,Is.EqualTo(1d).Within(1e-10));
+        }
+        [TestCase(0d)] [TestCase(-0.75d)] [TestCase(-1d)]
+        public void PathsContinueFromPreviousEndWithoutClampingAndReloadOnlyAppliesOffsetOnce(double legacyStart)
+        {
+            var d=Doc();
+            d.Notes.Add(Legacy("a",(1200,legacyStart,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
+            d.Notes.Add(Legacy("b",(4800,0d,ChartKnobInterpolation.Linear),(6000,1d,ChartKnobInterpolation.Linear)));
+            var original=Compile(d); var reloaded=RuntimeChartPackageCodec.Import(Export(d)).Snapshot;
+            double firstEnd=1d-legacyStart;
+            foreach(var chart in new[]{original,reloaded,Compile(d)})
+            foreach(var sample in new[]{(9000d,firstEnd+1d),(2000d,firstEnd),(499d,0d),
+                (2500d,firstEnd+1d),(1000d,firstEnd),(500d,0d),(2250d,firstEnd+0.5d),(1500d,firstEnd)})
+                Assert.That(chart.KnobPathMap.EvaluateAtTime(sample.Item1).XNormalized,
+                    Is.EqualTo(sample.Item2).Within(1e-10));
+            Assert.That(d.Notes[0].Points[0].KnobX,Is.EqualTo(legacyStart));
+            Assert.That(reloaded.KnobPaths[0].Points[0].X,Is.EqualTo(legacyStart));
+        }
+
+        [TestCase(60)] [TestCase(120)] [TestCase(180)] [TestCase(2400)]
+        public void TiltReturnsContinuouslyFromItsActualEndValueInTwoHundredMilliseconds(int endPosition)
+        {
+            var d=Doc();d.Notes.Add(Legacy("return",(0,0d,ChartKnobInterpolation.Linear),
+                (endPosition,1d,ChartKnobInterpolation.Linear)));
+            var chart=Compile(d);var map=chart.KnobPathMap;
+            double end=chart.TimingMap.TimeAtPosition(endPosition);
+            double progress=Math.Min(1d,end/100d);
+            double endTilt=-5d*progress*progress*(3d-2d*progress);
+            Assert.That(KnobPathMap.TiltReturnDurationMs,Is.EqualTo(200d));
+            double beforeProgress=Math.Min(1d,(end-0.001d)/100d);
+            double beforeTilt=-5d*(end-0.001d)/end*beforeProgress*beforeProgress*(3d-2d*beforeProgress);
+            Assert.That(map.EvaluateAtTime(end-0.001d).TiltDegrees,Is.EqualTo(beforeTilt).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(end).TiltDegrees,Is.EqualTo(endTilt).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(end+0.001d).TiltDegrees,Is.EqualTo(endTilt).Within(0.0001d));
+            Assert.That(map.EvaluateAtTime(end+100d).TiltDegrees,Is.EqualTo(endTilt*0.5d).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(end+200d).TiltDegrees,Is.Zero);
+            Assert.That(map.EvaluateAtTime(end+200d).XNormalized,Is.EqualTo(1d));
+            Assert.That(map.EvaluateAtTime(end+100d).TiltDegrees,Is.EqualTo(Compile(d).KnobPathMap.EvaluateAtTime(end+100d).TiltDegrees));
+        }
+
+        [TestCase(1,0)] [TestCase(-1,0)] [TestCase(1,24)] [TestCase(-1,24)]
+        public void AdjacentAndOverlappingReturnsStayContinuousAcrossNextPathDirection(int direction,int gap)
+        {
+            var d=Doc();d.Notes.Add(Legacy("first",(0,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
+            d.Notes.Add(Legacy("next",(2400+gap,0d,ChartKnobInterpolation.Linear),(4800+gap,(double)direction,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;double start=(2400+gap)/2.4d;
+            double before=map.EvaluateAtTime(start-0.001d).TiltDegrees;
+            double at=map.EvaluateAtTime(start).TiltDegrees;
+            double after=map.EvaluateAtTime(start+0.001d).TiltDegrees;
+            Assert.That(at,Is.EqualTo(before).Within(0.0001d));
+            Assert.That(after,Is.EqualTo(at).Within(0.0001d));
+            foreach(double time in new[]{2300d,start+150d,start,start+50d,0d,start-1d})
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees,Is.EqualTo(Compile(d).KnobPathMap.EvaluateAtTime(time).TiltDegrees).Within(1e-10));
+            Assert.That(map.EvaluateAtTime((4800+gap)/2.4d+200d).TiltDegrees,Is.Zero);
+        }
+
+        [TestCase(false)] [TestCase(true)]
+        public void InternalNodesKeepLocalXWhileNewPathsBlendFromPreviousTilt(bool separatePaths)
+        {
+            var d=Doc();
+            if(separatePaths)
+            {
+                d.Notes.Add(Legacy("a",(0,0d,ChartKnobInterpolation.Linear),(1200,1d,ChartKnobInterpolation.Linear)));
+                d.Notes.Add(Legacy("b",(1200,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
+            }
+            else d.Notes.Add(Legacy("a",(0,-1d,ChartKnobInterpolation.Linear),(1200,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;
+            Assert.That(map.EvaluateAtTime(550d).TiltDegrees,Is.EqualTo(separatePaths?-2.75d:-0.5d).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(600d).TiltDegrees,Is.EqualTo(-1d).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(1100d).TiltDegrees,Is.EqualTo(-2.5d).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(1200d).TiltDegrees,Is.Zero);
+        }
+
+        [TestCase(1d,-0.00149d)] [TestCase(25d,-0.78125d)]
+        [TestCase(50d,-2.5d)] [TestCase(75d,-4.21875d)] [TestCase(99d,-4.99851d)]
+        public void KnobAttackUsesSmoothStepWithoutChangingItsHundredMillisecondDuration(double time,double expected)
+        {
+            var d=Doc();d.Notes.Add(Legacy("ease",(0,1d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;
+            Assert.That(map.EvaluateAtTime(time).TiltDegrees,Is.EqualTo(expected).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(100d).TiltDegrees,Is.EqualTo(-5d));
+            Assert.That(map.EvaluateAtTime(-1d).TiltDegrees,Is.Zero);
+        }
+
+        [Test]
+        public void ContinuousNodesUseInterpolatedXWithoutRestartingAttack()
+        {
+            var d=Doc();d.Notes.Add(Legacy("nodes",(0,0d,ChartKnobInterpolation.Linear),
+                (60,0.25d,ChartKnobInterpolation.Linear),(120,0.5d,ChartKnobInterpolation.Linear),
+                (180,0.75d,ChartKnobInterpolation.Linear),(240,1d,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;
+            foreach(double time in new[]{0d,1d,25d,50d,75d,99d,100d,150d,200d,300d})
+            {
+                double p=time<100d?time/100d:Math.Min(1d,(time-100d)/200d);
+                double ease=p*p*(3d-2d*p);
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees,Is.EqualTo(-5d*(time<100d?time/100d*ease:1d-ease)).Within(1e-9));
+            }
+        }
+
+        [TestCase(1)] [TestCase(-1)]
+        public void OverlappingEasedReturnsCannotAmplifyTheContinuousTarget(int direction)
+        {
+            var d=Doc();d.Notes.Add(Legacy("a",(0,0d,ChartKnobInterpolation.Linear),(2400,(double)direction,ChartKnobInterpolation.Linear)));
+            d.Notes.Add(Legacy("b",(2424,0d,ChartKnobInterpolation.Linear),(4824,(double)direction,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;
+            for(double time=990d;time<=1220d;time+=1d)
+                Assert.That(Math.Abs(map.EvaluateAtTime(time).TiltDegrees),Is.LessThanOrEqualTo(5d));
+        }
+
+        [Test]
+        public void AccumulatedMovementAndAuthoredTiltRemainIndependentAfterReloadAndSeek()
+        {
+            var d=Doc();d.Notes.Add(Legacy("a",(0,0d,ChartKnobInterpolation.Linear),(2400,0.15d,ChartKnobInterpolation.Linear)));
+            d.Notes.Add(Legacy("b",(4800,0.1d,ChartKnobInterpolation.Linear),(7200,0.2d,ChartKnobInterpolation.Linear)));
+            foreach(var chart in new[]{Compile(d),RuntimeChartPackageCodec.Import(Export(d)).Snapshot,Compile(d)})
+            foreach(var sample in new[]{(3200d,5d,0d),(2000d,3d,0d),(2100d,3.2d,-0.55d),(3000d,5d,-1d),(3100d,5d,-0.5d),(2000d,3d,0d)})
+            {
+                var state=chart.KnobPathMap.EvaluateAtTime(sample.Item1);
+                Assert.That(state.XNormalized*20d,Is.EqualTo(sample.Item2).Within(1e-10));
+                Assert.That(state.TiltDegrees,Is.EqualTo(sample.Item3).Within(1e-10));
+            }
+            Assert.That(d.Notes[1].Points[0].KnobX,Is.EqualTo(0.1d));
+        }
+
+        [TestCase(1)] [TestCase(-1)]
+        public void ReversingMovementDoesNotReverseTiltWhileAuthoredXKeepsItsSign(int sign)
+        {
+            var d=Doc();d.Notes.Add(Legacy("reverse",(0,sign*0.2d,ChartKnobInterpolation.Linear),
+                (1200,sign*0.8d,ChartKnobInterpolation.Linear),(2400,sign*0.4d,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;
+            Assert.That(map.EvaluateAtTime(500d).TiltDegrees,Is.EqualTo(sign*-4d).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(750d).TiltDegrees,Is.EqualTo(sign*-3d).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(1000d).TiltDegrees,Is.EqualTo(sign*-2d).Within(1e-10));
+        }
+
+        [TestCase(1d,0d,-2.5d,-5d)] [TestCase(0d,-2.5d,-1.25d,0d)]
+        public void InternalStepBlendsFromCurrentAngleWithoutDirectionImpulse(double target,double at,double half,double end)
+        {
+            var d=Doc();double start=target==0d?0.5d:0d;
+            d.Notes.Add(Legacy("step",(0,start,ChartKnobInterpolation.Linear),(1200,target,ChartKnobInterpolation.Step),
+                (2400,target,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;
+            foreach(var sample in new[]{(500d,at),(550d,half),(600d,end),(1000d,end),(1200d,0d),(550d,half)})
+                Assert.That(map.EvaluateAtTime(sample.Item1).TiltDegrees,Is.EqualTo(sample.Item2).Within(1e-10));
+        }
+
+        [Test]
+        public void FinalStepReachesStoredTargetBeforeItsTwoHundredMillisecondReturn()
+        {
+            var d=Doc();d.Notes.Add(Legacy("final",(0,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Step)));
+            foreach(var chart in new[]{Compile(d),RuntimeChartPackageCodec.Import(Export(d)).Snapshot})
+            foreach(var sample in new[]{(1000d,0d),(1050d,-2.5d),(1100d,-5d),(1200d,-2.5d),(1300d,0d),(1050d,-2.5d)})
+            {
+                var state=chart.KnobPathMap.EvaluateAtTime(sample.Item1);
+                Assert.That(state.XNormalized,Is.EqualTo(1d));
+                Assert.That(state.TiltDegrees,Is.EqualTo(sample.Item2).Within(1e-10));
+            }
+        }
+
+        [TestCase(2520,-2.5d)] [TestCase(2880,-2.5d)]
+        public void NextPathTakesCurrentAngleFromFinalStepAttackOrReturnWithoutAddingTails(int position,double entry)
+        {
+            var d=Doc();d.Notes.Add(Legacy("final",(0,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Step)));
+            d.Notes.Add(Legacy("next",(position,-0.5d,ChartKnobInterpolation.Linear),(4800,-0.5d,ChartKnobInterpolation.Linear)));
+            var map=Compile(d).KnobPathMap;double start=position/2.4d;
+            foreach(var sample in new[]{(start,entry),(start+50d,0d),(start+100d,2.5d),(start+50d,0d)})
+            {
+                Assert.That(map.EvaluateAtTime(sample.Item1).TiltDegrees,Is.EqualTo(sample.Item2).Within(1e-10));
+                Assert.That(map.EvaluateAtTime(sample.Item1).XNormalized,Is.EqualTo(1d));
+            }
+            Assert.That(map.EvaluateAtTime(start-0.001d).TiltDegrees,Is.EqualTo(entry).Within(0.001d));
+        }
+
+        [TestCase(-0.5d)] [TestCase(1d)]
+        public void OppositeZeroDurationStepDirectionsUseTheSameFinalAuthoredX(double start)
+        {
+            var d=Doc();d.Notes.Add(Legacy("step",(0,start,ChartKnobInterpolation.Linear),(0,0.5d,ChartKnobInterpolation.Step)));
+            var map=Compile(d).KnobPathMap;
+            Assert.That(map.EvaluateAtTime(100d).TiltDegrees,Is.EqualTo(-2.5d));
+            Assert.That(map.EvaluateAtTime(200d).TiltDegrees,Is.EqualTo(-1.25d));
+            Assert.That(map.EvaluateAtTime(300d).TiltDegrees,Is.Zero);
+        }
+
     }
 }

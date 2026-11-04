@@ -11,7 +11,7 @@ namespace REmind.Charting
             double floorPosition,
             double offsetX,
             ChartCameraSpinDirection spinDirection,
-            double spinDurationMs)
+            double spinDurationMs, int? endPosition = null, double? endTimeMs = null)
         {
             Position = position;
             TimeMs = timeMs;
@@ -19,6 +19,7 @@ namespace REmind.Charting
             OffsetX = offsetX;
             SpinDirection = spinDirection;
             SpinDurationMs = spinDurationMs;
+            EndPosition = endPosition; EndTimeMs = endTimeMs;
         }
 
         public int Position { get; }
@@ -27,6 +28,8 @@ namespace REmind.Charting
         public double OffsetX { get; }
         public ChartCameraSpinDirection SpinDirection { get; }
         public double SpinDurationMs { get; }
+        public int? EndPosition { get; }
+        public double? EndTimeMs { get; }
     }
 
     public readonly struct CameraMotionState
@@ -44,6 +47,7 @@ namespace REmind.Charting
         }
 
         public bool HasReference { get; }
+        public bool IsActive => HasReference;
         public double ReferenceFloorPosition { get; }
         public double ReferenceOffsetX { get; }
         public double SpinDegrees { get; }
@@ -82,6 +86,9 @@ namespace REmind.Charting
                         point.SpinDirection) ||
                     !IsFinite(point.SpinDurationMs) ||
                     point.SpinDurationMs <= 0d ||
+                    point.EndPosition.HasValue != point.EndTimeMs.HasValue ||
+                    (point.EndTimeMs.HasValue && (!IsFinite(point.EndTimeMs.Value) ||
+                        point.EndTimeMs.Value <= point.TimeMs || point.EndPosition.Value <= point.Position)) ||
                     (i > 0 && point.TimeMs <= points[i - 1].TimeMs))
                 {
                     throw new ArgumentException(
@@ -105,6 +112,8 @@ namespace REmind.Charting
             }
 
             int referenceIndex = FindPointIndexByTime(chartTimeMs);
+            if (referenceIndex >= 0 && points[referenceIndex].EndTimeMs.HasValue &&
+                chartTimeMs >= points[referenceIndex].EndTimeMs.Value) return default;
             bool hasReference = referenceIndex >= 0;
             double referenceFloorPosition = hasReference
                 ? points[referenceIndex].FloorPosition
@@ -118,6 +127,8 @@ namespace REmind.Charting
             {
                 CameraMotionPoint point = points[i];
                 double elapsedMs = chartTimeMs - point.TimeMs;
+                if (referenceIndex >= 0 && points[referenceIndex].EndTimeMs.HasValue && i != referenceIndex) continue;
+                if (point.EndTimeMs.HasValue && chartTimeMs >= point.EndTimeMs.Value) continue;
 
                 if (elapsedMs < 0d)
                 {
@@ -204,7 +215,8 @@ namespace REmind.Charting
             double endTimeMs,
             double targetDegrees,
             double attackDurationMs,
-            double releaseDurationMs)
+            double releaseDurationMs,
+            bool smoothAttack = false)
         {
             StartPosition = startPosition;
             EndPosition = endPosition;
@@ -213,6 +225,7 @@ namespace REmind.Charting
             TargetDegrees = targetDegrees;
             AttackDurationMs = attackDurationMs;
             ReleaseDurationMs = releaseDurationMs;
+            SmoothAttack = smoothAttack;
         }
 
         public int StartPosition { get; }
@@ -222,6 +235,7 @@ namespace REmind.Charting
         public double TargetDegrees { get; }
         public double AttackDurationMs { get; }
         public double ReleaseDurationMs { get; }
+        public bool SmoothAttack { get; }
     }
 
     /// <summary>
@@ -236,6 +250,7 @@ namespace REmind.Charting
         public const double GradualAttackDurationMs = 100d;
         public const double GradualReleaseDurationMs = 20d;
 
+        private readonly double? gradualLimitDegrees;
         private readonly ScratchCameraTiltPoint[] points;
         private readonly IReadOnlyList<ScratchCameraTiltPoint> readOnlyPoints;
         private readonly ScratchCameraTiltHoldPoint[] holdPoints;
@@ -244,8 +259,10 @@ namespace REmind.Charting
 
         internal ScratchCameraTiltMap(
             IReadOnlyList<ScratchCameraTiltPoint> sourcePoints,
-            IReadOnlyList<ScratchCameraTiltHoldPoint> sourceHoldPoints)
+            IReadOnlyList<ScratchCameraTiltHoldPoint> sourceHoldPoints,
+            double? gradualLimitDegrees = null)
         {
+            this.gradualLimitDegrees = gradualLimitDegrees;
             if (sourcePoints == null)
             {
                 throw new ArgumentNullException(nameof(sourcePoints));
@@ -340,6 +357,9 @@ namespace REmind.Charting
                     EvaluateGradualEnvelope(point, chartTimeMs);
             }
 
+            if (gradualLimitDegrees.HasValue)
+                tiltDegrees = Math.Max(-gradualLimitDegrees.Value, Math.Min(gradualLimitDegrees.Value, tiltDegrees));
+
             for (int i = 0; i < points.Length; i++)
             {
                 ScratchCameraTiltPoint point = points[i];
@@ -390,7 +410,7 @@ namespace REmind.Charting
                 point.EndTimeMs - point.StartTimeMs;
             double endEnvelope = activeDurationMs >= point.AttackDurationMs
                 ? 1d
-                : EvaluateLinearAttack(
+                : EvaluateAttack(point,
                     activeDurationMs / point.AttackDurationMs);
 
             if (chartTimeMs < point.EndTimeMs)
@@ -398,7 +418,7 @@ namespace REmind.Charting
                 double elapsedMs = chartTimeMs - point.StartTimeMs;
                 return elapsedMs >= point.AttackDurationMs
                     ? 1d
-                    : EvaluateLinearAttack(
+                    : EvaluateAttack(point,
                         elapsedMs / point.AttackDurationMs);
             }
 
@@ -416,9 +436,10 @@ namespace REmind.Charting
             return endEnvelope * (1d - easedRelease);
         }
 
-        private static double EvaluateLinearAttack(double progress)
+        private static double EvaluateAttack(ScratchCameraTiltHoldPoint point, double progress)
         {
-            return Math.Max(0d, Math.Min(1d, progress));
+            return point.SmoothAttack ? ChartEasing.SmoothStep01(progress)
+                : Math.Max(0d, Math.Min(1d, progress));
         }
 
         private static bool IsFinite(double value)

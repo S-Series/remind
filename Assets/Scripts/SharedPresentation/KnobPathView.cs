@@ -23,7 +23,7 @@ namespace REmind.Presentation
     [DisallowMultipleComponent]
     public sealed class KnobPathView : MonoBehaviour
     {
-        private const float RibbonHalfWidth = 0.55f;
+        private const float RibbonHalfWidth = 1.1f;
 
         private GameObject ribbonObject;
         private Mesh ribbonMesh;
@@ -113,6 +113,37 @@ namespace REmind.Presentation
                 }
                 result.Add(new KnobPathPoint((float)end.KnobX * halfWidth, (float)end.FloorPosition,
                     end.KnobInterpolation == ChartKnobInterpolation.Step ? ChartKnobInterpolation.Step : ChartKnobInterpolation.Linear));
+            }
+            return result;
+        }
+
+        public static List<KnobPathPoint> BuildPlayablePoints(PlayableKnobPath note,
+            PlayableChartSnapshot chart, float halfWidth)
+        {
+            var result = new List<KnobPathPoint>();
+            double offsetX = chart.KnobPathMap.GetPathOffsetX(note);
+            PlayableKnobPathPoint first = note.Points[0];
+            result.Add(new KnobPathPoint((float)(first.X + offsetX) * halfWidth, (float)first.FloorPosition));
+            for (int index = 1; index < note.Points.Count; index++)
+            {
+                PlayableKnobPathPoint start = note.Points[index - 1], end = note.Points[index];
+                var positions = new SortedSet<double>();
+                if (KnobPathEvaluator.IsCurve(end.Incoming))
+                    for (int sample = 1; sample < KnobPathEvaluator.CurveSegments; sample++)
+                        positions.Add(start.Position + (end.Position - start.Position) *
+                            (double)sample / KnobPathEvaluator.CurveSegments);
+                foreach (ScrollPoint boundary in chart.ScrollMap.Points)
+                    if (boundary.StartTimeMs > start.TimeMs && boundary.StartTimeMs < end.TimeMs)
+                        positions.Add(chart.TimingMap.PositionAtTime(boundary.StartTimeMs));
+                foreach (double position in positions)
+                {
+                    double x = KnobPathEvaluator.Interpolate(start.X, end.X,
+                        (position - start.Position) / (end.Position - start.Position), end.Incoming);
+                    result.Add(new KnobPathPoint((float)(x + offsetX) * halfWidth,
+                        (float)chart.ScrollMap.FloorPositionAtChartPosition(position)));
+                }
+                result.Add(new KnobPathPoint((float)(end.X + offsetX) * halfWidth, (float)end.FloorPosition,
+                    end.Incoming == ChartKnobInterpolation.Step ? ChartKnobInterpolation.Step : ChartKnobInterpolation.Linear));
             }
             return result;
         }
