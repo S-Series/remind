@@ -1,0 +1,13 @@
+{
+  "name": "REmind.JacketMotion.Editor",
+  "references": [
+    "REmind.JacketMotion",
+    "REmind.JacketMotion.Demo",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

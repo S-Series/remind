@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 461bb906b90e4562bcf9c3327f1a1adf, type: 3}
+  m_Name: Jacket_Storyboard_2s
+  m_EditorClassIdentifier: REmind.JacketMotion::REmind.Presentation.JacketMotion.JacketMotionPreset
+  loopDurationSeconds: 2
+  playbackSpeed: 1
+  useUnscaledTime: 1
+  cardMotion:
+    floatAmplitude: {x: 0, y: 0.05, z: 0}
+    floatCyclesPerLoop: 1
+    floatPhase01: 0
+    tiltEulerAmplitude: {x: 2, y: 2, z: 1}
+    tiltCyclesPerLoop: 1
+    tiltPhase01: {x: 0, y: 0.25, z: 0.5}
+    scalePulseAmplitude: 0.015
+    scaleCyclesPerLoop: 1
+    scalePhase01: 0
+  orbitTracks:
+  - enabled: 1
+    localCenterOffset: {x: 0, y: 0, z: 0}
+    radiusX: 2.8
+    radiusY: 1.25
+    planeEulerRotation: {x: 15, y: 25, z: -12}
+    initialPhase01: 0.03
+    revolutionsPerLoop: 1
+    cometHeadSize: 0.18
+    cometHeadColor: {r: 3, g: 2.46, b: 1.4399999, a: 1}
+    guideLineWidth: 0.009
+    guideLineColor: {r: 0.4, g: 0.328, b: 0.192, a: 0.8}
+    trailTime: 0.35
+    trailWidth: 0.065
+    trailColor: {r: 1, g: 0.82, b: 0.48, a: 1}
+    trailIntensity: 2.2
+    guideSegments: 160
+    trailSegments: 64
+  - enabled: 1
+    localCenterOffset: {x: 0, y: 0, z: 0}
+    radiusX: 2.45
+    radiusY: 1.3
+    planeEulerRotation: {x: -23, y: -32, z: 18}
+    initialPhase01: 0.47
+    revolutionsPerLoop: -1
+    cometHeadSize: 0.18
+    cometHeadColor: {r: 1.4399999, g: 2.28, b: 3, a: 1}
+    guideLineWidth: 0.009
+    guideLineColor: {r: 0.192, g: 0.304, b: 0.4, a: 0.8}
+    trailTime: 0.35
+    trailWidth: 0.065
+    trailColor: {r: 0.48, g: 0.76, b: 1, a: 1}
+    trailIntensity: 2.2
+    guideSegments: 160
+    trailSegments: 64
+  - enabled: 1
+    localCenterOffset: {x: 0, y: 0, z: 0}
+    radiusX: 3.1
+    radiusY: 1.55
+    planeEulerRotation: {x: 32, y: -16, z: 35}
+    initialPhase01: 0.7
+    revolutionsPerLoop: 2
+    cometHeadSize: 0.18
+    cometHeadColor: {r: 2.49, g: 2.46, b: 3, a: 1}
+    guideLineWidth: 0.009
+    guideLineColor: {r: 0.332, g: 0.328, b: 0.4, a: 0.8}
+    trailTime: 0.22
+    trailWidth: 0.065
+    trailColor: {r: 0.83, g: 0.82, b: 1, a: 1}
+    trailIntensity: 2.2
+    guideSegments: 160
+    trailSegments: 64
+  focusStyle:
+    scaleMultiplier: 1.025
+    intensityMultiplier: 1.2
+    speedMultiplier: 1.05

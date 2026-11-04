@@ -1,0 +1,8 @@
+{
+  "name": "REmind.JacketMotion.Demo",
+  "references": [
+    "REmind.JacketMotion"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": true
+}
