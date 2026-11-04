@@ -194,8 +194,8 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
         SelectTool(ChartToolType.Knob);
     }
 
-    public void SelectFloor() => SelectTool(ChartToolType.CenterTap);
-    public void SelectLongFloor() => SelectTool(ChartToolType.CenterHold);
+    public void SelectFloor() => SelectTool(ChartToolType.SingleScratch);
+    public void SelectLongFloor() => SelectTool(ChartToolType.LongScratch);
 
     public void CancelTool()
     {

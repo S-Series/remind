@@ -58,35 +58,24 @@ public static partial class ChartHolderDocumentAdapter
                 pending = null;
                 return;
             }
-            int position = pending[pending.Count - 1].AbsoluteChartPosition;
             string id = CreateNoteId("knob", (int)ChartLane.Center,
                 pending[0].AbsoluteChartPosition);
-            var note = new ChartDocumentNote(id, ChartNoteKind.Knob,
-                (int)ChartLane.Center, pending[0].AbsoluteChartPosition, position);
-            note.Points.Clear();
+            var path = new ChartKnobPath(id);
             var views = new List<ChartNoteViewPointBinding>();
             var allObjects = new List<GameObject>();
             for (int i = 0; i < pending.Count; i++)
             {
                 ChartHolder point = pending[i];
-                double delta = i + 1 < pending.Count ? pending[i + 1].knobX - point.knobX : 0;
-                var direction = delta < 0 ? ChartKnobDirection.Left : delta > 0
-                    ? ChartKnobDirection.Right : ChartKnobDirection.None;
-                note.Points.Add(new ChartNotePoint(point.AbsoluteChartPosition,
-                    i == 0 ? ChartNotePointKind.Start : i == pending.Count - 1
-                        ? ChartNotePointKind.End : ChartNotePointKind.Mid)
-                {
-                    KnobX = point.knobX, KnobDirection = direction,
-                    KnobInterpolation = i == 0 ? ChartKnobInterpolation.Linear :
+                path.Points.Add(new ChartKnobPathPoint(point.AbsoluteChartPosition,
+                    point.knobX, i == 0 ? ChartKnobInterpolation.Linear :
                         point.AbsoluteChartPosition == pending[i - 1].AbsoluteChartPosition ||
                         point.knobInterpolation == ChartKnobInterpolation.Step ? ChartKnobInterpolation.Step :
-                        pending[i - 1].knobCurve
-                });
+                        pending[i - 1].knobCurve));
                 views.Add(new ChartNoteViewPointBinding(point.AbsoluteChartPosition,
                     point.knobPointObjects));
                 if (point.knobPointObjects != null) allObjects.AddRange(point.knobPointObjects);
             }
-            document.Notes.Add(note);
+            document.KnobPaths.Add(path);
             bindings.Add(id, new ChartNoteViewBinding(pending[0].knobPointObjects,
                 allObjects.ToArray(), views.ToArray()));
             pending = null;

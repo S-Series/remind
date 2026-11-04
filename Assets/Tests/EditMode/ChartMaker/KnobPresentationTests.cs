@@ -183,12 +183,14 @@ namespace REmind.ChartMaker.Tests
                 var placement = obj.AddComponent<ChartPlacementController>();
                 var field = new GameObject("Preview");
                 field.transform.SetParent(obj.transform, false);
+                var rightPreview = new GameObject("Right Preview");
+                rightPreview.transform.SetParent(obj.transform, false);
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                     "Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
                 void Set(string name, object value) => typeof(ChartPlacementController)
                     .GetField(name, Hidden).SetValue(placement, value);
                 Set("middleNoteField", field.transform);
-                Set("chartPreviewNoteField", field.transform);
+                Set("chartPreviewNoteField", rightPreview.transform);
                 Set("previewField", field.transform);
                 Set("knobNotePrefab", prefab);
                 Set("chartPreviewKnobNotePrefab", prefab);
@@ -223,6 +225,16 @@ namespace REmind.ChartMaker.Tests
                 Assert.That(Center(1).y, Is.EqualTo(Center(2).y).Within(0.001));
                 Assert.That(Center(1).x, Is.EqualTo(-7.5).Within(0.001));
                 Assert.That(Center(2).x, Is.EqualTo(7.5).Within(0.001));
+                Mesh previewMesh = rightPreview.transform.Cast<Transform>()
+                    .Last(t => t.name == "Knob Path" && t.gameObject.activeSelf)
+                    .GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                Assert.That(previewMesh.vertexCount, Is.EqualTo(mesh.vertexCount), "Preview must not add extension samples.");
+                for (int i = 0; i < mesh.vertexCount / 2; i++)
+                {
+                    Vector3 previewCenter = (previewMesh.vertices[i * 2] + previewMesh.vertices[i * 2 + 1]) * 0.5f;
+                    Assert.That(previewCenter.x, Is.EqualTo(Center(i).x / 15f * 20f).Within(0.001));
+                    Assert.That(previewCenter.y, Is.EqualTo(Center(i).y).Within(0.001));
+                }
                 Assert.That(built.ViewBindings.Values.Single().Points.Count, Is.EqualTo(4));
                 GameObject secondIcon = second.knobPointObjects[0];
                 ChartHolder next = ChartManager.ChartHolders.Single(h => h.AbsoluteChartPosition == 2400);
@@ -232,7 +244,7 @@ namespace REmind.ChartMaker.Tests
                 Assert.That(second.knobInterpolation, Is.EqualTo(ChartKnobInterpolation.Step));
                 Assert.That(next.knobInterpolation, Is.EqualTo(ChartKnobInterpolation.Linear));
                 var curved = ChartHolderDocumentAdapter.Build(ChartManager.ChartHolders, 120, 4);
-                Assert.That(curved.Document.Notes.Single().Points.Last().KnobInterpolation,
+                Assert.That(curved.Document.KnobPaths.Single().Points.Last().Incoming,
                     Is.EqualTo(ChartKnobInterpolation.Sin));
                 object change = undo[undo.Count - 1];
                 ChartHolder Captured(string state) => ((IEnumerable)change.GetType().GetProperty(state)

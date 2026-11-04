@@ -82,6 +82,12 @@ public static partial class ChartHolderDocumentAdapter
         AddUnclosedIssues(pendingMain, "Main Long Note", issues);
         AddUnclosedIssues(pendingScratch, "Long Scratch", issues);
         AddCenterNotes(holders, document, viewBindings, issues);
+        if (issues.Count == 0)
+        {
+            ChartNormalizationResult normalized = ChartLegacyMigration.Normalize(document);
+            foreach (CompileIssue issue in normalized.Issues) issues.Add(issue);
+            if (normalized.Succeeded) document = normalized.Document;
+        }
 
         return new ChartHolderDocumentBuildResult(
             document,
@@ -178,7 +184,9 @@ public static partial class ChartHolderDocumentAdapter
         document.CameraEvents.Add(new ChartCameraEvent(
             position,
             holder.cameraOffsetX,
-            holder.cameraSpinDirection));
+            holder.cameraSpinDirection,
+            holder.cameraEndPosition >= 0 ? holder.cameraEndPosition : (int?)null,
+            holder.cameraIsLegacyReference));
     }
 
     private static void AddMainNotes(

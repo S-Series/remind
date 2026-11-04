@@ -108,7 +108,7 @@ public sealed class ChartAction : MonoBehaviour,
     public void OnBeginDrag(PointerEventData eventData)
     {
         if (eventData.button != PointerEventData.InputButton.Left ||
-            !TryUpdatePosition(eventData.position, true))
+            !TryUpdatePosition(eventData.pressPosition, true))
         {
             return;
         }

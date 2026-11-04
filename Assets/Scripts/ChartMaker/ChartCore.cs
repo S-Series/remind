@@ -27,6 +27,8 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     private int playbackStateNotificationDepth;
     private long nextTestPlaybackAttemptId;
     private AudioClip loadedAudioClip;
+    private Coroutine audioLoadRoutine;
+    private UnityWebRequest audioLoadRequest;
 
     public event Action<double> TestMsChanged;
     public event Action<double> BpmChanged;
@@ -36,6 +38,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     public event Action<bool> TestPlaybackChanged;
     public event Action<string> TestPlaybackStartFailed;
     public event Action<AudioClip> AudioClipChanged;
+    public event Action AudioLoadStarted;
     public event Action<string> AudioLoadFailed;
 
     public AudioSource AudioSource => audioSource;
@@ -50,6 +53,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     public double StartCorrectionMs => startCorrectionMs;
     public string CurrentAudioFilePath { get; private set; }
     public bool IsAudioLoading { get; private set; }
+    public string LastAudioLoadError { get; private set; }
     public string LastTestPlaybackError { get; private set; }
     public double CorrectedTestMs => AudioMs + StartCorrectionMs;
     public double AudioDurationMs
@@ -153,6 +157,17 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
         base.OnDestroy();
     }
 
+    private void OnDisable()
+    {
+        if (!IsAudioLoading) return;
+        audioLoadRequest?.Abort();
+        if (audioLoadRoutine != null) StopCoroutine(audioLoadRoutine);
+        audioLoadRequest?.Dispose();
+        audioLoadRequest = null;
+        audioLoadRoutine = null;
+        ReportAudioLoadFailure("Music loading was cancelled.", cancelled: true);
+    }
+
     /// <summary>선택한 로컬 음악 파일을 비동기로 읽어 테스트 AudioSource에 적용합니다.</summary>
     public bool LoadAudioFile(string filePath, float? volume = null)
     {
@@ -163,7 +178,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
             Debug.LogError("Audio volume must be between 0 and 1.", this);
             return false;
         }
-        if (audioSource == null || IsAudioLoading || IsTestPlaying ||
+        if (!isActiveAndEnabled || audioSource == null || IsAudioLoading || IsTestPlaying ||
             startInProgress || stopInProgress)
         {
             return false;
@@ -177,20 +192,19 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
         }
         catch (Exception exception)
         {
-            Debug.LogError($"Invalid audio file path: {exception.Message}", this);
+            ReportAudioLoadFailure($"Invalid audio file path: {exception.Message}");
             return false;
         }
 
         if (!File.Exists(fullPath) ||
             !TryGetAudioType(fullPath, out AudioType audioType))
         {
-            Debug.LogError(
-                $"Select an existing WAV, MP3, OGG, AIF, or AIFF file: {fullPath}",
-                this);
+            ReportAudioLoadFailure(
+                $"Select an existing WAV, MP3, OGG, AIF, or AIFF file: {fullPath}");
             return false;
         }
 
-        StartCoroutine(LoadAudioFileRoutine(fullPath, audioType, volume));
+        audioLoadRoutine = StartCoroutine(LoadAudioFileRoutine(fullPath, audioType, volume));
         return true;
     }
 
@@ -435,11 +449,17 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
         float? volume)
     {
         IsAudioLoading = true;
+        LastAudioLoadError = null;
+        AudioLoadStarted?.Invoke();
+        if (!isActiveAndEnabled || !IsAudioLoading) yield break;
         string fileUri = new Uri(fullPath).AbsoluteUri;
 
         using UnityWebRequest request =
             UnityWebRequestMultimedia.GetAudioClip(fileUri, audioType);
+        audioLoadRequest = request;
         yield return request.SendWebRequest();
+        audioLoadRequest = null;
+        audioLoadRoutine = null;
 
         if (request.result != UnityWebRequest.Result.Success)
         {
@@ -478,13 +498,15 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
         Debug.Log($"Music opened: {fullPath}", this);
     }
 
-    private void ReportAudioLoadFailure(string message)
+    private void ReportAudioLoadFailure(string message, bool cancelled = false)
     {
         IsAudioLoading = false;
         string normalized = string.IsNullOrWhiteSpace(message)
             ? "The selected music could not be loaded."
             : message.Trim();
-        Debug.LogError(normalized, this);
+        LastAudioLoadError = normalized;
+        if (cancelled) Debug.LogWarning(normalized, this);
+        else Debug.LogError(normalized, this);
         AudioLoadFailed?.Invoke(normalized);
     }
 

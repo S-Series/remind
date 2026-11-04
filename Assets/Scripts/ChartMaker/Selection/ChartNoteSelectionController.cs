@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using REmind.Data;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [DisallowMultipleComponent]
 public sealed class ChartNoteSelectionController : MonoBehaviour
@@ -84,6 +85,17 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
         bool? positionCorrection,
         bool useSpecialField = false)
     {
+        return TrySelectAtCore(normalizedPosition, positionCorrection, useSpecialField, false);
+    }
+
+    internal bool TrySelectForDragAt(Vector2 normalizedPosition, bool? positionCorrection, bool useSpecialField)
+    {
+        return TrySelectAtCore(normalizedPosition, positionCorrection, useSpecialField, true);
+    }
+
+    private bool TrySelectAtCore(Vector2 normalizedPosition, bool? positionCorrection,
+        bool useSpecialField, bool preserveSelection)
+    {
         if (!enabled || !CanEditChart)
         {
             return false;
@@ -105,19 +117,19 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
         for (int i = 0; i < hits.Length; i++)
         {
             Collider2D hit = hits[i];
-            NoteView noteView = hit.GetComponentInParent<NoteView>();
+            ChartNoteSelectable selectable = hit.GetComponentInParent<ChartNoteSelectable>();
 
-            if (!noteView ||
-                !noteView.transform.IsChildOf(noteField) ||
-                !noteView.TryGetClickPriority(
-                    hit,
-                    out int clickPriority) ||
-                !noteView.TryGetComponent(
-                    out ChartNoteSelectable selectable) ||
+            if (!selectable ||
+                !selectable.transform.IsChildOf(noteField) ||
                 GetSelectionRank(selectable.NoteType) < 0)
             {
                 continue;
             }
+
+            int clickPriority = 0;
+            if (selectable.TryGetComponent(out NoteView noteView) &&
+                noteView.TryGetClickPriority(hit, out int registeredPriority))
+                clickPriority = registeredPriority;
 
             AddOrUpdateCandidate(
                 selectable,
@@ -126,7 +138,11 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
                 worldPosition);
         }
 
-        ChartNoteSelectable selectedCandidate = GetBestCandidate();
+        ChartNoteSelectable selectedCandidate = null;
+        if (preserveSelection)
+            foreach (SelectionCandidate candidate in clickCandidates)
+                if (candidate.Target.IsSelected) { selectedCandidate = candidate.Target; break; }
+        if (!selectedCandidate) selectedCandidate = GetBestCandidate();
         clickCandidates.Clear();
 
         if (selectedCandidate)
@@ -145,20 +161,23 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
         int clickPriority,
         Vector2 clickPosition)
     {
-        SpriteRenderer renderer = hit.GetComponent<SpriteRenderer>();
+        Renderer renderer = hit.GetComponent<Renderer>();
 
         if (!renderer)
         {
-            renderer = target.GetComponentInChildren<SpriteRenderer>();
+            renderer = target.GetComponentInChildren<Renderer>();
         }
 
+        SortingGroup group = target.GetComponent<SortingGroup>();
+        int sortingLayer = group && group.enabled ? group.sortingLayerID
+            : renderer ? renderer.sortingLayerID : 0;
+        int sortingOrder = group && group.enabled ? group.sortingOrder
+            : renderer ? renderer.sortingOrder : 0;
         SelectionCandidate candidate = new SelectionCandidate(
             target,
             clickPriority,
-            renderer
-                ? SortingLayer.GetLayerValueFromID(renderer.sortingLayerID)
-                : 0,
-            renderer ? renderer.sortingOrder : 0,
+            SortingLayer.GetLayerValueFromID(sortingLayer),
+            sortingOrder,
             ((Vector2)hit.bounds.center - clickPosition).sqrMagnitude);
 
         for (int i = 0; i < clickCandidates.Count; i++)
@@ -728,6 +747,8 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
         }
         else
         {
+            if (clickedTarget.NoteType == NoteType.Camera)
+                AddSelectedObject(clickedTarget.gameObject);
             for (int i = 0; i < linkedObjects.Length; i++)
             {
                 AddSelectedObject(linkedObjects[i]);

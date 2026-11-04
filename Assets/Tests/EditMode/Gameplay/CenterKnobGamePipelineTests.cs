@@ -12,60 +12,50 @@ namespace REmind.Gameplay.Tests
     public sealed class CenterKnobGamePipelineTests
     {
         [Test]
-        public void EveryKnobTargetScoresOnceAndFinalTickCompletesWithoutUp()
+        public void KnobPathProducesNoScoreComboOrHealthEvents()
         {
             using (var fixture = new Fixture(false))
             {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
-                fixture.Queue(9, 0d);
+                int events = 0;
+                fixture.Judgement.NoteJudged += _ => events++;
                 fixture.Judgement.ProcessFrame(1000d);
-
-                Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
-                Assert.That(fixture.State.JudgedNoteCount, Is.EqualTo(fixture.State.TotalNoteCount));
-                Assert.That(fixture.State.CurrentScore, Is.EqualTo(1_000_000d).Within(0.001d));
-                Assert.That(fixture.State.IsCleared, Is.True);
-                Assert.That(fixture.Judgement.PendingNoteCount, Is.Zero);
-                Assert.That(results.FindAll(r => r.IsNoteComplete).Count, Is.EqualTo(1));
-                Assert.That(results[results.Count - 1].EffectiveHitTimeMs, Is.EqualTo(500d));
-                Assert.That(results[results.Count - 1].TargetKind, Is.EqualTo(JudgementTargetKind.KnobTick));
+                Assert.That(events, Is.Zero);
+                Assert.That(fixture.Chart.KnobPaths.Count, Is.EqualTo(1));
+                Assert.That(fixture.Chart.JudgementUnitCount, Is.Zero);
+                Assert.That(fixture.State.CurrentScore, Is.Zero);
+                Assert.That(fixture.State.CurrentCombo, Is.Zero);
+                Assert.That(fixture.State.CurrentHealth, Is.EqualTo(100d));
             }
         }
 
         [Test]
-        public void SpecialHardFailureStopsKnobBatchAndLaterRecoveryCannotReviveIt()
+        public void KnobPathCannotFailHardGaugeOrConsumeSideInputs()
         {
             using (var fixture = new Fixture(true))
             {
-                int count = 0;
-                fixture.Judgement.NoteJudged += _ => count++;
+                int events = 0;
+                fixture.Judgement.NoteJudged += _ => events++;
+                fixture.Queue(8, 200d); fixture.Queue(9, 400d);
                 fixture.Judgement.ProcessFrame(1000d);
-                Assert.That(count, Is.EqualTo(2));
-                Assert.That(fixture.State.IsFailed, Is.True);
-                Assert.That(fixture.State.CurrentHealth, Is.Zero);
-                Assert.That(fixture.Manager.PlaybackState, Is.EqualTo(PlaybackState.Empty));
-                fixture.Queue(9, 1100d);
-                fixture.Judgement.ProcessFrame(2000d);
-                Assert.That(count, Is.EqualTo(2));
-                Assert.That(fixture.State.IsFailed, Is.True);
+                Assert.That(events, Is.Zero);
+                Assert.That(fixture.State.IsFailed, Is.False);
+                Assert.That(fixture.State.CurrentHealth, Is.EqualTo(1d));
             }
         }
 
         [Test]
-        public void SpaceOnlyResultUsesSamePipelineButCannotSatisfyKnob()
+        public void KnobDoesNotConsumeLeftFloorDown()
         {
             using (var fixture = new Fixture(false, true))
             {
                 var results = new List<NoteJudgementEvent>();
                 fixture.Judgement.NoteJudged += results.Add;
-                fixture.Queue(10, 0d);
+                fixture.Queue(8, 0d);
                 fixture.Judgement.ProcessFrame(1000d);
-                Assert.That(results.Find(r => r.ChartNote.Kind == ChartNoteKind.CenterTap).Result,
-                    Is.EqualTo(JudgeResult.PerfectPlus));
-                Assert.That(results.FindAll(r => r.ChartNote.Kind == ChartNoteKind.Knob &&
-                    r.TargetKind != JudgementTargetKind.KnobStart)
-                    .TrueForAll(r => r.Result == JudgeResult.Miss), Is.True);
-                Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
+                Assert.That(results.Count, Is.EqualTo(1));
+                Assert.That(results[0].ChartNote.Kind, Is.EqualTo(ChartNoteKind.Scratch));
+                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.PerfectPlus));
+                Assert.That(fixture.State.CurrentScore, Is.EqualTo(1_000_000d));
             }
         }
 
@@ -86,7 +76,7 @@ namespace REmind.Gameplay.Tests
                     var results = new List<NoteJudgementEvent>();
                     fixture.Judgement.NoteJudged += results.Add;
                     double offset = sign * boundaries[index];
-                    fixture.Queue(10, 1000d + offset);
+                    fixture.Queue(8, 1000d + offset);
                     fixture.Judgement.ProcessFrame(1000d + offset);
                     var manual = results.FindAll(r => !r.IsAutomaticMiss);
                     string context = "Center Tap at " + offset + "ms";
@@ -99,223 +89,159 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
-        public void PositionAlignedFlatScoresWithoutInputAndPersistsAfterEnd()
+        public void FlatPathPersistsAfterEndWithoutScoring()
         {
             var document = new ChartDocument(4800, 4, 120d);
-            var note = new ChartDocumentNote("flat", ChartNoteKind.Knob, 10, 0, 1200);
-            note.Points[0].KnobX = note.Points[1].KnobX = 0.6d;
-            document.Notes.Add(note);
+            var path = new ChartKnobPath("flat");
+            path.Points.Add(new ChartKnobPathPoint(0, 0.6d));
+            path.Points.Add(new ChartKnobPathPoint(1200, 0.6d));
+            document.KnobPaths.Add(path);
             using (var fixture = new Fixture(false, document: document))
             {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
                 fixture.Judgement.ProcessFrame(1000d);
-                Assert.That(results.TrueForAll(r => r.Result == JudgeResult.PerfectPlus), Is.True);
-                Assert.That(fixture.State.CurrentScore, Is.EqualTo(1_000_000d).Within(0.001d));
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.EqualTo(1.5d));
+                Assert.That(fixture.Chart.KnobPathMap.EvaluateAtTime(1000d).XNormalized, Is.Zero);
+                Assert.That(fixture.State.CurrentScore, Is.Zero);
                 Assert.That(fixture.Judgement.PendingNoteCount, Is.Zero);
             }
         }
 
         [Test]
-        public void EarlyStepUpdatesActualCursorAndDefersSingleScoreToOriginalTime()
+        public void StepUsesChartTimeAndIgnoresEarlySideInput()
         {
             var document = new ChartDocument(4800, 4, 120d);
-            var note = new ChartDocumentNote("step", ChartNoteKind.Knob, 10, 0, 2400);
-            note.Points[1].KnobX = 1d;
-            note.Points.Insert(1, new ChartNotePoint(1200, ChartNotePointKind.Mid)
-                { KnobX = 1d, KnobInterpolation = ChartKnobInterpolation.Step });
-            document.Notes.Add(note);
+            var path = new ChartKnobPath("step");
+            path.Points.Add(new ChartKnobPathPoint(0, -1d));
+            path.Points.Add(new ChartKnobPathPoint(1200, 1d, ChartKnobInterpolation.Step));
+            document.KnobPaths.Add(path);
             using (var fixture = new Fixture(false, document: document))
             {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
-                fixture.Queue(9, 420d);
-                fixture.Judgement.ProcessFrame(420d);
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.EqualTo(2.5d));
-                Assert.That(results.Exists(r => r.TargetKind == JudgementTargetKind.KnobTurn), Is.False);
-                fixture.Judgement.ProcessFrame(499d);
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.EqualTo(2.5d));
-                fixture.Judgement.ProcessFrame(1000d);
-                var steps = results.FindAll(r => r.TargetKind == JudgementTargetKind.KnobTurn);
-                Assert.That(steps.Count, Is.EqualTo(1));
-                Assert.That(steps[0].Result, Is.EqualTo(JudgeResult.PerfectPlus));
-                Assert.That(steps[0].EvaluationTimeMs, Is.EqualTo(500d));
-                Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
+                fixture.Queue(9, 420d); fixture.Judgement.ProcessFrame(499d);
+                Assert.That(fixture.Chart.KnobPathMap.EvaluateAtTime(499d).XNormalized, Is.Zero);
+                fixture.Judgement.ProcessFrame(500d);
+                Assert.That(fixture.Chart.KnobPathMap.EvaluateAtTime(500d).XNormalized, Is.EqualTo(2d));
+                Assert.That(fixture.State.CurrentScore, Is.Zero);
             }
         }
 
         [Test]
-        public void NextFrameDeviceTimestampRecomputesCursorBeforeRenderWatermark()
+        public void DeviceTimestampsDoNotModifyTheDrawnPath()
         {
             using (var fixture = new Fixture(false))
             {
-                fixture.Judgement.ProcessFrame(90d);
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.EqualTo(-2.5d));
-                fixture.Queue(9, 20d);
-                fixture.Judgement.ProcessFrame(95d);
-                Assert.That(fixture.Judgement.DiscardedLateInputCount, Is.Zero);
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.EqualTo(-1.55d).Within(0.000001d));
+                double expected = fixture.Chart.KnobPathMap.EvaluateAtTime(100d).XNormalized;
+                fixture.Judgement.ProcessFrame(100d);
+                fixture.Queue(9, 70d); fixture.Judgement.ProcessFrame(100d);
+                Assert.That(fixture.Chart.KnobPathMap.EvaluateAtTime(100d).XNormalized, Is.EqualTo(expected));
+                Assert.That(fixture.Chart.JudgementTargets, Is.Empty);
             }
         }
 
         [Test]
-        public void PreStartStepSelectsActualCursorAndKeepsSnapAcrossStart()
+        public void PathUsesZeroBeforeFirstStartAndResetsWithoutInputState()
         {
             var document = new ChartDocument(4800, 4, 120d);
-            var note = new ChartDocumentNote("preview", ChartNoteKind.Knob, 10, 240, 1200);
-            note.Points[1].KnobX = 1d;
-            note.Points.Insert(1, new ChartNotePoint(360, ChartNotePointKind.Mid)
-                { KnobX = 1d, KnobInterpolation = ChartKnobInterpolation.Step });
-            document.Notes.Add(note);
+            var path = new ChartKnobPath("future");
+            path.Points.Add(new ChartKnobPathPoint(2400, -0.5d));
+            path.Points.Add(new ChartKnobPathPoint(3600, 0.5d));
+            document.KnobPaths.Add(path);
             using (var fixture = new Fixture(false, document: document))
             {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
-                fixture.Judgement.ProcessFrame(90d);
-                Assert.That(fixture.Judgement.PlayerKnobNoteId, Is.Null);
-                fixture.Queue(9, 70d);
-                fixture.Judgement.ProcessFrame(95d);
-                Assert.That(fixture.Judgement.DiscardedLateInputCount, Is.Zero);
-                Assert.That(fixture.Judgement.PlayerKnobNoteId, Is.EqualTo("preview"));
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.EqualTo(2.5d));
-                Assert.That(results, Is.Empty);
-                fixture.Judgement.ProcessFrame(100d);
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.EqualTo(2.5d));
-                Assert.That(results.Count, Is.EqualTo(1));
-                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.PerfectPlus));
-                Assert.That(results[0].EvaluationTimeMs, Is.EqualTo(100d));
-                fixture.Judgement.ProcessFrame(500d);
-                Assert.That(results.TrueForAll(r => r.Result == JudgeResult.PerfectPlus), Is.True);
-                Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
+                fixture.Queue(9, 950d); fixture.Judgement.ProcessFrame(999d);
+                Assert.That(fixture.Chart.KnobPathMap.EvaluateAtTime(999d).XNormalized, Is.Zero);
+                Assert.That(fixture.Chart.KnobPathMap.EvaluateAtTime(1000d).XNormalized, Is.Zero);
                 fixture.Judgement.ResetJudgements();
-                Assert.That(fixture.Judgement.PlayerKnobNoteId, Is.Null);
-                Assert.That(fixture.Judgement.PlayerKnobX, Is.Zero);
+                Assert.That(fixture.Chart.KnobPathMap.EvaluateAtTime(999d).XNormalized, Is.Zero);
+                Assert.That(fixture.Judgement.PendingNoteCount, Is.Zero);
             }
         }
 
         [Test]
-        public void PreviousHardMissStopsReservedFutureStartAtTheSameTimestamp()
+        public void HardFailureHasNoReservedFutureKnobJudgement()
         {
             var document = new ChartDocument(4800, 4, 120d);
-            document.Notes.Add(new ChartDocumentNote("previous", ChartNoteKind.Knob, 10, 0, 240));
-            var note = new ChartDocumentNote("preview", ChartNoteKind.Knob, 10, 240, 1200);
-            note.Points[1].KnobX = 1d;
-            note.Points.Insert(1, new ChartNotePoint(360, ChartNotePointKind.Mid)
-                { KnobX = 1d, KnobInterpolation = ChartKnobInterpolation.Step });
-            document.Notes.Add(note);
+            document.Notes.Add(new ChartDocumentNote("miss", ChartNoteKind.Tap, 0, 0));
+            var path = new ChartKnobPath("future");
+            path.Points.Add(new ChartKnobPathPoint(2400, -1d)); path.Points.Add(new ChartKnobPathPoint(4800, 1d));
+            document.KnobPaths.Add(path);
             using (var fixture = new Fixture(true, document: document))
             {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
-                fixture.Queue(9, 70d);
-                fixture.Judgement.ProcessFrame(200d);
+                var results = new List<NoteJudgementEvent>(); fixture.Judgement.NoteJudged += results.Add;
+                fixture.Judgement.ProcessFrame(2000d);
                 Assert.That(fixture.State.IsFailed, Is.True);
-                Assert.That(results.Count, Is.EqualTo(2));
-                Assert.That(results.Exists(r => r.NoteId == "preview"), Is.False);
-                fixture.Judgement.ProcessFrame(500d);
-                Assert.That(results.Count, Is.EqualTo(2));
+                Assert.That(results.Count, Is.EqualTo(1));
+                Assert.That(results[0].ChartNote.Id, Is.EqualTo("miss"));
+                Assert.That(fixture.Chart.JudgementUnitCount, Is.EqualTo(1));
             }
         }
 
         [TestCase(false)]
         [TestCase(true)]
-        public void CenterHoldSwapCompletesOnceAtEndAndUsesCenterRuleContext(bool upFirst)
-        {
-            var document = CenterHoldDocument();
-            using (var fixture = new Fixture(false, document: document))
-            {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
-                Assert.That(fixture.Judgement.RuleContextFactory(fixture.Chart.Notes[0]).NoteType,
-                    Is.EqualTo(REmind.Data.NoteType.CenterHold));
-                fixture.Queue(8, 0d);
-                fixture.Queue(upFirst ? 8 : 9, 500d, !upFirst);
-                fixture.Queue(upFirst ? 9 : 8, 500d, upFirst);
-                fixture.Judgement.ProcessFrame(999d);
-                Assert.That(results, Is.Empty);
-                fixture.Judgement.ProcessFrame(1000d);
-                Assert.That(results.Count, Is.EqualTo(1));
-                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.PerfectPlus));
-                Assert.That(results[0].TargetKind, Is.EqualTo(JudgementTargetKind.HoldEnd));
-                Assert.That(results[0].EvaluationTimeMs, Is.EqualTo(1000d));
-                Assert.That(fixture.State.CurrentScore, Is.EqualTo(1_000_000d).Within(0.001d));
-                Assert.That(fixture.State.IsCleared, Is.True);
-                Assert.That(fixture.Judgement.PendingNoteCount, Is.Zero);
-            }
-        }
-
-        [Test]
-        public void CenterHoldEndPreservesGreatStartGradeInGameScore()
-        {
-            var document = CenterHoldDocument(2400, 4800);
-            using (var fixture = new Fixture(false, document: document))
-            {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
-                fixture.Queue(9, 870d);
-                fixture.Judgement.ProcessFrame(2000d);
-                Assert.That(results.Count, Is.EqualTo(1));
-                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.Great));
-                Assert.That(fixture.State.CurrentScore, Is.EqualTo(700_000d).Within(0.001d));
-            }
-        }
-
-        [Test]
-        public void CentralEndMissStopsHardBatchBeforeAnotherSuccessfulEnd()
-        {
-            var document = CenterHoldDocument();
-            document.Notes.Add(new ChartDocumentNote("second", ChartNoteKind.CenterHold, 10, 480, 2400));
-            using (var fixture = new Fixture(true, document: document))
-            {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
-                fixture.Queue(8, 0d);
-                fixture.Queue(8, 100d, false);
-                fixture.Queue(9, 200d);
-                fixture.Judgement.ProcessFrame(1000d);
-                Assert.That(results.Count, Is.EqualTo(1));
-                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.Miss));
-                Assert.That(fixture.State.IsFailed, Is.True);
-                Assert.That(fixture.State.CurrentHealth, Is.Zero);
-                fixture.Queue(10, 1100d);
-                fixture.Judgement.ProcessFrame(2000d);
-                Assert.That(results.Count, Is.EqualTo(1));
-            }
-        }
-
-        [Test]
-        public void CentralHoldPauseKeepsSessionAndFreshRetryResetsItsHeldState()
+        public void LeftFloorHoldKeepsItsOwnReleaseLaneAndRuleContext(bool upFirst)
         {
             using (var fixture = new Fixture(false, document: CenterHoldDocument()))
             {
-                var results = new List<NoteJudgementEvent>();
-                fixture.Judgement.NoteJudged += results.Add;
+                var results = new List<NoteJudgementEvent>(); fixture.Judgement.NoteJudged += results.Add;
+                Assert.That(fixture.Judgement.RuleContextFactory(fixture.Chart.Notes[0]).NoteType,
+                    Is.EqualTo(REmind.Data.NoteType.LongScratch));
                 fixture.Queue(8, 0d);
-                fixture.Judgement.ProcessFrame(500d);
+                fixture.Queue(upFirst ? 9 : 8, 1000d, false);
+                fixture.Judgement.ProcessFrame(1200d);
+                Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
+                Assert.That(results[results.Count - 1].Result,
+                    Is.EqualTo(upFirst ? JudgeResult.Miss : JudgeResult.Perfect));
+                Assert.That(results[results.Count - 1].ChartNote.Lane, Is.EqualTo(8));
+            }
+        }
+
+        [Test]
+        public void LeftFloorHoldScoresStartAndEndThroughExistingRules()
+        {
+            using (var fixture = new Fixture(false, document: CenterHoldDocument(2400, 4800)))
+            {
+                var results = new List<NoteJudgementEvent>(); fixture.Judgement.NoteJudged += results.Add;
+                fixture.Queue(8, 870d); fixture.Queue(8, 2000d, false); fixture.Judgement.ProcessFrame(2000d);
+                Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
+                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.Great));
+                Assert.That(results[results.Count - 1].Result, Is.EqualTo(JudgeResult.Great));
+                Assert.That(fixture.State.CurrentScore, Is.GreaterThan(0d).And.LessThan(1_000_000d));
+            }
+        }
+
+        [Test]
+        public void LeftFloorMissStopsHardBatchWithoutKnobEvents()
+        {
+            using (var fixture = new Fixture(true, document: CenterHoldDocument()))
+            {
+                var results = new List<NoteJudgementEvent>(); fixture.Judgement.NoteJudged += results.Add;
+                fixture.Judgement.ProcessFrame(2000d);
+                Assert.That(results.Count, Is.EqualTo(1));
+                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.Miss));
+                Assert.That(fixture.State.IsFailed, Is.True);
+            }
+        }
+
+        [Test]
+        public void LeftFloorPauseAndRetryKeepOrdinaryHoldLifecycle()
+        {
+            using (var fixture = new Fixture(false, document: CenterHoldDocument()))
+            {
+                var results = new List<NoteJudgementEvent>(); fixture.Judgement.NoteJudged += results.Add;
+                fixture.Queue(8, 0d); fixture.Judgement.ProcessFrame(500d);
                 typeof(NoteJudgementSystem).GetMethod("HandlePlaybackStateChanged", Private)
                     .Invoke(fixture.Judgement, new object[] { PlaybackState.Paused });
-                var session = (PlayableJudgementSession)typeof(NoteJudgementSystem)
-                    .GetField("session", Private).GetValue(fixture.Judgement);
-                session.BreakReleasedHolds(lane => lane == 9, 500d);
-                Assert.That(results, Is.Empty);
-                fixture.Judgement.ProcessFrame(1000d);
-                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.PerfectPlus));
-                fixture.Manager.StopGame();
-                fixture.Judgement.ResetJudgements();
-                Assert.That(fixture.State.TryConfigureChart(fixture.Chart.JudgementUnitCount,
-                    out string error), Is.True, error);
+                fixture.Manager.StopGame(); fixture.Judgement.ResetJudgements();
+                Assert.That(fixture.State.TryConfigureChart(fixture.Chart.JudgementUnitCount, out string error), Is.True, error);
                 SetField(fixture.Manager.GamePlay, "<State>k__BackingField", PlaybackState.Playing);
-                fixture.Judgement.ProcessFrame(1000d);
-                Assert.That(results.Count, Is.EqualTo(2));
-                Assert.That(results[1].Result, Is.EqualTo(JudgeResult.Miss));
+                results.Clear(); fixture.Judgement.ProcessFrame(1200d);
+                Assert.That(results.Count, Is.GreaterThan(0));
+                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.Miss));
             }
         }
 
         private static ChartDocument CenterHoldDocument(int start = 0, int end = 2400)
         {
             var document = new ChartDocument(4800, 4, 120d);
-            document.Notes.Add(new ChartDocumentNote("hold", ChartNoteKind.CenterHold, 10, start, end));
+            document.Notes.Add(new ChartDocumentNote("hold", ChartNoteKind.LongScratch, 8, start, end));
             return document;
         }
 

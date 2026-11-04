@@ -720,7 +720,7 @@ public static class AudioOnsetOffsetAnalyzer
         return powerOfTwo;
     }
 
-    private static double[] CreateHannWindow(int size)
+    internal static double[] CreateHannWindow(int size)
     {
         double[] window = new double[size];
 
@@ -732,7 +732,7 @@ public static class AudioOnsetOffsetAnalyzer
         return window;
     }
 
-    private static void FastFourierTransform(double[] real, double[] imaginary)
+    internal static void FastFourierTransform(double[] real, double[] imaginary)
     {
         int n = real.Length;
 

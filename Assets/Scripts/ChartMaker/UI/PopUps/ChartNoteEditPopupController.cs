@@ -45,6 +45,9 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
     private VisualElement cameraPanel;
     private VisualElement speedPanel;
     private FloatField speedMultiplierField;
+    private IntegerField cameraEndMeasureField;
+    private IntegerField cameraEndPositionField;
+    private Toggle cameraLegacyField;
     private FloatField cameraOffsetXField;
     private DropdownField cameraSpinDirectionField;
     private ChartEffectNoteEditorPanel effectPanel;
@@ -99,6 +102,12 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
         speedPanel = root.Q<VisualElement>("speed-note-edit-panel");
         speedMultiplierField = root.Q<FloatField>("speed-multiplier-field");
         cameraOffsetXField = root.Q<FloatField>("camera-offset-x-field");
+        cameraEndMeasureField = new IntegerField("End measure") { name = "camera-end-measure-field" };
+        cameraEndPositionField = new IntegerField("End position") { name = "camera-end-position-field" };
+        cameraLegacyField = new Toggle("Legacy persistent") { name = "camera-legacy-field" };
+        cameraPanel.Add(cameraEndMeasureField);
+        cameraPanel.Add(cameraEndPositionField);
+        cameraPanel.Add(cameraLegacyField);
         cameraSpinDirectionField =
             root.Q<DropdownField>("camera-spin-direction-field");
         errorLabel = root.Q<Label>("note-edit-error");
@@ -120,7 +129,7 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
         cameraPanel.parent.Add(effectPanel.Element);
         knobPanel = new VisualElement { name = "knob-note-edit-panel" };
         knobPointField = new DropdownField("Point", new List<string> { "Start", "Middle" }, 0);
-        knobXField = new DoubleField("X [-2.5, 2.5]");
+        knobXField = new DoubleField("Local X [-2.5, 2.5]");
         knobInterpolationField = new DropdownField("Next segment",
             new List<string> { "Linear", "Sin", "Cos" }, 0);
         knobPanel.Add(knobPointField);
@@ -253,6 +262,7 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
             knobPointField.label = second ? "Second Point" : "Point";
             knobPointField.SetValueWithoutNotify(holder.knobPointKind == ChartNotePointKind.Start ? "Start" : "Middle");
             knobXField.SetValueWithoutNotify(KnobJudgementRules.ToPlayerX(holder.knobX));
+            knobXField.SetEnabled(true);
             knobInterpolationField.SetValueWithoutNotify(holder.knobCurve.ToString());
             knobInterpolationField.SetEnabled(true);
         }
@@ -265,6 +275,11 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
         else if (noteType == NoteType.Camera)
         {
             cameraOffsetXField.SetValueWithoutNotify(holder.cameraOffsetX);
+            int end = holder.cameraEndPosition >= 0 ? holder.cameraEndPosition : holder.AbsoluteChartPosition + ChartHolder.PositionUnitsPerMeasure;
+            cameraEndMeasureField.SetValueWithoutNotify(end / ChartHolder.PositionUnitsPerMeasure);
+            cameraEndPositionField.SetValueWithoutNotify(end % ChartHolder.PositionUnitsPerMeasure);
+            cameraLegacyField.SetValueWithoutNotify(holder.cameraIsLegacyReference);
+            cameraLegacyField.SetEnabled(holder.cameraIsLegacyReference);
             cameraSpinDirectionField.SetValueWithoutNotify(
                 ToCameraSpinText(holder.cameraSpinDirection));
         }
@@ -653,8 +668,8 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
         if (knobPointField.value != "Start" && knobPointField.value != "Middle")
         { error = "Select a Knob point type."; return false; }
         double x = selectedNoteType == NoteType.Knob ? knobXField.value / KnobJudgementRules.MaximumPlayerX : 0;
-        if (double.IsNaN(x) || double.IsInfinity(x) || x < -1 || x > 1)
-        { error = "Knob X must be within [-2.5, 2.5]."; return false; }
+        if (double.IsNaN(x) || double.IsInfinity(x))
+        { error = "Local Knob X must be finite."; return false; }
         if (!System.Enum.TryParse(knobInterpolationField.value, out ChartKnobInterpolation curve))
         { error = "Choose Linear, Sin or Cos."; return false; }
         return placementController.TryEditCenterNote(selectedNoteObject,
@@ -772,13 +787,17 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
                 "R" => ChartCameraSpinDirection.Right,
                 _ => ChartCameraSpinDirection.None
             };
+        long end = (long)cameraEndMeasureField.value * ChartHolder.PositionUnitsPerMeasure + cameraEndPositionField.value;
+        if (!cameraLegacyField.value && (cameraEndMeasureField.value < 0 || cameraEndPositionField.value < 0 ||
+            cameraEndPositionField.value >= ChartHolder.PositionUnitsPerMeasure || end > ChartHolder.MaximumAbsolutePosition))
+        { error = "Camera End is outside the chart range."; return false; }
         return placementController.TryEditCameraNote(
             selectedNoteObject,
             measureField.value,
             positionField.value,
             cameraOffsetXField.value,
             spinDirection,
-            out error);
+            out error, cameraLegacyField.value ? -1 : (int)end, cameraLegacyField.value);
     }
 
     private void SetError(string message)

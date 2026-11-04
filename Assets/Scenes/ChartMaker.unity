@@ -898,8 +898,8 @@ MonoBehaviour:
   centerTapNotePrefab: {fileID: 7861649489109115994, guid: e6cb0ebdac4a5fd47ade33d4a2c4bae7, type: 3}
   centerHoldNotePrefab: {fileID: 7861649489109115994, guid: e6cb0ebdac4a5fd47ade33d4a2c4bae7, type: 3}
   knobNotePrefab: {fileID: 7673451636091737856, guid: 88622a41c7e9426b9256f5d5dc3bb5e0, type: 3}
-  chartPreviewCenterTapNotePrefab: {fileID: 7861649489109115994, guid: e6cb0ebdac4a5fd47ade33d4a2c4bae7, type: 3}
-  chartPreviewCenterHoldNotePrefab: {fileID: 7861649489109115994, guid: e6cb0ebdac4a5fd47ade33d4a2c4bae7, type: 3}
+  chartPreviewCenterTapNotePrefab: {fileID: 7861649489109115994, guid: e815e1af5d150d943856f5a8a198f80c, type: 3}
+  chartPreviewCenterHoldNotePrefab: {fileID: 7861649489109115994, guid: e815e1af5d150d943856f5a8a198f80c, type: 3}
   chartPreviewKnobNotePrefab: {fileID: 7673451636091737856, guid: 88622a41c7e9426b9256f5d5dc3bb5e0, type: 3}
   knobPathMaterial: {fileID: 2100000, guid: cec1e7117b3c483196814b2f395a2fb4, type: 2}
   previewField: {fileID: 901814115}
@@ -908,21 +908,21 @@ MonoBehaviour:
   rightNoteField: {fileID: 1745480055}
   specialNoteField: {fileID: 1340815997}
   chartPreviewNoteField: {fileID: 418015322}
-  tapNotePrefab: {fileID: 7256374167690495269, guid: e6e09ee44b1b0ac45a4f3c4a90725dc3, type: 3}
+  tapNotePrefab: {fileID: 6876239654305119859, guid: 97dc9947b2aca1643b70b4a1d65cf3c7, type: 3}
   longTapNotePrefab: {fileID: 6189104666034249852, guid: dcd8361cd23431843a556207df73d8e3, type: 3}
   scratchNotePrefab: {fileID: 7673451636091737856, guid: cb527a7e42ec7ff4aa3c5a525eff110e, type: 3}
   longScratchNotePrefab: {fileID: 6189104666034249852, guid: 799d704f4831bb2498ba81ebcf6630f1, type: 3}
-  airNotePrefab: {fileID: 2011992602274425352, guid: 4f120b3489da411d8297c4a981d6965e, type: 3}
+  airNotePrefab: {fileID: 4323845340148559310, guid: 15f317622222cd9499706e263ced05ac, type: 3}
   chartPreviewEffectNotePrefab: {fileID: 1824605034024685361, guid: 95ce58587127c744bacbd4e7b71c0c7f, type: 3}
   chartPreviewSpeedNotePrefab: {fileID: 8374825045850823462, guid: cfd42936c540834429a9d0950d2d46dd, type: 3}
   chartPreviewCameraNotePrefab: {fileID: 7635358859841184911, guid: 1c1b0134bce98d44a9d62f2f233614ad, type: 3}
   chartPreviewMarkerNotePrefab: {fileID: 7365253389354850310, guid: 8ba0e14671fb67048b43996c1b50a262, type: 3}
   chartPreviewIdleNotePrefab: {fileID: 7365253389354850310, guid: 8ba0e14671fb67048b43996c1b50a262, type: 3}
-  chartPreviewTapNotePrefab: {fileID: 7256374167690495269, guid: ef722f8fe35a808468de9c43ee1ca0a2, type: 3}
+  chartPreviewTapNotePrefab: {fileID: 6876239654305119859, guid: a2d1cf9af80798541a3c56a71c1d60e2, type: 3}
   chartPreviewLongTapNotePrefab: {fileID: 6189104666034249852, guid: 10334f64de0e7f74f8d924549df2e82c, type: 3}
   chartPreviewScratchNotePrefab: {fileID: 7673451636091737856, guid: d9b2c5a34460d4f47924da6a7b793cf5, type: 3}
   chartPreviewLongScratchNotePrefab: {fileID: 6189104666034249852, guid: 802b45d94edd66b479e1f67869f88f2c, type: 3}
-  chartPreviewAirNotePrefab: {fileID: 7256374167690495269, guid: 45a525387bd421f448512b517266fcb8, type: 3}
+  chartPreviewAirNotePrefab: {fileID: 4323845340148559310, guid: b0c5579fba372f143ae1ae9c7f04b8eb, type: 3}
   inputRouter: {fileID: 182934949}
   chartActions:
   - {fileID: 2100000103}
@@ -4555,6 +4555,7 @@ MonoBehaviour:
   visibleAfter: 320
   guideColor: {r: 1, g: 1, b: 1, a: 0.27450982}
   measureGuideColor: {r: 0.13998759, g: 0.7924528, b: 0, a: 1}
+  quarterGuideColor: {r: 1, g: 0, b: 0.8248067, a: 0.65}
   subdivisionGuideAlpha: 0.45
   initialPoolSize: 64
   maxPoolSize: 128
@@ -6158,6 +6159,7 @@ RectTransform:
   - {fileID: 901814115}
   - {fileID: 1230617422}
   - {fileID: 1384944314}
+  - {fileID: 1298805999}
   m_Father: {fileID: 1179214127}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -6699,6 +6701,42 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &1298805998
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1298805999}
+  - component: {fileID: 7600161001001}
+  m_Layer: 5
+  m_Name: Spectrum Field
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1298805999
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1298805998}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1179214131}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -665, y: -80000}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1303766099
 GameObject:
   m_ObjectHideFlags: 0
@@ -10811,10 +10849,10 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   sourceSprite: {fileID: 21300000, guid: 3588102fd02a6eb4abb15f240023d772, type: 3}
-  bottomLeft: {x: -15, y: 0}
-  topLeft: {x: -15, y: 16000}
-  topRight: {x: 15, y: 16000}
-  bottomRight: {x: 15, y: 0}
+  bottomLeft: {x: -20, y: 0}
+  topLeft: {x: -20, y: 16000}
+  topRight: {x: 20, y: 16000}
+  bottomRight: {x: 20, y: 0}
 --- !u!222 &1869660261
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -11789,10 +11827,10 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   sourceSprite: {fileID: 21300000, guid: 3588102fd02a6eb4abb15f240023d772, type: 3}
-  bottomLeft: {x: -15, y: 0}
-  topLeft: {x: -15, y: -40}
-  topRight: {x: 15, y: -40}
-  bottomRight: {x: 15, y: 0}
+  bottomLeft: {x: -20, y: 0}
+  topLeft: {x: -20, y: -40}
+  topRight: {x: 20, y: -40}
+  bottomRight: {x: 20, y: 0}
 --- !u!222 &2057168258
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -12540,8 +12578,8 @@ RectTransform:
   m_GameObject: {fileID: 2146919344}
   m_LocalRotation: {x: 0, y: 0.7071068, z: -0.7071068, w: 0}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 59, y: 0.98333335, z: 101.28333}
-  m_ConstrainProportionsScale: 1
+  m_LocalScale: {x: 59, y: 0, z: 95}
+  m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 558180788}
   m_LocalEulerAnglesHint: {x: 90, y: 180, z: 0}
@@ -12629,6 +12667,27 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2146919344}
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &7600161001001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1298805998}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f906bbec59948cd8a78576698c44f34, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: REmind.ChartMaker::ChartAudioSpectrogram
+  chartCore: {fileID: 904119433}
+  guide: {fileID: 904119431}
+  viewport: {fileID: 1179214127}
+  frequencyWidth: 200
+  beatsPerMeasure: 4
+  displayContrast: 4
+  onsetEmphasis: 1
+  onsetBrightness: 1
+  sustainOpacity: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

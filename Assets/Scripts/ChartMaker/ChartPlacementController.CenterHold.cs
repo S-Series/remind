@@ -66,16 +66,51 @@ public sealed partial class ChartPlacementController
     {
         foreach (Transform field in new[] { middleNoteField, chartPreviewNoteField })
         {
-            GameObject prefab = field == middleNoteField ? chartPreviewCenterHoldNotePrefab : centerHoldNotePrefab;
-            if (!field || !prefab) continue;
-            GameObject segment = Instantiate(prefab, field, false);
-            segment.name = "Long Floor Segment";
-            segment.transform.localPosition = new Vector3(0, (startY + endY) * 0.5f, 0);
-            PrepareDisplayOnlyNote(segment);
-            FloorNoteGeometry.SetSegmentLength(segment, Mathf.Abs(endY - startY));
-            centerHoldPaths.Add(segment);
-            centerHoldPathNotes.Add(note);
+            if (field == chartPreviewNoteField && centerPreviewChart != null) continue;
+            CreateCenterHoldPath(startY, endY, note, field);
         }
+    }
+
+    private void CreateCenterHoldPath(float startY, float endY, PlayableNoteSnapshot note, Transform field)
+    {
+        GameObject prefab = field == middleNoteField ? chartPreviewCenterHoldNotePrefab : centerHoldNotePrefab;
+        if (!field || !prefab) return;
+        GameObject segment = Instantiate(prefab, field, false);
+        segment.name = "Long Floor Segment";
+        segment.transform.localPosition = new Vector3(0, (startY + endY) * 0.5f, 0);
+        PrepareDisplayOnlyNote(segment);
+        FloorNoteGeometry.SetSegmentLength(segment, Mathf.Abs(endY - startY));
+        centerHoldPaths.Add(segment);
+        centerHoldPathNotes.Add(note);
+    }
+
+    private void RefreshCenterFloorPreviewViews()
+    {
+        if (!chartPreviewNoteField || centerPreviewChart == null) return;
+        for (int i = centerHoldPaths.Count - 1; i >= 0; i--)
+        {
+            GameObject segment = centerHoldPaths[i];
+            if (!segment || segment.transform.parent != chartPreviewNoteField) continue;
+            segment.SetActive(false);
+            Destroy(segment);
+            centerHoldPaths.RemoveAt(i);
+            centerHoldPathNotes.RemoveAt(i);
+        }
+        foreach (ChartHolder holder in ChartManager.ChartHolders)
+        {
+            float y = (float)centerPreviewChart.ScrollMap.FloorPositionAtChartPosition(
+                holder.AbsoluteChartPosition) * centerPreviewDisplayScale;
+            foreach (GameObject[] objects in new[] { holder.centerTapObjects, holder.centerHoldObjects })
+                if (objects != null)
+                    foreach (GameObject icon in objects)
+                        if (icon && icon.transform.parent == chartPreviewNoteField)
+                            icon.transform.localPosition = new Vector3(0f, y, icon.transform.localPosition.z);
+        }
+        foreach (PlayableNoteSnapshot note in centerPreviewChart.Notes)
+            if (note.Kind == ChartNoteKind.CenterHold)
+                CreateCenterHoldPath((float)note.Points[0].FloorPosition * centerPreviewDisplayScale,
+                    (float)note.Points[note.Points.Count - 1].FloorPosition * centerPreviewDisplayScale,
+                    note, chartPreviewNoteField);
     }
 
     private void SetCenterHoldPreviewTime(double timeMs)

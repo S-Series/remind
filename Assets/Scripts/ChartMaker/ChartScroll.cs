@@ -1,3 +1,4 @@
+using REmind.Presentation;
 using System;
 using System.Collections.Generic;
 using REmind.Charting;
@@ -9,6 +10,7 @@ using UnityEngine.UI;
 public sealed class ChartScroll : MonoBehaviour
 {
     private const float BoundsEpsilon = 0.001f;
+    private readonly Vector3[] contentCorners = new Vector3[4];
 
     /// <summary>
     /// Preview Camera 회전의 기준 X입니다. Camera Note 컴파일/표시 계층이 이 값을
@@ -190,7 +192,7 @@ public sealed class ChartScroll : MonoBehaviour
     {
         scrollRect.horizontal = false;
         scrollRect.vertical = true;
-        scrollRect.movementType = ScrollRect.MovementType.Elastic;
+        scrollRect.movementType = ScrollRect.MovementType.Clamped;
         scrollRect.elasticity = 0f;
         scrollRect.inertia = true;
         scrollRect.decelerationRate = 0.135f;
@@ -604,8 +606,8 @@ public sealed class ChartScroll : MonoBehaviour
 
     private Vector2 ClampContentPosition(Vector2 requestedPosition)
     {
-        // ScrollRect의 내부 Bounds 계산과 같은 좌표계를 사용해 콘텐츠가
-        // 뷰포트 밖으로 완전히 빠져나가지 않도록 목표 위치를 제한합니다.
+        // Match ScrollRect's own rect bounds. Pooled guides and spectrum tiles
+        // must not expand the scroll range or compete with its edge correction.
         RectTransform content = scrollRect.content;
         RectTransform viewport = scrollRect.viewport
             ? scrollRect.viewport
@@ -615,20 +617,28 @@ public sealed class ChartScroll : MonoBehaviour
         content.anchoredPosition = requestedPosition;
 
         Bounds viewBounds = new Bounds(viewport.rect.center, viewport.rect.size);
-        Bounds contentBounds =
-            RectTransformUtility.CalculateRelativeRectTransformBounds(
-                viewport,
-                content);
+        content.GetWorldCorners(contentCorners);
+        Bounds contentBounds = new Bounds(viewport.InverseTransformPoint(contentCorners[0]), Vector3.zero);
+        for (int i = 1; i < contentCorners.Length; i++)
+            contentBounds.Encapsulate(viewport.InverseTransformPoint(contentCorners[i]));
+        float excess = viewBounds.size.y - contentBounds.size.y;
+        if (excess > 0f)
+        {
+            Vector3 center = contentBounds.center;
+            center.y -= excess * (content.pivot.y - 0.5f);
+            contentBounds.center = center;
+            contentBounds.size = new Vector3(contentBounds.size.x, viewBounds.size.y, contentBounds.size.z);
+        }
         float minOffset = viewBounds.min.y - contentBounds.min.y;
         float maxOffset = viewBounds.max.y - contentBounds.max.y;
 
-        if (minOffset < -BoundsEpsilon)
-        {
-            requestedPosition.y += minOffset;
-        }
-        else if (maxOffset > BoundsEpsilon)
+        if (maxOffset > BoundsEpsilon)
         {
             requestedPosition.y += maxOffset;
+        }
+        else if (minOffset < -BoundsEpsilon)
+        {
+            requestedPosition.y += minOffset;
         }
 
         content.anchoredPosition = originalPosition;
@@ -806,8 +816,12 @@ public sealed class ChartScroll : MonoBehaviour
         ApplyPreviewCameraPosition(-ScrollY);
     }
 
+    private PathCameraState pathCameraState;
+    internal void SetPathCameraState(PathCameraState state) => pathCameraState = state;
+
     private void UpdateEditorPreviewCameraMotion(float chartY)
     {
+        pathCameraState = previewFloorRenderer.EvaluatePathCameraAtChartY(chartY, previewCameraTiltDegreesPerXUnit);
         if (!previewFloorRenderer.TryEvaluateCameraMotionAtChartY(
                 chartY,
                 out CameraMotionState cameraState,
@@ -827,6 +841,16 @@ public sealed class ChartScroll : MonoBehaviour
 
     private void ApplyPreviewCameraPosition(float viewportOffsetY)
     {
+        if (pathCameraState.IsDriven)
+        {
+            previewCameraTransform.localPosition = previewCameraBaseLocalPosition +
+                Vector3.forward * GetPreviewCameraZOffset(viewportOffsetY) +
+                new Vector3((float)pathCameraState.X + effectCameraOffset.x, effectCameraOffset.y, 0f);
+            previewCameraTransform.localRotation = previewCameraBaseLocalRotation * Quaternion.Euler(
+                0f, (float)pathCameraState.YawDegrees,
+                (float)(pathCameraState.TiltDegrees + pathCameraState.SpinDegrees) + effectCameraRollDegrees);
+            return;
+        }
         Vector3 nonPoweredHorizontalOffset =
             previewCameraUseOnlyPoweredKickX
                 ? Vector3.zero

@@ -634,7 +634,7 @@ public static partial class ChartManager
         int targetAbsolutePosition,
         float offsetX,
         ChartCameraSpinDirection spinDirection,
-        out string error)
+        out string error, int? endPosition = null, bool? legacyReference = null)
     {
         if (!TryGetNoteData(
                 noteObject,
@@ -670,8 +670,19 @@ public static partial class ChartManager
             return false;
         }
 
+        int sourceEnd = sourceHolder.cameraEndPosition;
+        bool sourceLegacy = sourceHolder.cameraIsLegacyReference;
+        int newEnd = endPosition ?? (sourceEnd >= 0
+            ? sourceEnd + targetAbsolutePosition - sourceHolder.AbsoluteChartPosition : -1);
+        bool legacy = legacyReference ?? sourceLegacy;
+        if (!legacy && (newEnd <= targetAbsolutePosition || newEnd > ChartHolder.MaximumAbsolutePosition))
+        { error = "Camera End must follow its Start."; return false; }
+        if (!ValidateCameraRangeEdit(sourceHolder, targetAbsolutePosition, newEnd, legacy, offsetX, spinDirection, out error))
+            return false;
         if (sourceHolder.AbsoluteChartPosition == targetAbsolutePosition)
         {
+            sourceHolder.cameraEndPosition = newEnd;
+            sourceHolder.cameraIsLegacyReference = legacy;
             sourceHolder.cameraOffsetX = offsetX;
             sourceHolder.cameraSpinDirection = spinDirection;
             NotifyChartChanged();
@@ -712,6 +723,9 @@ public static partial class ChartManager
                 sourceOffsetX,
                 sourceSpinDirection);
 
+            sourceHolder.cameraEndPosition = sourceEnd;
+            sourceHolder.cameraIsLegacyReference = sourceLegacy;
+
             if (createdTargetHolder && !targetHolder.HasChartData)
             {
                 ChartHolderList.Remove(targetHolder);
@@ -720,6 +734,9 @@ public static partial class ChartManager
             error = "The target Camera Note could not be updated.";
             return false;
         }
+
+        targetHolder.cameraEndPosition = newEnd;
+        targetHolder.cameraIsLegacyReference = legacy;
 
         if (!sourceHolder.HasChartData)
         {

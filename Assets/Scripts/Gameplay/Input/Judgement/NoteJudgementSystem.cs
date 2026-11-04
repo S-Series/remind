@@ -43,8 +43,6 @@ namespace REmind.Gameplay.Input.Judgement
         /// <summary>Sticky for the current attempt; only a fresh start clears it.</summary>
         public bool UsedAutoPlayInCurrentAttempt { get; private set; }
         public int PendingNoteCount => session?.PendingNoteCount ?? 0;
-        public double PlayerKnobX => session?.PlayerKnobX ?? 0d;
-        public string PlayerKnobNoteId => session?.PlayerKnobNoteId;
         public double ChartOffsetMs => chartOffsetMs;
         public double UserOffsetMs => userOffsetMs;
         public string LastTimelineError { get; private set; }
@@ -236,7 +234,6 @@ namespace REmind.Gameplay.Input.Judgement
                     frameRunner.AdvanceTo(currentTime);
                 if (generation == frameGeneration)
                 {
-                    session.UpdateKnobDisplayTime(currentTime, IsAutoPlayEnabled);
                     timelineTimeMs = Math.Max(timelineTimeMs, currentTime);
                 }
             }

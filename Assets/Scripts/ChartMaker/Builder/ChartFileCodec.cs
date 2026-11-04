@@ -12,6 +12,7 @@ public static partial class ChartFileCodec
 {
     public const int CurrentFormatVersion = 1;
     public const int CenterFormatVersion = 2;
+    public const int PathFormatVersion = 3;
     private const int PreviousEffectJsonFormatVersion = 8;
     private const int CompactJsonFormatVersion = 7;
     internal const int LegacyPositionUnitsPerMeasure = 1600;
@@ -45,6 +46,8 @@ public static partial class ChartFileCodec
     {
         // 기존 Native codec의 검증/정규화 규칙을 단일 기준으로 재사용한 뒤
         // 검증된 편집 데이터를 JSON DTO로 변환합니다.
+        holders = NormalizeLegacyFloor(holders, baseBpm);
+        ValidateCameraRanges(holders);
         string validatedText = SerializeLegacyText(
             holders,
             baseBpm,
@@ -174,13 +177,15 @@ public static partial class ChartFileCodec
     /// <summary>JSON 전체를 검증한 뒤 독립된 채보 데이터로 변환합니다.</summary>
     public static ChartFile Parse(string text)
     {
-        return ParseJson(text);
+        ChartFile chart = ParseJson(text);
+        chart.chartDatas = NormalizeLegacyFloor(chart.chartDatas, chart.BaseBpm);
+        return chart;
     }
 
     /// <summary>Bind a path-derived difficulty to a parsed chart.</summary>
     public static ChartFile Parse(string text, string difficultyId)
     {
-        ChartFile chart = ParseJson(text);
+        ChartFile chart = Parse(text);
         if (!string.IsNullOrWhiteSpace(difficultyId))
         {
             if (!string.IsNullOrWhiteSpace(chart.DifficultyId) &&
@@ -363,6 +368,7 @@ public static partial class ChartFileCodec
             }
             else
             {
+                holder.cameraIsLegacyReference = true;
                 holder.isCameraMove = ParseBoolean(
                     fields[effectFieldIndex + 1],
                     lineNumber,
@@ -458,7 +464,7 @@ public static partial class ChartFileCodec
         JsonCurrentChartDocument document = new JsonCurrentChartDocument
         {
             format = JsonFormatName,
-            formatVersion = HasCenterNotes(holders) ? CenterFormatVersion : CurrentFormatVersion,
+            formatVersion = HasCenterNotes(holders) || HasFiniteCamera(holders) ? PathFormatVersion : CurrentFormatVersion,
             musicId = chartFile.MusicId,
             level = chartFile.Level,
             author = chartFile.Author,
@@ -472,8 +478,11 @@ public static partial class ChartFileCodec
             eventDictionary = BuildEffectDefinitions(holders)
         };
         XElement root = ChartEffectJsonCodec.ReadObject(JsonUtility.ToJson(document));
-        if (document.formatVersion == CenterFormatVersion)
+        if (document.formatVersion == PathFormatVersion)
+        {
             root.Add(WriteCenterNotes(holders));
+            root.Add(WriteCameraRanges(holders));
+        }
         XElement entries = ChartEffectJsonCodec.Member(root, "eventDictionary");
         ChartEffectJsonCodec.RequireType(entries, "array");
         Dictionary<string, ChartHolder> effects = new Dictionary<string, ChartHolder>(StringComparer.Ordinal);
@@ -527,7 +536,8 @@ public static partial class ChartFileCodec
                 $"Chart JSON requires format '{JsonFormatName}'.");
         }
 
-        if (header.formatVersion == CenterFormatVersion ||
+        if (header.formatVersion == PathFormatVersion ||
+            header.formatVersion == CenterFormatVersion ||
             header.formatVersion == CurrentFormatVersion ||
             header.formatVersion == PreviousEffectJsonFormatVersion ||
             header.formatVersion == CompactJsonFormatVersion)
@@ -675,7 +685,8 @@ public static partial class ChartFileCodec
                 document.format,
                 JsonFormatName,
                 StringComparison.Ordinal) ||
-            (document.formatVersion != CenterFormatVersion &&
+            (document.formatVersion != PathFormatVersion &&
+             document.formatVersion != CenterFormatVersion &&
              document.formatVersion != CurrentFormatVersion &&
              document.formatVersion != PreviousEffectJsonFormatVersion &&
              document.formatVersion != CompactJsonFormatVersion))
@@ -690,7 +701,7 @@ public static partial class ChartFileCodec
             document.musicStartCorrectionMs,
             nameof(document.musicStartCorrectionMs));
         bool inline = document.formatVersion == CurrentFormatVersion ||
-            document.formatVersion == CenterFormatVersion;
+            document.formatVersion == CenterFormatVersion || document.formatVersion == PathFormatVersion;
         if (inline && (document.notes == null || document.eventDictionary == null))
             throw new FormatException("Chart version 1 requires both notes and eventDictionary.");
         string[] eventRows = inline ? document.notes : document.events ?? Array.Empty<string>();
@@ -729,8 +740,9 @@ public static partial class ChartFileCodec
         }
 
         ChartFile parsed = ParseLegacyText(nativeText.ToString());
-        if (document.formatVersion == CenterFormatVersion)
+        if (document.formatVersion == CenterFormatVersion || document.formatVersion == PathFormatVersion)
             parsed.chartDatas = ReadCenterNotes(text, parsed.chartDatas);
+        if (document.formatVersion == PathFormatVersion) ReadCameraRanges(text, parsed.chartDatas);
         parsed.FormatVersion = document.formatVersion;
         parsed.MusicId = document.musicId;
         parsed.DifficultyId = document.difficultyId;
@@ -763,8 +775,9 @@ public static partial class ChartFileCodec
         List<string> allowed = new List<string> { "format", "formatVersion", "musicId",
             "difficultyId", "level", "author", "extraName", "jacketFile", "gimmickId", "baseBpm",
             "musicStartCorrectionMs", "revision", "notes", "eventDictionary" };
-        if (ChartEffectJsonCodec.Member(root, "formatVersion").Value == "2")
+        if (ChartEffectJsonCodec.Member(root, "formatVersion").Value is "2" or "3")
             allowed.Add("centerNotes");
+        if (ChartEffectJsonCodec.Member(root, "formatVersion").Value == "3") allowed.Add("cameraRanges");
         ChartEffectJsonCodec.Only(root, allowed.ToArray());
         XElement entries = ChartEffectJsonCodec.Member(root, "eventDictionary");
         ChartEffectJsonCodec.RequireType(entries, "array");
@@ -1194,6 +1207,7 @@ public static partial class ChartFileCodec
         }
 
         holder.isCameraMove = true;
+        holder.cameraIsLegacyReference = true;
         holder.cameraOffsetX = (float)source.camera.offsetX;
         holder.cameraSpinDirection = spinDirection;
     }
@@ -2183,6 +2197,7 @@ public static partial class ChartFileCodec
                 $"Camera direction must be L, N, or R: '{value}'.")
         };
         holder.isCameraMove = true;
+        holder.cameraIsLegacyReference = true;
         holder.cameraOffsetX = offsetX;
         holder.cameraSpinDirection = spinDirection;
     }

@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using REmind.Charting;
 using REmind.Data;
+using REmind.Presentation;
 using UnityEngine;
 using UnityEngine.Serialization;
 
 [DisallowMultipleComponent]
 public sealed partial class ChartPlacementController : MonoBehaviour
 {
+    // 편집 필드는 폭 30을 유지하고 재생용 좌표는 NoteFieldLayout으로 변환합니다.
     private const float PreviewMinX = -15f;
     private const float PreviewMaxX = 15f;
     private const float NormalizedMinX = -1f;
@@ -331,7 +333,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         PositionCorrection = positionCorrection;
 
         if (!selectionController ||
-            !selectionController.TrySelectAt(
+            !selectionController.TrySelectForDragAt(
                 normalizedPosition,
                 positionCorrection,
                 source && source.IsSpecialField) ||
@@ -393,6 +395,9 @@ public sealed partial class ChartPlacementController : MonoBehaviour
                 out linkedNoteObjects);
         }
 
+        if (draggedNoteType == NoteType.Camera && linkedNoteObjects != null &&
+            linkedNoteObjects.Length > 1 && linkedNoteObjects[1] == dragAnchor)
+            linkedNoteObjects = new[] { dragAnchor };
         IReadOnlyList<GameObject> dragTargets = linkedNoteObjects;
 
         if (dragTargets == null)
@@ -465,9 +470,9 @@ public sealed partial class ChartPlacementController : MonoBehaviour
                     : NoteType.Tap);
                 break;
             case ChartToolShortcut.Scratch:
-                SetCurrentNoteType(currentNoteType == NoteType.CenterTap
-                    ? NoteType.CenterHold
-                    : NoteType.CenterTap);
+                SetCurrentNoteType(currentNoteType == NoteType.Scratch
+                    ? NoteType.LongScratch
+                    : NoteType.Scratch);
                 break;
             case ChartToolShortcut.Eraser:
                 SetCurrentTool(ChartToolType.Eraser);
@@ -623,7 +628,12 @@ public sealed partial class ChartPlacementController : MonoBehaviour
                 noteObject.transform.parent,
                 handField);
             noteObject.transform.SetParent(targetParent, false);
-            noteObject.transform.localPosition = dragTargetPosition;
+            Vector3 targetPosition = dragTargetPosition;
+            if (draggedNoteType == NoteType.Camera && ChartManager.TryGetNoteData(dragAnchor,
+                out ChartHolder camera, out _, out _, out _, out _) && camera.cameraNoteObjects.Length > 1 &&
+                dragAnchor == camera.cameraNoteObjects[0] && noteObject == camera.cameraNoteObjects[1])
+                targetPosition.y += ChartHolder.AbsolutePositionToWorldY(camera.cameraEndPosition - camera.AbsoluteChartPosition);
+            noteObject.transform.localPosition = targetPosition;
         }
         if (draggedNoteType is NoteType.Knob or NoteType.CenterHold) RefreshKnobPaths();
     }
@@ -631,6 +641,20 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     /// <summary>드래그 결과를 두 ChartHolder 사이의 단일 편집 작업으로 확정합니다.</summary>
     private void CommitNoteDrag()
     {
+        if (draggedNoteType == NoteType.Camera && ChartManager.TryGetNoteData(dragAnchor,
+            out ChartHolder camera, out _, out _, out _, out _))
+        {
+            bool endpoint = camera.cameraNoteObjects.Length > 1 && camera.cameraNoteObjects[1] == dragAnchor;
+            int target = ChartHolder.WorldYToAbsolutePosition(dragTargetPosition.y);
+            if (!TryEditCameraNote(dragAnchor,
+                endpoint ? camera.ChartNumber : target / ChartHolder.PositionUnitsPerMeasure,
+                endpoint ? camera.ChartPos : target % ChartHolder.PositionUnitsPerMeasure,
+                camera.cameraOffsetX, camera.cameraSpinDirection, out _,
+                endpoint ? target : (int?)null)) RestoreDragTransforms();
+            RefreshCameraEndViews();
+            FinishNoteDrag();
+            return;
+        }
         if (draggedNoteType.IsCenter())
         {
             if (!CanEditChart || !ChartManager.TryGetNoteData(dragAnchor,
@@ -850,27 +874,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
 
         if (placementNoteType == NoteType.Camera)
         {
-            if (holder.isCameraMove)
-            {
-                return;
-            }
-
-            ChartEditHistory.ChartEditTransaction cameraTransaction =
-                ChartEditHistory.BeginChange(holder.AbsoluteChartPosition);
-            GameObject[] cameraObjects = CreateNoteObjects(
-                prefab,
-                notePosition,
-                NoteHandleType.Left,
-                NoteType.Camera);
-
-            if (!holder.AddCameraNote(cameraObjects))
-            {
-                DestroyNoteObjects(cameraObjects);
-                return;
-            }
-
-            ChartManager.NotifyChartChanged();
-            ChartEditHistory.CommitChange(cameraTransaction);
+            PlaceCameraRange(holder, notePosition, prefab);
             return;
         }
 
@@ -1422,7 +1426,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         int measurePosition,
         float offsetX,
         ChartCameraSpinDirection spinDirection,
-        out string error)
+        out string error, int? endPosition = null, bool? legacyReference = null)
     {
         if (!TryRequireEditingAvailable(out error) ||
             !TryRequireNoteType(
@@ -1464,7 +1468,9 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         bool isUnchanged =
             sourceHolder.AbsoluteChartPosition == targetAbsolutePosition &&
             sourceHolder.cameraOffsetX == offsetX &&
-            sourceHolder.cameraSpinDirection == spinDirection;
+            sourceHolder.cameraSpinDirection == spinDirection &&
+            (!endPosition.HasValue || sourceHolder.cameraEndPosition == endPosition.Value) &&
+            (!legacyReference.HasValue || sourceHolder.cameraIsLegacyReference == legacyReference.Value);
 
         if (isUnchanged)
         {
@@ -1482,7 +1488,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
                 targetAbsolutePosition,
                 offsetX,
                 spinDirection,
-                out error))
+                out error, endPosition, legacyReference))
         {
             return false;
         }
@@ -1492,6 +1498,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
             targetAbsolutePosition,
             0,
             NoteHandleType.Left);
+        RefreshCameraEndViews();
         ChartEditHistory.CommitChange(editTransaction);
         selectionController?.NotifySelectionChanged();
         return true;
@@ -1788,6 +1795,8 @@ public sealed partial class ChartPlacementController : MonoBehaviour
                 GetTargetNoteField(current.transform.parent, handField),
                 false);
             current.transform.localPosition = localPosition;
+            if (current.transform.parent == chartPreviewNoteField)
+                current.transform.localPosition = new Vector3(GetPreviewLineX(line), localPosition.y, localPosition.z);
         }
     }
 
@@ -2137,7 +2146,10 @@ public sealed partial class ChartPlacementController : MonoBehaviour
             prefab,
             chartPreviewNoteField,
             false);
-        chartPreviewNote.transform.localPosition = notePosition;
+        int previewLine = noteType.IsScratch()
+            ? handleType == NoteHandleType.Left ? -1 : -2 : GetLine(notePosition.x);
+        chartPreviewNote.transform.localPosition = new Vector3(
+            GetPreviewLineX(previewLine), notePosition.y, notePosition.z);
         PrepareDisplayOnlyNote(chartPreviewNote);
 
         GameObject[] noteObjects =
@@ -2400,6 +2412,14 @@ public sealed partial class ChartPlacementController : MonoBehaviour
                 normalizedX));
     }
 
+    internal static float GetPreviewLineX(int line) => NoteFieldLayout.LaneX(line switch
+    {
+        >= 1 and <= 4 => line - 1,
+        -1 => (int)ChartLane.GroundLeft,
+        -2 => (int)ChartLane.GroundRight,
+        _ => (int)ChartLane.Center
+    });
+
     private static Vector3 ToNoteFieldPosition(
         Vector3 previewPosition,
         bool? positionCorrection)
@@ -2466,6 +2486,8 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     /// <summary>현재 배치할 노트 종류와 미리보기 프리팹을 함께 변경합니다.</summary>
     public void SetCurrentNoteType(NoteType noteType)
     {
+        if (noteType == NoteType.CenterTap) noteType = NoteType.Scratch;
+        if (noteType == NoteType.CenterHold) noteType = NoteType.LongScratch;
         if (!CanEditChart)
         {
             Debug.LogWarning(
@@ -2733,10 +2755,11 @@ public sealed partial class ChartPlacementController : MonoBehaviour
 
     private Vector3 GetCurrentPreviewPosition()
     {
-        return NormalizedToPreviewPosition(
+        Vector3 position = NormalizedToPreviewPosition(
             NormalizedPosition,
             currentNoteType,
             PositionCorrection);
+        return position;
     }
 
     private static Vector3 NormalizedToPreviewPosition(

@@ -19,7 +19,7 @@ public partial class ChartHolder
     public const int PositionUnitsPerPulse = 20;
     public const int PositionUnitsPerMeasure =
         PulsesPerMeasure * PositionUnitsPerPulse;
-    public const int MeasureCount = 1000;
+    public const int MeasureCount = ChartAuthoringLimits.MeasureCount;
     public const int MaximumMeasureNumber = MeasureCount - 1;
     public const int MaximumAbsolutePosition =
         MeasureCount * PositionUnitsPerMeasure - 1;
@@ -54,6 +54,8 @@ public partial class ChartHolder
     public string effectParametersJson;
     public bool isMarker;
     public bool isCameraMove;
+    public int cameraEndPosition = -1;
+    public bool cameraIsLegacyReference;
     public float cameraOffsetX;
     public ChartCameraSpinDirection cameraSpinDirection =
         ChartCameraSpinDirection.None;
@@ -449,6 +451,8 @@ public partial class ChartHolder
         }
 
         isCameraMove = true;
+        cameraEndPosition = -1;
+        cameraIsLegacyReference = false;
         cameraOffsetX = offsetX;
         cameraSpinDirection = spinDirection;
         cameraNoteObjects = noteObjects;
@@ -806,6 +810,8 @@ public partial class ChartHolder
         spinDirection = cameraSpinDirection;
         cameraNoteObjects = null;
         isCameraMove = false;
+        cameraEndPosition = -1;
+        cameraIsLegacyReference = false;
         cameraOffsetX = 0f;
         cameraSpinDirection = ChartCameraSpinDirection.None;
         return true;
@@ -1114,6 +1120,8 @@ public partial class ChartHolder
         DestroyNoteObjects(cameraNoteObjects);
         cameraNoteObjects = null;
         isCameraMove = false;
+        cameraEndPosition = -1;
+        cameraIsLegacyReference = false;
         cameraOffsetX = 0f;
         cameraSpinDirection = ChartCameraSpinDirection.None;
     }
@@ -1322,6 +1330,8 @@ public partial class ChartHolder
             effectParametersJson = effectParametersJson,
             isMarker = isMarker,
             isCameraMove = isCameraMove,
+            cameraEndPosition = cameraEndPosition,
+            cameraIsLegacyReference = cameraIsLegacyReference,
             cameraOffsetX = cameraOffsetX,
             cameraSpinDirection = cameraSpinDirection
         };

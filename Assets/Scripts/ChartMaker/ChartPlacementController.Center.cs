@@ -20,10 +20,12 @@ public sealed partial class ChartPlacementController
     private ChartKnobInterpolation currentKnobCurve;
     public static bool SnapKnobX { get; private set; } = true;
     private readonly List<KnobPathView> centerPaths = new List<KnobPathView>();
-    private readonly List<PlayableNoteSnapshot> centerPathNotes = new List<PlayableNoteSnapshot>();
+    private readonly List<double?> centerPathEndTimes = new List<double?>();
+    private PlayableChartSnapshot centerPreviewChart;
+    private float centerPreviewDisplayScale = 1f;
 
-    public void SelectCenterTap() => SetCurrentNoteType(NoteType.CenterTap);
-    public void SelectCenterHold() => SetCurrentNoteType(NoteType.CenterHold);
+    public void SelectCenterTap() => SetCurrentNoteType(NoteType.Scratch);
+    public void SelectCenterHold() => SetCurrentNoteType(NoteType.LongScratch);
     public void SelectKnobStart() => SelectKnobPoint(ChartNotePointKind.Start);
     public void SelectKnobMid() => SelectKnobPoint(ChartNotePointKind.Mid);
     public void SelectKnobPath() => SelectKnobStart();
@@ -173,10 +175,11 @@ public sealed partial class ChartPlacementController
         GameObject making = Instantiate(GetMakingNotePrefab(type), middleNoteField, false);
         GameObject preview = Instantiate(prefab, chartPreviewNoteField, false);
         making.transform.localPosition = position;
-        preview.transform.localPosition = position;
+        preview.transform.localPosition = new Vector3(
+            type == NoteType.Knob ? NoteFieldLayout.KnobX(position.x / PreviewMaxX) : 0f,
+            type == NoteType.Knob ? GetKnobPreviewY(position.y * ChartHolder.PositionUnitsPerWorldUnit) : position.y,
+            position.z);
         PrepareDisplayOnlyNote(preview);
-        if (type is NoteType.CenterTap or NoteType.CenterHold)
-            FloorNoteGeometry.EnsureClickArea(making);
         InitializeSelectionTargets(new[] { making }, type);
         return new[] { making, preview };
     }
@@ -216,7 +219,11 @@ public sealed partial class ChartPlacementController
             out _, out _);
         foreach (GameObject view in holder.GetCenterObjects(type))
             if (view) view.transform.localPosition = new Vector3(
-                type == NoteType.Knob ? (float)x * PreviewMaxX : 0, holder.WorldY, 0);
+                type == NoteType.Knob ? view.transform.parent == chartPreviewNoteField
+                    ? NoteFieldLayout.KnobX(holder.knobX) : (float)holder.knobX * PreviewMaxX : 0,
+                type == NoteType.Knob && view.transform.parent == chartPreviewNoteField
+                    ? GetKnobPreviewY(holder.AbsoluteChartPosition) : holder.WorldY, 0);
+        RefreshCenterPreviewViews();
         ChartEditHistory.CommitChange(transaction);
         selectionController?.NotifySelectionChanged();
         return true;
@@ -274,12 +281,15 @@ public sealed partial class ChartPlacementController
         var points = new List<KnobPathPoint>();
         if (snapshot != null)
         {
-            foreach (PlayableNoteSnapshot note in snapshot.Notes)
+            foreach (PlayableKnobPath note in snapshot.KnobPaths)
             {
-                if (note.Kind != ChartNoteKind.Knob) continue;
                 points = KnobPathView.BuildPlayablePoints(note, snapshot, PreviewMaxX);
+                float runtimeOffset = (float)snapshot.KnobPathMap.GetPathOffsetX(note) * PreviewMaxX;
+                for (int i = 0; i < points.Count; i++)
+                    points[i] = new KnobPathPoint(points[i].X - runtimeOffset, points[i].Y, points[i].Incoming);
                 CreateKnobPathViews(points, note);
             }
+            RefreshCenterPreviewViews();
             return;
         }
         var holders = new List<ChartHolder>();
@@ -300,6 +310,7 @@ public sealed partial class ChartPlacementController
             }
         }
         BuildKnobPaths(holders, points);
+        RefreshCenterPreviewViews();
     }
 
     private void BuildKnobPaths(List<ChartHolder> holders, List<KnobPathPoint> points)
@@ -324,31 +335,117 @@ public sealed partial class ChartPlacementController
         CreateKnobPathViews(points, null);
     }
 
-    private void CreateKnobPathViews(List<KnobPathPoint> points, PlayableNoteSnapshot note)
+    private void CreateKnobPathViews(List<KnobPathPoint> points, PlayableKnobPath note)
     {
         foreach (Transform field in new[] { middleNoteField, chartPreviewNoteField })
         {
             if (!field) continue;
-            var obj = new GameObject("Knob Path");
-            obj.transform.SetParent(field, false);
-            var view = obj.AddComponent<KnobPathView>();
-            SpriteRenderer source = chartPreviewKnobNotePrefab
-                ? chartPreviewKnobNotePrefab.GetComponentInChildren<SpriteRenderer>() : null;
-            view.Configure(points, GetVerticalDisplayScale(), source ? source.sortingLayerID : 0,
-                source ? source.sortingOrder - 1 : 0, knobPathMaterial);
-            centerPaths.Add(view);
-            centerPathNotes.Add(note);
+            if (field == chartPreviewNoteField && centerPreviewChart != null) continue;
+            List<KnobPathPoint> fieldPoints = points;
+            if (field == chartPreviewNoteField)
+            {
+                fieldPoints = new List<KnobPathPoint>(points.Count);
+                foreach (KnobPathPoint point in points)
+                    fieldPoints.Add(new KnobPathPoint(NoteFieldLayout.KnobX(point.X / PreviewMaxX),
+                        point.Y * centerPreviewDisplayScale, point.Incoming));
+            }
+            CreateKnobPathView(fieldPoints, note, field,
+                field == middleNoteField ? GetVerticalDisplayScale() : 1f);
         }
+    }
+
+    private void CreateKnobPathView(List<KnobPathPoint> points, PlayableKnobPath note,
+        Transform field, float verticalScale)
+    {
+        var obj = new GameObject("Knob Path");
+        obj.transform.SetParent(field, false);
+        var view = obj.AddComponent<KnobPathView>();
+        SpriteRenderer source = chartPreviewKnobNotePrefab
+            ? chartPreviewKnobNotePrefab.GetComponentInChildren<SpriteRenderer>() : null;
+        view.Configure(points, verticalScale, source ? source.sortingLayerID : 0,
+            source ? source.sortingOrder - 1 : 0, knobPathMaterial);
+        centerPaths.Add(view);
+        centerPathEndTimes.Add(note?.EndTimeMs);
+    }
+
+    private float GetKnobPreviewY(double chartPosition)
+    {
+        double y = centerPreviewChart != null
+            ? centerPreviewChart.ScrollMap.FloorPositionAtChartPosition(chartPosition)
+            : chartPosition / ChartHolder.PositionUnitsPerWorldUnit;
+        return (float)y * centerPreviewDisplayScale;
+    }
+
+    internal void SetCenterPreviewGeometry(PlayableChartSnapshot chart, float scale)
+    {
+        centerPreviewChart = chart;
+        centerPreviewDisplayScale = scale;
+        if (chart == null) RefreshKnobPaths();
+        else RefreshCenterPreviewViews();
+    }
+
+    private void RefreshCenterPreviewViews()
+    {
+        foreach (ChartHolder point in ChartHolder.KnobPoints(ChartManager.ChartHolders))
+            if (!isDraggingNote && point.knobPointObjects != null)
+                foreach (GameObject icon in point.knobPointObjects)
+                    if (icon && icon.transform.parent == middleNoteField)
+                        icon.transform.localPosition = new Vector3(
+                            (float)point.knobX * PreviewMaxX, point.WorldY, 0f);
+        RefreshKnobPreviewViews();
+        RefreshCenterFloorPreviewViews();
+        RefreshCameraEndViews();
+    }
+
+    private void RefreshKnobPreviewViews()
+    {
+        if (!chartPreviewNoteField || centerPreviewChart == null) return;
+        for (int i = centerPaths.Count - 1; i >= 0; i--)
+        {
+            KnobPathView view = centerPaths[i];
+            if (!view || view.transform.parent != chartPreviewNoteField) continue;
+            view.gameObject.SetActive(false);
+            Destroy(view.gameObject);
+            centerPaths.RemoveAt(i);
+            centerPathEndTimes.RemoveAt(i);
+        }
+        foreach (ChartHolder holder in ChartHolder.KnobPoints(ChartManager.ChartHolders))
+        {
+            if (holder.knobPointObjects == null) continue;
+            float y = GetKnobPreviewY(holder.AbsoluteChartPosition);
+            foreach (GameObject icon in holder.knobPointObjects)
+                if (icon && icon.transform.parent == chartPreviewNoteField)
+                    icon.transform.localPosition = new Vector3(GetKnobPreviewX(holder), y, 0f);
+        }
+        foreach (PlayableKnobPath note in centerPreviewChart.KnobPaths)
+        {
+            List<KnobPathPoint> points = KnobPathView.BuildPlayablePoints(note, centerPreviewChart, NoteFieldLayout.HalfWidth);
+            for (int i = 0; i < points.Count; i++)
+            {
+                KnobPathPoint point = points[i];
+                points[i] = new KnobPathPoint(point.X, point.Y * centerPreviewDisplayScale, point.Incoming);
+            }
+            // Preview scales the travelled distance, while its parent and ribbon width stay unchanged.
+            CreateKnobPathView(points, note, chartPreviewNoteField, 1f);
+        }
+    }
+
+    private float GetKnobPreviewX(ChartHolder holder)
+    {
+        ChartHolder start = ChartManager.GetKnobPathStart(holder);
+        foreach (PlayableKnobPath path in centerPreviewChart.KnobPaths)
+            if (start != null && path.Points[0].Position == start.AbsoluteChartPosition)
+                return NoteFieldLayout.KnobX(holder.knobX + centerPreviewChart.KnobPathMap.GetPathOffsetX(path));
+        return NoteFieldLayout.KnobX(holder.knobX);
     }
 
     internal void SetKnobPreviewTime(double timeMs)
     {
         SetCenterHoldPreviewTime(timeMs);
         for (int i = 0; i < centerPaths.Count; i++)
-            if (centerPaths[i] && centerPathNotes[i] != null)
+            if (centerPaths[i] && centerPathEndTimes[i].HasValue)
             {
-                PlayableNoteSnapshot note = centerPathNotes[i];
-                centerPaths[i].gameObject.SetActive(timeMs <= note.EndTimeMs.Value);
+                centerPaths[i].gameObject.SetActive(timeMs <= centerPathEndTimes[i].Value);
             }
     }
 
@@ -358,6 +455,6 @@ public sealed partial class ChartPlacementController
         foreach (KnobPathView view in centerPaths)
             if (view) { view.gameObject.SetActive(false); Destroy(view.gameObject); }
         centerPaths.Clear();
-        centerPathNotes.Clear();
+        centerPathEndTimes.Clear();
     }
 }

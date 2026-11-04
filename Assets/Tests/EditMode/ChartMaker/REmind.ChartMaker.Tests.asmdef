@@ -1,6 +1,6 @@
 {
   "name": "REmind.ChartMaker.Tests",
-  "references": ["REmind.ChartMaker", "REmind.ChartCore", "REmind.NoteRules", "REmind.Presentation"],
+  "references": ["REmind.ChartMaker", "REmind.ChartCore", "REmind.NoteRules", "REmind.Presentation", "REmind.Common", "UnityEngine.UI"],
   "includePlatforms": ["Editor"],
   "autoReferenced": false,
   "defineConstraints": ["UNITY_INCLUDE_TESTS"],

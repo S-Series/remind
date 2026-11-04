@@ -1,4 +1,5 @@
 using REmind.Data;
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -10,6 +11,10 @@ public sealed class ChartNoteSelectable : MonoBehaviour
 
     private SpriteRenderer[] spriteRenderers;
     private Color[] normalColors;
+    private MeshRenderer[] meshRenderers;
+    private readonly List<MeshSelection> meshSelections = new List<MeshSelection>();
+    private static readonly int TopColor = Shader.PropertyToID("_TopColor");
+    private static readonly int EdgeColor = Shader.PropertyToID("_EdgeColor");
     private GameObject[] linkedNoteObjects;
 
     public bool IsSelected { get; private set; }
@@ -33,6 +38,7 @@ public sealed class ChartNoteSelectable : MonoBehaviour
     /// <summary>원래 색상을 보존하면서 선택 강조 표시를 전환합니다.</summary>
     internal void SetSelected(bool selected)
     {
+        if (IsSelected == selected) return;
         if (spriteRenderers == null || normalColors == null)
         {
             CacheRendererColors();
@@ -54,16 +60,75 @@ public sealed class ChartNoteSelectable : MonoBehaviour
             color.a = normalColors[i].a;
             spriteRenderer.color = color;
         }
+        SetMeshSelected(selected);
+    }
+
+    private void SetMeshSelected(bool selected)
+    {
+        if (!selected)
+        {
+            foreach (MeshSelection selection in meshSelections)
+                if (selection.Renderer)
+                    selection.Renderer.SetPropertyBlock(selection.Original.isEmpty ? null : selection.Original,
+                        selection.MaterialIndex);
+            meshSelections.Clear();
+            return;
+        }
+
+        foreach (MeshRenderer renderer in meshRenderers)
+        {
+            if (!renderer) continue;
+            Material[] materials = renderer.sharedMaterials;
+            for (int index = 0; index < materials.Length; index++)
+            {
+                Material material = materials[index];
+                if (!material || !material.HasProperty(TopColor)) continue;
+                var original = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(original, index);
+                var highlight = new MaterialPropertyBlock();
+                // A material block takes precedence over the renderer block; retain the active overrides.
+                if (original.isEmpty) renderer.GetPropertyBlock(highlight);
+                else renderer.GetPropertyBlock(highlight, index);
+                TintProperty(highlight, material, TopColor);
+                // Air's top can be transparent, so its visible edge also carries the selection signal.
+                if (material.HasProperty(EdgeColor)) TintProperty(highlight, material, EdgeColor);
+                renderer.SetPropertyBlock(highlight, index);
+                meshSelections.Add(new MeshSelection(renderer, index, original));
+            }
+        }
+    }
+
+    private void TintProperty(MaterialPropertyBlock block, Material material, int property)
+    {
+        Color original = block.HasProperty(property) ? block.GetColor(property) : material.GetColor(property);
+        Color color = Color.Lerp(original, selectedTint, tintStrength);
+        color.a = original.a;
+        block.SetColor(property, color);
     }
 
     private void CacheRendererColors()
     {
         spriteRenderers = GetComponentsInChildren<SpriteRenderer>(true);
+        meshRenderers = GetComponentsInChildren<MeshRenderer>(true);
         normalColors = new Color[spriteRenderers.Length];
 
         for (int i = 0; i < spriteRenderers.Length; i++)
         {
             normalColors[i] = spriteRenderers[i].color;
+        }
+    }
+
+    private sealed class MeshSelection
+    {
+        public readonly MeshRenderer Renderer;
+        public readonly int MaterialIndex;
+        public readonly MaterialPropertyBlock Original;
+
+        public MeshSelection(MeshRenderer renderer, int materialIndex, MaterialPropertyBlock original)
+        {
+            Renderer = renderer;
+            MaterialIndex = materialIndex;
+            Original = original;
         }
     }
 }

@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Tap
+  m_Name: Floor_CM
   m_Shader: {fileID: 4800000, guid: f5cc732ea747c1647ba0f8c242e27427, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -37,20 +37,20 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BorderWidth: 0.2
+    - _BorderWidth: 0.1
     - _EdgeIntensity: 5
     - _FrontMapEnabled: 0
-    - _GlowWidth: 0.5
+    - _GlowWidth: 0.001
     - _SideEdgeStrength: 1
     - _SideMapEnabled: 0
     - _TopMapEnabled: 0
     m_Colors:
     - _EdgeColor: {r: 1, g: 1, b: 1, a: 1}
     - _FrontUVRect: {r: 0, g: 0, b: 1, a: 1}
-    - _SideBottomColor: {r: 1, g: 1, b: 1, a: 0.85}
-    - _SideTopColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SideBottomColor: {r: 0.87843144, g: 0.6784314, b: 0.36862746, a: 0.85}
+    - _SideTopColor: {r: 0.87843144, g: 0.6784314, b: 0.36862746, a: 1}
     - _SideUVRect: {r: 0, g: 0, b: 1, a: 1}
-    - _TopColor: {r: 0.39215687, g: 0.4352941, b: 0.69803923, a: 1}
+    - _TopColor: {r: 0.8773585, g: 0.67719114, b: 0.36832502, a: 1}
     - _TopUVRect: {r: 0, g: 0, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

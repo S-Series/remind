@@ -24,6 +24,12 @@ public static partial class ChartFileCodec
         foreach (ChartHolder holder in source)
         {
             if (holder == null) continue;
+            if (holder.isCameraMove)
+            {
+                ChartHolder camera = byPosition[holder.AbsoluteChartPosition];
+                camera.cameraEndPosition = holder.cameraEndPosition;
+                camera.cameraIsLegacyReference = holder.cameraIsLegacyReference;
+            }
             if (!holder.hasCenterTap && !holder.hasCenterHold && !holder.hasKnobPoint) continue;
             ChartHolder target = byPosition[holder.AbsoluteChartPosition];
             target.hasCenterTap = holder.hasCenterTap;

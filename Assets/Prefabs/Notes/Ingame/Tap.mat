@@ -37,7 +37,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BorderWidth: 0.2
+    - _BorderWidth: 0.1
     - _EdgeIntensity: 5
     - _FrontMapEnabled: 0
     - _GlowWidth: 0.5

@@ -36,6 +36,8 @@ public sealed class GuideGenerate : MonoBehaviour
     [SerializeField] private Color guideColor = Color.white;
     [SerializeField] private Color measureGuideColor =
         new Color(0.35f, 0.8f, 1f, 1f);
+    [SerializeField] private Color quarterGuideColor =
+        new Color(0.65f, 0.8f, 0.7f, 0.65f);
     [SerializeField, Range(0f, 1f)]
     private float subdivisionGuideAlpha = 0.45f;
 
@@ -63,6 +65,7 @@ public sealed class GuideGenerate : MonoBehaviour
         measureHeight / (scrollMeasureHeight * verticalDisplayScale);
     public bool GuidesVisible => guidesVisible;
     public float VerticalDisplayScale => verticalDisplayScale;
+    public Transform GuideField => guideField;
 
     private void Awake()
     {
@@ -129,6 +132,8 @@ public sealed class GuideGenerate : MonoBehaviour
     private void OnValidate()
     {
         maxPoolSize = Math.Max(initialPoolSize, maxPoolSize);
+        foreach (KeyValuePair<int, GameObject> pair in visibleGuides)
+            ApplyGuideColor(pair.Value, pair.Key);
     }
 
     [ContextMenu("Refresh Visible Guides")]
@@ -359,7 +364,7 @@ public sealed class GuideGenerate : MonoBehaviour
 
     private void ApplyGuideColor(GameObject guide, int guideIndex)
     {
-        if (!guide.TryGetComponent(out SpriteRenderer spriteRenderer))
+        if (!guide || !guide.TryGetComponent(out SpriteRenderer spriteRenderer))
         {
             return;
         }
@@ -374,7 +379,7 @@ public sealed class GuideGenerate : MonoBehaviour
 
         bool isQuarterGuide =
             indexInMeasure * 4 % guidesPerMeasure == 0;
-        Color color = guideColor;
+        Color color = isQuarterGuide ? quarterGuideColor : guideColor;
 
         if (!isQuarterGuide)
         {

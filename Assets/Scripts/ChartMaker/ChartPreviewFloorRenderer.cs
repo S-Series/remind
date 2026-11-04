@@ -3,12 +3,13 @@ using System;
 using REmind.Charting;
 using REmind.Common.UI;
 using REmind.Data;
+using REmind.Presentation;
 using UnityEngine;
 
 [DisallowMultipleComponent]
 public sealed class ChartPreviewFloorRenderer : MonoBehaviour
 {
-    private const float DefaultHalfWidth = 15f;
+    private const float DefaultHalfWidth = NoteFieldLayout.HalfWidth;
 
     [SerializeField] private RectTransform previewLineField;
     [SerializeField] private RectTransform previewNoteField;
@@ -28,8 +29,10 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
     private PlayableChartSnapshot displaySnapshot;
     private ChartCore subscribedChartCore;
     private float displayScale = 1f;
+    private readonly List<KnobPathPoint> lineSpine = new List<KnobPathPoint>();
 
     public float DisplayScale => displayScale;
+    public event Action<PlayableChartSnapshot, float> GeometryChanged;
 
     private void OnEnable()
     {
@@ -98,9 +101,11 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         }
 
         displaySnapshot = sessionSnapshot ?? CompilePreviewSnapshot();
+        halfWidth = Mathf.Abs(sourceGraphic.GetPoint(2).x - sourceGraphic.GetPoint(1).x) * 0.5f;
         ClearGeneratedGraphics();
         CollectMotionEffects();
         motionPath = new ScratchMotionPath(motionEffects);
+        BuildKnobLineSpine();
 
         float previewEndY = Mathf.Max(
             0f,
@@ -127,6 +132,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         ApplyPreviewNoteOffsets();
         ApplyPreviewLongTapRibbons();
         ApplyPreviewLongScratchRibbons();
+        GeometryChanged?.Invoke(displaySnapshot, displayScale);
     }
 
     public void SetSessionSnapshot(PlayableChartSnapshot snapshot)
@@ -302,7 +308,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
 
     private float GetDisplayedScratchDirection(int line)
     {
-        float noteLocalX = ChartPlacementController.GetStoredLineX(line);
+        float noteLocalX = ChartPlacementController.GetPreviewLineX(line);
         Vector3 noteWorldPosition = previewNoteField.TransformPoint(
             new Vector3(noteLocalX, 0f, 0f));
         float lineFieldX = previewLineField.InverseTransformPoint(
@@ -316,11 +322,45 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         return line == -1 ? -1f : 1f;
     }
 
+    private void BuildKnobLineSpine()
+    {
+        lineSpine.Clear();
+        if (displaySnapshot == null) return;
+        foreach (PlayableKnobPath path in displaySnapshot.KnobPaths)
+        {
+            List<KnobPathPoint> points = KnobPathView.BuildPlayablePoints(path, displaySnapshot, halfWidth);
+            lineSpine.Add(new KnobPathPoint(lineSpine.Count == 0 ? 0f : lineSpine[lineSpine.Count - 1].X, points[0].Y * displayScale));
+            foreach (KnobPathPoint point in points)
+            {
+                float y = point.Y * displayScale;
+                if (point.Incoming == ChartKnobInterpolation.Step && lineSpine.Count > 0)
+                    lineSpine.Add(new KnobPathPoint(lineSpine[lineSpine.Count - 1].X, y));
+                lineSpine.Add(new KnobPathPoint(point.X, y));
+            }
+        }
+    }
+
+    public PathCameraState EvaluatePathCamera(double timeMs, double tiltPerX = 0.6d)
+    {
+        if (displaySnapshot == null) return default;
+        CameraMotionState camera = displaySnapshot.CameraMotionMap.EvaluateAtTime(timeMs);
+        double reference = camera.HasReference ? EvaluateCenterOffsetX((float)camera.ReferenceFloorPosition) : 0d;
+        return ChartPathPresentation.Camera(displaySnapshot, timeMs, halfWidth, reference, tiltPerX);
+    }
+
+    public PathCameraState EvaluatePathCameraAtChartY(float chartY, double tiltPerX = 0.6d)
+    {
+        return displaySnapshot == null ? default : EvaluatePathCamera(
+            displaySnapshot.TimingMap.TimeAtPosition(chartY * ChartHolder.PositionUnitsPerWorldUnit), tiltPerX);
+    }
+
     private void CollectSegmentBoundaries(float startY, float endY)
     {
         segmentBoundaries.Clear();
         segmentBoundaries.Add(startY);
         segmentBoundaries.Add(endY);
+        foreach (KnobPathPoint point in lineSpine)
+            segmentBoundaries.Add(Mathf.Clamp(point.Y, startY, endY));
 
         for (int i = 0; i < motionEffects.Count; i++)
         {
@@ -352,9 +392,16 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         float positionY,
         bool includeInstantAtPosition)
     {
-        return motionPath.EvaluateOffset(
-            positionY,
-            includeInstantAtPosition);
+        if (displaySnapshot == null || displaySnapshot.KnobPaths.Count == 0)
+            return motionPath.EvaluateOffset(positionY, includeInstantAtPosition);
+        if (lineSpine.Count == 0 || positionY < lineSpine[0].Y) return 0f;
+        for (int i = 1; i < lineSpine.Count; i++)
+        {
+            KnobPathPoint a = lineSpine[i - 1], b = lineSpine[i];
+            if (positionY < b.Y || !includeInstantAtPosition && positionY == b.Y)
+                return b.Y <= a.Y ? a.X : Mathf.Lerp(a.X, b.X, (positionY - a.Y) / (b.Y - a.Y));
+        }
+        return lineSpine[lineSpine.Count - 1].X;
     }
 
     /// <summary>편집 좌표를 Preview와 같은 FloorPosition으로 변환합니다.</summary>
@@ -449,7 +496,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
             ChartHolder holder = holders[holderIndex];
             holder.EnsureStorage();
             float displayY = GetDisplayY(holder);
-            float offsetX = motionPath.EvaluateOffset(
+            float offsetX = EvaluateCenterX(
                 displayY,
                 includeInstantAtPosition: true);
 
@@ -592,7 +639,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
 
         CollectRibbonBoundaries(startY, endY);
         float startOffset = ConvertLineFieldOffsetToNoteField(
-            motionPath.EvaluateOffset(
+            EvaluateCenterX(
                 startY,
                 includeInstantAtPosition: true));
 
@@ -660,6 +707,8 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         ribbonBoundaries.Clear();
         ribbonBoundaries.Add(startY);
         ribbonBoundaries.Add(endY);
+        foreach (KnobPathPoint point in lineSpine)
+            ribbonBoundaries.Add(Mathf.Clamp(point.Y, startY, endY));
 
         IReadOnlyList<ScratchMotionEffect> effects = motionPath.Effects;
 
@@ -697,7 +746,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         bool includeInstantAtPosition)
     {
         float offset = ConvertLineFieldOffsetToNoteField(
-            motionPath.EvaluateOffset(
+            EvaluateCenterX(
                 boundaryY,
                 includeInstantAtPosition)) - startOffset;
 
@@ -723,6 +772,13 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
 
     private bool HasInstantMotionAt(float positionY)
     {
+        if (displaySnapshot != null && displaySnapshot.KnobPaths.Count > 0)
+        {
+            for (int i = 1; i < lineSpine.Count; i++)
+                if (Mathf.Approximately(lineSpine[i].Y, positionY) &&
+                    Mathf.Approximately(lineSpine[i - 1].Y, positionY)) return true;
+            return false;
+        }
         IReadOnlyList<ScratchMotionEffect> effects = motionPath.Effects;
 
         for (int i = 0; i < effects.Count; i++)
@@ -763,7 +819,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         float noteFieldOffsetX =
             ConvertLineFieldOffsetToNoteField(lineFieldOffsetX);
         float noteLocalX =
-            ChartPlacementController.GetStoredLineX(line) +
+            ChartPlacementController.GetPreviewLineX(line) +
             noteFieldOffsetX;
 
         for (int i = 0; i < noteObjects.Length; i++)

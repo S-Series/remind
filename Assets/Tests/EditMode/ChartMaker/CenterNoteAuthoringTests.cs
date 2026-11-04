@@ -33,10 +33,9 @@ namespace REmind.ChartMaker.Tests
         {
             ChartHolder[] source = Sample();
             source[4].knobInterpolation = ChartKnobInterpolation.Step;
-            source[1].noteTypes[4] = NoteType.Scratch;
             source[1].noteTypes[5] = NoteType.Scratch;
             ChartFile reopened = ChartFileCodec.Parse(ChartFileCodec.Serialize(source, 120, 13));
-            Assert.That(reopened.FormatVersion, Is.EqualTo(2));
+            Assert.That(reopened.FormatVersion, Is.EqualTo(3));
             Assert.That(reopened.MusicStartCorrectionMs, Is.EqualTo(13));
             Assert.That(reopened.chartDatas.Select(h => h.knobX),
                 Is.EqualTo(source.Select(h => h.knobX)));
@@ -44,7 +43,7 @@ namespace REmind.ChartMaker.Tests
                 Is.EqualTo(source.Select(h => h.knobPointKind == ChartNotePointKind.End ? ChartNotePointKind.Mid : h.knobPointKind)));
             Assert.That(reopened.chartDatas.Select(h => h.knobInterpolation),
                 Is.EqualTo(source.Select(h => h.knobInterpolation)));
-            Assert.That(reopened.chartDatas[1].hasCenterTap, Is.True);
+            Assert.That(reopened.chartDatas[1].hasCenterTap, Is.False);
             Assert.That(reopened.chartDatas[1].noteTypes[4], Is.EqualTo(NoteType.Scratch));
             Assert.That(reopened.chartDatas[1].noteTypes[5], Is.EqualTo(NoteType.Scratch));
             Assert.That(source[0].knobX, Is.EqualTo(-0.5));
@@ -56,7 +55,7 @@ namespace REmind.ChartMaker.Tests
         {
             string text = ChartFileCodec.Serialize(Sample(), 120, 0);
             text = System.Text.RegularExpressions.Regex.Replace(text,
-                "\"formatVersion\"\\s*:\\s*2", "\"formatVersion\":1");
+                "\"formatVersion\"\\s*:\\s*3", "\"formatVersion\":1");
             Assert.Throws<FormatException>(() => ChartFileCodec.Parse(text));
         }
 
@@ -77,10 +76,9 @@ namespace REmind.ChartMaker.Tests
         {
             var built = ChartHolderDocumentAdapter.Build(Sample(), 120, 4);
             Assert.That(built.Succeeded, Is.True);
-            ChartDocumentNote knob = built.Document.Notes.Single(n => n.Kind == ChartNoteKind.Knob);
-            Assert.That(knob.Points.Select(p => p.KnobDirection), Is.EqualTo(new[] {
-                ChartKnobDirection.Right, ChartKnobDirection.None,
-                ChartKnobDirection.Left, ChartKnobDirection.None }));
+            ChartKnobPath knob = built.Document.KnobPaths.Single();
+            Assert.That(knob.Points.Select(p => p.X), Is.EqualTo(new[] { -0.5d, 0.5d, 0.5d, -0.5d }));
+            Assert.That(built.Document.Notes.All(n => n.Kind != ChartNoteKind.Knob), Is.True);
             ChartHolder[] flat = Sample();
             flat[2].knobX = flat[0].knobX;
             var vertical = ChartHolderDocumentAdapter.Build(flat, 120, 4);
@@ -101,10 +99,10 @@ namespace REmind.ChartMaker.Tests
             var built = ChartHolderDocumentAdapter.Build(old, 120, 4);
             var compiled = ChartCompiler.Compile(built.Document);
             Assert.That(compiled.Succeeded, Is.True);
-            var note = compiled.Snapshot.Notes.Single();
-            Assert.That(note.Points[1].KnobInterpolation, Is.EqualTo(ChartKnobInterpolation.Step));
-            Assert.That(KnobPathEvaluator.TargetX(note, compiled.Snapshot.TimingMap, 999), Is.EqualTo(1.25));
-            Assert.That(KnobPathEvaluator.TargetX(note, compiled.Snapshot.TimingMap, 1000), Is.EqualTo(-1.25));
+            var note = compiled.Snapshot.KnobPaths.Single();
+            Assert.That(note.Points[1].Incoming, Is.EqualTo(ChartKnobInterpolation.Step));
+            Assert.That(compiled.Snapshot.KnobPathMap.EvaluateAtTime(999d).XNormalized, Is.Zero);
+            Assert.That(compiled.Snapshot.KnobPathMap.EvaluateAtTime(1000d).XNormalized, Is.EqualTo(-1d));
         }
 
         [Test]
@@ -119,13 +117,9 @@ namespace REmind.ChartMaker.Tests
             var compiled = ChartCompiler.Compile(built.Document, 1d / ChartHolder.PositionUnitsPerWorldUnit);
             Assert.That(compiled.Succeeded, Is.True,
                 string.Join("; ", compiled.Issues.Select(i => i.Message)));
-            var knob = compiled.Snapshot.Notes.Single(n => n.Kind == ChartNoteKind.Knob);
-            Assert.That(knob.KnobTargets.Count(t => t.Kind == JudgementTargetKind.KnobStart), Is.EqualTo(1));
-            Assert.That(knob.KnobTargets.Count(t => t.Kind == JudgementTargetKind.KnobTurn), Is.EqualTo(1));
-            Assert.That(knob.KnobTargets.Single(t => t.Kind == JudgementTargetKind.KnobTurn).TargetTimeMs,
-                Is.EqualTo(knob.EndTimeMs.Value));
-            Assert.That(knob.KnobTargets.Count(t => t.Kind == JudgementTargetKind.KnobTick),
-                Is.EqualTo((int)(knob.EndTimeMs.Value / KnobJudgementRules.HoldTickIntervalMs) - 1));
+            var knob = compiled.Snapshot.KnobPaths.Single();
+            Assert.That(compiled.Snapshot.JudgementTargets.All(t => t.NoteKind != ChartNoteKind.Knob), Is.True);
+            Assert.That(knob.Points.Count, Is.EqualTo(4));
             RuntimeChartPackage package = RuntimeChartPackageCodec.Import(
                 ChartMakerRuntimePackageExporter.Export(text));
             Assert.That(package.Snapshot.JudgementTargets.Select(t => t.Id),
@@ -149,7 +143,7 @@ namespace REmind.ChartMaker.Tests
                 for (int i = 0; i < queue.Count; i++)
                     if (compiled.Snapshot.JudgementTargets[i].NoteKind == ChartNoteKind.Knob)
                         Assert.That(hide.GetValue(queue[i]), Is.EqualTo(
-                            compiled.Snapshot.JudgementTargets[i].TargetTimeMs == knob.EndTimeMs.Value));
+                            compiled.Snapshot.JudgementTargets[i].TargetTimeMs == knob.EndTimeMs));
             }
             finally { UnityEngine.Object.DestroyImmediate(obj); }
         }
@@ -216,6 +210,33 @@ namespace REmind.ChartMaker.Tests
                         .Invoke(placement, new object[] { holder, new Vector3(x * 15, holder.WorldY, 0) });
                 }
                 Place(0, -0.5f);
+                var first = ChartManager.ChartHolders[0];
+                Assert.That(first.knobX, Is.EqualTo(-0.5d), "A Start preserves the clicked authored X.");
+                Assert.That(first.knobPointObjects[0].transform.localPosition.x, Is.EqualTo(-7.5f));
+                Assert.That(placement.TryEditCenterNote(first.knobPointObjects[0], 0,
+                    ChartNotePointKind.Start, 0.8d, out string startError), Is.True, startError);
+                Assert.That(first.knobX, Is.EqualTo(0.8d));
+                var selection = obj.AddComponent<ChartNoteSelectionController>();
+                typeof(ChartNoteSelectionController).GetField("placementController", Hidden).SetValue(selection, placement);
+                ((IList)typeof(ChartNoteSelectionController).GetField("selectedNoteObjects", Hidden).GetValue(selection)).Add(first.knobPointObjects[0]);
+                selection.MoveSelection(Vector2Int.right, false);
+                Assert.That(first.knobX, Is.EqualTo(0.9d).Within(1e-10), "Direction keys also edit the Start.");
+                Set("dragAnchor", first.knobPointObjects[0]); Set("draggedNoteType", NoteType.Knob);
+                Set("dragTargetPosition", new Vector3(6f, 0f, 0f));
+                typeof(ChartPlacementController).GetMethod("CommitNoteDrag", Hidden).Invoke(placement, null);
+                Assert.That(first.knobX, Is.EqualTo(0.4d).Within(1e-10));
+                var popup = obj.AddComponent<ChartNoteEditPopupController>();
+                void PopupField(string name, object value) => typeof(ChartNoteEditPopupController).GetField(name, Hidden).SetValue(popup, value);
+                PopupField("placementController", placement); PopupField("selectedNoteObject", first.knobPointObjects[0]);
+                PopupField("selectedNoteType", NoteType.Knob);
+                PopupField("measureField", new UnityEngine.UIElements.IntegerField { value = 0 });
+                PopupField("positionField", new UnityEngine.UIElements.IntegerField { value = 0 });
+                PopupField("knobPointField", new UnityEngine.UIElements.DropdownField { value = "Start" });
+                PopupField("knobXField", new UnityEngine.UIElements.DoubleField { value = -1.25d });
+                PopupField("knobInterpolationField", new UnityEngine.UIElements.DropdownField { value = "Linear" });
+                object[] popupArgs = { null };
+                Assert.That((bool)typeof(ChartNoteEditPopupController).GetMethod("TryApplyCenterEdit", Hidden).Invoke(popup, popupArgs), Is.True, popupArgs[0] as string);
+                Assert.That(first.knobX, Is.EqualTo(-0.5d), "The popup stores its authored Start value.");
                 Place(2400, -0.5f);
                 Assert.That(ChartManager.ChartHolders[1].knobX, Is.EqualTo(-0.5));
                 Place(4800, 0.5f);
@@ -278,11 +299,11 @@ namespace REmind.ChartMaker.Tests
             Assert.That(build.Succeeded, Is.True);
             var compiled = ChartCompiler.Compile(build.Document);
             Assert.That(compiled.Succeeded, Is.True, string.Join("; ", compiled.Issues.Select(i => i.Message)));
-            var knob = compiled.Snapshot.Notes.Single(n => n.Kind == ChartNoteKind.Knob);
+            var knob = compiled.Snapshot.KnobPaths.Single();
             Assert.That(knob.Points.Select(p => p.Position), Is.EqualTo(new[] { 0, 2400, 2400, 3600, 4800 }));
             var package = RuntimeChartPackageCodec.Import(ChartMakerRuntimePackageExporter.Export(text));
-            Assert.That(package.Snapshot.Notes.Single(n => n.Kind == ChartNoteKind.Knob).Points.Select(p => p.KnobX),
-                Is.EqualTo(knob.Points.Select(p => p.KnobX)));
+            Assert.That(package.Snapshot.KnobPaths.Single().Points.Select(p => p.X),
+                Is.EqualTo(knob.Points.Select(p => p.X)));
         }
 
         [TestCase("{\"position\":0,\"kind\":\"knobMid\",\"x\":0.5,\"second\":true,\"interpolation\":\"step\"}")]
@@ -317,11 +338,11 @@ namespace REmind.ChartMaker.Tests
             Assert.That(reopened[0].knobPointKind, Is.EqualTo(ChartNotePointKind.Mid));
             var build = ChartHolderDocumentAdapter.Build(reopened, 120, 4);
             Assert.That(build.Succeeded, Is.True);
-            Assert.That(build.Document.Notes.Count, Is.EqualTo(2));
-            Assert.That(build.Document.Notes[0].Points.Select(p => p.KnobInterpolation), Is.EqualTo(new[]
+            Assert.That(build.Document.KnobPaths.Count, Is.EqualTo(2));
+            Assert.That(build.Document.KnobPaths[0].Points.Select(p => p.Incoming), Is.EqualTo(new[]
                 { ChartKnobInterpolation.Linear, ChartKnobInterpolation.Sin, ChartKnobInterpolation.Cos }));
-            Assert.That(build.Document.Notes[0].EndPosition, Is.EqualTo(3600));
-            Assert.That(build.Document.Notes[1].StartPosition, Is.EqualTo(4800));
+            Assert.That(build.Document.KnobPaths[0].Points.Last().Position, Is.EqualTo(3600));
+            Assert.That(build.Document.KnobPaths[1].Points[0].Position, Is.EqualTo(4800));
             Assert.That(ChartCompiler.Compile(build.Document).Succeeded, Is.True);
         }
 

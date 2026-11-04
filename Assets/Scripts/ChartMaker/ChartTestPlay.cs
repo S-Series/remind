@@ -165,12 +165,14 @@ public sealed class ChartTestPlay : MonoBehaviour
         chartCore.TestPlaybackStartAborted += HandleTestPlaybackStartAborted;
         chartCore.TestMsChanged += HandleTestMsChanged;
         chartCore.TestPlaybackChanged += HandleTestPlaybackChanged;
+        if (previewFloorRenderer) previewFloorRenderer.GeometryChanged += HandlePreviewGeometryChanged;
         eventsBound = true;
     }
 
     private void UnbindEvents()
     {
         if (!eventsBound) return;
+        if (previewFloorRenderer) previewFloorRenderer.GeometryChanged -= HandlePreviewGeometryChanged;
         if (chartCore)
         {
             chartCore.TestPlaybackStarting -= HandleTestPlaybackStarting;
@@ -179,6 +181,11 @@ public sealed class ChartTestPlay : MonoBehaviour
             chartCore.TestPlaybackChanged -= HandleTestPlaybackChanged;
         }
         eventsBound = false;
+    }
+
+    private void HandlePreviewGeometryChanged(PlayableChartSnapshot chart, float scale)
+    {
+        placementController?.SetCenterPreviewGeometry(chart, scale);
     }
 
     private void SynchronizePlaybackView()
@@ -659,6 +666,8 @@ public sealed class ChartTestPlay : MonoBehaviour
 
     private void ApplyCameraMotion(double chartTimeMs)
     {
+        chartScroll.SetPathCameraState(previewFloorRenderer ?
+            previewFloorRenderer.EvaluatePathCamera(chartTimeMs) : default);
         CameraMotionState cameraState =
             snapshot.CameraMotionMap.EvaluateAtTime(chartTimeMs);
         float referenceX = previewFloorRenderer
@@ -675,6 +684,7 @@ public sealed class ChartTestPlay : MonoBehaviour
 
     private void ResetTestView()
     {
+        chartScroll?.SetPathCameraState(default);
         DisposeEffects();
         ChartPositionY = 0f;
         CameraPositionY = 0f;
@@ -692,8 +702,7 @@ public sealed class ChartTestPlay : MonoBehaviour
         GuideGenerate.SetReferenceFromScrollY(chartScroll.ScrollY);
         RestoreAutoTestNotes(clearQueue: true);
         RestoreSnapshotViewGeometry();
-        FindFirstObjectByType<ChartPreviewFloorRenderer>()
-            ?.SetSessionSnapshot(null);
+        previewFloorRenderer?.SetSessionSnapshot(null);
         snapshot = null;
         viewBindings = null;
 
@@ -762,8 +771,7 @@ public sealed class ChartTestPlay : MonoBehaviour
             }
         }
 
-        FindFirstObjectByType<ChartPreviewFloorRenderer>()
-            ?.SetSessionSnapshot(snapshot);
+        previewFloorRenderer?.SetSessionSnapshot(snapshot);
         placementController?.RefreshKnobPaths(snapshot);
     }
 
@@ -788,6 +796,7 @@ public sealed class ChartTestPlay : MonoBehaviour
         ChartManager.RefreshLongNoteLengths(-1);
         ChartManager.RefreshLongNoteLengths(-2);
         placementController?.RefreshKnobPaths();
+        previewFloorRenderer?.Rebuild();
     }
 
     /// <summary>
@@ -802,26 +811,12 @@ public sealed class ChartTestPlay : MonoBehaviour
         {
             JudgementTarget target = snapshot.JudgementTargets[i];
             GameObject[] noteObjects = Array.Empty<GameObject>();
-            bool lastKnobTarget = false;
-            if (target.NoteKind == ChartNoteKind.Knob)
-            {
-                foreach (PlayableNoteSnapshot note in snapshot.Notes)
-                    if (note.Id == target.NoteId)
-                    {
-                        lastKnobTarget = note.KnobTargets.Count > 0 &&
-                            note.KnobTargets[note.KnobTargets.Count - 1].Id == target.Id;
-                        break;
-                    }
-            }
-
             if (viewBindings != null &&
                 viewBindings.TryGetValue(
                     target.NoteId,
                     out ChartNoteViewBinding binding))
             {
-                if (target.NoteKind == ChartNoteKind.Knob)
-                    noteObjects = lastKnobTarget ? binding.AllObjects : Array.Empty<GameObject>();
-                else if (target.Kind == JudgementTargetKind.HoldEnd)
+                if (target.Kind == JudgementTargetKind.HoldEnd)
                     noteObjects = binding.AllObjects;
                 else if (target.Kind == JudgementTargetKind.HoldMid)
                 {
@@ -845,7 +840,7 @@ public sealed class ChartTestPlay : MonoBehaviour
                 target.TargetTimeMs,
                 noteObjects,
                 target.Lane,
-                lastKnobTarget || target.Kind == JudgementTargetKind.Tap ||
+                target.Kind == JudgementTargetKind.Tap ||
                 target.Kind == JudgementTargetKind.HoldEnd));
         }
 

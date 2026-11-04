@@ -54,11 +54,13 @@ public static class PlayableGameSceneBuilder
 
         var presenterFields = new SerializedObject(presenter);
         presenterFields.FindProperty("playOnReady").boolValue = false;
-        SetPrefab(presenterFields, "tapNotePrefab", "Tap");
-        SetPrefab(presenterFields, "scratchNotePrefab", "Scratch");
-        SetPrefab(presenterFields, "longTapNotePrefab", "Long Tap");
-        SetPrefab(presenterFields, "longScratchNotePrefab", "Long Scratch");
-        SetPrefab(presenterFields, "airNotePrefab", "Air");
+        SetPrefab(presenterFields, "tapNotePrefab", "Ingame/Tap");
+        SetPrefab(presenterFields, "scratchNotePrefab", "Legacy/InGame/Scratch");
+        SetPrefab(presenterFields, "longTapNotePrefab", "Legacy/InGame/Long Tap");
+        SetPrefab(presenterFields, "longScratchNotePrefab", "Legacy/InGame/Long Scratch");
+        SetPrefab(presenterFields, "airNotePrefab", "Ingame/Air");
+        SetPrefab(presenterFields, "centerTapNotePrefab", "Ingame/Floor");
+        SetPrefab(presenterFields, "centerHoldNotePrefab", "Ingame/Floor");
         presenterFields.ApplyModifiedPropertiesWithoutUndo();
 
         var judgementFields = new SerializedObject(judgement);
@@ -99,7 +101,7 @@ public static class PlayableGameSceneBuilder
         string prefabName)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Prefabs/Notes/InGame/" + prefabName + ".prefab");
+            "Assets/Prefabs/Notes/" + prefabName + ".prefab");
         if (!prefab) throw new InvalidOperationException(
             "Missing note prefab: " + prefabName);
         owner.FindProperty(field).objectReferenceValue = prefab;
