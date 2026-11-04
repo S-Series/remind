@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2639280523034525664
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7177261420717772895}
+  - component: {fileID: 7035271798838843078}
+  m_Layer: 0
+  m_Name: CometOrbitDemo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7177261420717772895
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2639280523034525664}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7035271798838843078
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2639280523034525664}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 080b487dfc2942dea12e7b165ca64efe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::REmind.Demos.CometOrbitDemo
+  orbits:
+  - radii: {x: 3, y: 1.8}
+    tilt: {x: 18, y: -12, z: 24}
+    phaseDegrees: 20
+    degreesPerSecond: 32
+    color: {r: 1, g: 0.77, b: 0.4, a: 1}
+  - radii: {x: 2.65, y: 1.65}
+    tilt: {x: -22, y: 18, z: -32}
+    phaseDegrees: 145
+    degreesPerSecond: -43
+    color: {r: 0.45, g: 0.75, b: 1, a: 1}
+  - radii: {x: 2.35, y: 2}
+    tilt: {x: 30, y: 24, z: 68}
+    phaseDegrees: 265
+    degreesPerSecond: 25
+    color: {r: 0.87, g: 0.58, b: 1, a: 1}
+  trailMaterial: {fileID: 2100000, guid: dbaa6afb0b660e345968d0abc977e57c, type: 2}
+  orbitMaterial: {fileID: 2100000, guid: a7f85619f0bfcfa4a808b40db623c303, type: 2}
+  starMaterial: {fileID: 2100000, guid: e7e8d6dfce916ce47849544938d27272, type: 2}
+  centerMaterial: {fileID: 2100000, guid: e731533d04c14c44aa1ec01ce4500200, type: 2}
+  trailDuration: 1.6
+  trailWidth: 0.13
+  orbitWidth: 0.012
+  headSize: 0.34
+  speedMultiplier: 1
+  useUnscaledTime: 1
