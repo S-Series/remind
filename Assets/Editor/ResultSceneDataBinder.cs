@@ -3,7 +3,9 @@ using REmind.Gameplay.Demo;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.Events;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -39,42 +41,53 @@ public static class ResultSceneDataBinder
             if (!catalog) throw new InvalidOperationException("MusicCatalog is missing.");
             serialized.FindProperty("catalog").objectReferenceValue = catalog;
 
-            Set<TMP_Text>(serialized, layout, "songTitle", "02_SongInformation/Song_Title");
-            Set<TMP_Text>(serialized, layout, "songArtist", "02_SongInformation/Song_Artist");
+            Set<TMP_Text>(serialized, layout, "songTitle", "02_SongInformation/Music Title");
+            Set<TMP_Text>(serialized, layout, "songArtist", "02_SongInformation/Music Artist");
+            Set<TMP_Text>(serialized, layout, "jacketIllustrator", "02_SongInformation/Jacket illustrater");
             Set<Image>(serialized, layout, "jacket", "02_SongInformation/Jacket/Temp_Jacket_1x1_SpriteSlot");
-            SetArray<TMP_Text>(serialized, layout, "difficultyLabels", new[]
-            {
-                "02_SongInformation/Difficulty/Difficulty_EASY",
-                "02_SongInformation/Difficulty/Difficulty_NORMAL",
-                "02_SongInformation/Difficulty/Difficulty_HARD",
-                "02_SongInformation/Difficulty/Difficulty_CHAOS"
-            });
-            Set<Image>(serialized, layout, "selectedDifficulty", "02_SongInformation/Difficulty/Difficulty_Selected");
+            Set<TMP_Text>(serialized, layout, "difficultyLevel", "02_SongInformation/Difficulty/Jacket illustrater");
+            serialized.FindProperty("difficultyLabels").arraySize = 0;
+            serialized.FindProperty("judgementPercents").arraySize = 0;
             Set<TMP_Text>(serialized, layout, "scoreValue", "03_Score/Score_Value");
-            Set<TMP_Text>(serialized, layout, "rankValue", "04_Rank/Rank_Value");
-            Set<TMP_Text>(serialized, layout, "rankCaption", "04_Rank/Rank_Caption");
-            Set<TMP_Text>(serialized, layout, "clearTypeValue", "06_Performance/Clear_Type_Value");
-            SetArray<TMP_Text>(serialized, layout, "judgementCounts", GradePaths("Count"));
-            SetArray<TMP_Text>(serialized, layout, "judgementPercents", GradePaths("Percent"));
-            Set<TMP_Text>(serialized, layout, "comboValue", "06_Performance/Combo_Value");
-            Set<TMP_Text>(serialized, layout, "accuracyValue", "06_Performance/Accuracy_Value");
-            Set<Image>(serialized, layout, "accuracyFill", "06_Performance/Accuracy_Fill");
+            Set<TMP_Text>(serialized, layout, "clearTypeValue", "03_Score/Idle_Label");
+            Set<Image>(serialized, layout, "rankImage", "04_Rank/Rank Icon");
+            SerializedProperty sprites = serialized.FindProperty("rankSprites");
+            string[] grades = { "d", "c", "b", "a", "s" };
+            sprites.arraySize = grades.Length;
+            for (int index = 0; index < grades.Length; index++)
+            {
+                string path = "Assets/Art/icon/rank_" + grades[index] + "_glyph_200.png";
+                Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (!sprite) throw new InvalidOperationException("Missing rank sprite: " + path);
+                sprites.GetArrayElementAtIndex(index).objectReferenceValue = sprite;
+            }
+            SetArray<TMP_Text>(serialized, layout, "judgementCounts", new[]
+            {
+                "05_Judgements/Perfect+/Count", "05_Judgements/Perfect/Count",
+                "05_Judgements/Great/Count", "05_Judgements/Lost/Count"
+            });
+            Set<TMP_Text>(serialized, layout, "comboValue", "03_Score/MaxCombo");
+            Set<TMP_Text>(serialized, layout, "accuracyValue", "03_Score/Accuracy_Value");
             Set<Button>(serialized, layout, "retryButton", "11_Actions/RETRY_Button");
-            Set<GameObject>(serialized, layout, "newRecordLabel", "03_Score/New_Record");
-            Set<GameObject>(serialized, layout, "newRecordUnderline", "03_Score/Record_Underline");
-            Set<GameObject>(serialized, layout, "rewardSection", "09_Rewards");
-            Set<TMP_Text>(serialized, layout, "rewardLabel", "09_Rewards/Reward_Label");
-            Set<TMP_Text>(serialized, layout, "fragmentCount", "09_Rewards/Crystal/Count");
-            Set<TMP_Text>(serialized, layout, "fragmentName", "09_Rewards/Crystal/Name");
-            Set<GameObject>(serialized, layout, "otherReward", "09_Rewards/Butterfly");
+            Set<GameObject>(serialized, layout, "newRecordLabel", "03_Score/New Record");
             Set<GameObject>(serialized, layout, "memorySection", "07_Memory");
             Set<TMP_Text>(serialized, layout, "memoryTitle", "07_Memory/Memory_Title");
             Set<TMP_Text>(serialized, layout, "memorySubtitle", "07_Memory/Memory_Subtitle");
             Set<TMP_Text>(serialized, layout, "memoryQuote", "07_Memory/Memory_Quote");
-            Set<GameObject>(serialized, layout, "rightQuoteSection", "08_RightQuote");
-            Set<GameObject>(serialized, layout, "songMemo", "02_SongInformation/Song_Memo");
-            Set<GameObject>(serialized, layout, "songQuote", "02_SongInformation/Song_Quote");
+            // These displays were removed; stale reward references now point at Player UI.
+            foreach (string field in new[] { "selectedDifficulty", "rankValue", "rankCaption",
+                "accuracyFill", "newRecordUnderline", "rewardSection", "rewardLabel",
+                "fragmentCount", "fragmentName", "otherReward", "rightQuoteSection", "songMemo", "songQuote" })
+                serialized.FindProperty(field).objectReferenceValue = null;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+            Transform actionsRoot = layout.Find("11_Actions");
+            ResultMenuActions actions = actionsRoot.GetComponent<ResultMenuActions>();
+            if (!actions) throw new InvalidOperationException("Result menu actions are missing.");
+            BindAction(actionsRoot, "RETRY_Button", actions, actions.Retry);
+            BindAction(actionsRoot, "NEXT_Button", actions, actions.Next);
+            Button back = BindAction(actionsRoot, "MUSIC_SELECT_Button", actions, actions.MusicSelect);
+            actions.SetInitialSelection(back);
+            EditorUtility.SetDirty(actions);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException("Could not save Result scene.");
@@ -86,13 +99,28 @@ public static class ResultSceneDataBinder
         }
     }
 
-    private static string[] GradePaths(string suffix)
+    private static Button BindAction(Transform root, string path, ResultMenuActions actions,
+        UnityAction callback)
     {
-        string[] names = { "PERFECT_PLUS", "PERFECT", "GREAT", "MISS" };
-        var paths = new string[names.Length];
-        for (int index = 0; index < names.Length; index++)
-            paths[index] = "05_Judgements/" + names[index] + "_" + suffix;
-        return paths;
+        Button button = root.Find(path)?.GetComponent<Button>();
+        if (!button) throw new InvalidOperationException("Missing Result button: " + path);
+        int count = 0;
+        bool correct = false;
+        for (int index = 0; index < button.onClick.GetPersistentEventCount(); index++)
+            if (button.onClick.GetPersistentTarget(index) is ResultMenuActions)
+            {
+                count++;
+                correct = button.onClick.GetPersistentTarget(index) == actions &&
+                    button.onClick.GetPersistentMethodName(index) == callback.Method.Name &&
+                    button.onClick.GetPersistentListenerState(index) == UnityEventCallState.RuntimeOnly;
+            }
+        if (count == 1 && correct) return button;
+        for (int index = button.onClick.GetPersistentEventCount() - 1; index >= 0; index--)
+            if (button.onClick.GetPersistentTarget(index) is ResultMenuActions)
+                UnityEventTools.RemovePersistentListener(button.onClick, index);
+        UnityEventTools.AddPersistentListener(button.onClick, callback);
+        EditorUtility.SetDirty(button);
+        return button;
     }
 
     private static void Set<T>(SerializedObject owner, Transform layout, string field,

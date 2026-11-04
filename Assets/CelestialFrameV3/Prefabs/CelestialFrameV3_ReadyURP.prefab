@@ -1,0 +1,223 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3734999326349584603
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8438900804070753764}
+  - component: {fileID: 7617896475899542695}
+  m_Layer: 0
+  m_Name: Subtle Bloom
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8438900804070753764
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3734999326349584603}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5673057747060781769}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7617896475899542695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3734999326349584603}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 10
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: 318c25c52fd053b49b6c80a9a0180822, type: 2}
+--- !u!1 &4693689608892964121
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5673057747060781769}
+  - component: {fileID: 6954575502910975374}
+  m_Layer: 0
+  m_Name: CelestialFrameV3_ReadyURP
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5673057747060781769
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4693689608892964121}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 5821195583094776181}
+  - {fileID: 8438900804070753764}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6954575502910975374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4693689608892964121}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fc95a9e286c8fb46904b86d6e119583, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CelestialFrameV3Look
+  enableCameraPostProcessing: 1
+--- !u!1001 &6288067378392762014
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 5673057747060781769}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071067
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      propertyPath: m_Name
+      value: CelestialFrameV3_Core
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3814595579191349027}
+  m_SourcePrefab: {fileID: 100100000, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+--- !u!4 &724505360105765935 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -2499983509462254927, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+  m_PrefabInstance: {fileID: 6288067378392762014}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3575179248887609470 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7412403142733184736, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+  m_PrefabInstance: {fileID: 6288067378392762014}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5821195583094776181 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+  m_PrefabInstance: {fileID: 6288067378392762014}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6558302851267858028 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8340536470367237902, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+  m_PrefabInstance: {fileID: 6288067378392762014}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &6594072665074416591 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+  m_PrefabInstance: {fileID: 6288067378392762014}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3814595579191349027
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6594072665074416591}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2f6b02091e211a438b19c538513ca37, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CelestialFrameV3Idle
+  speedMultiplier: 1
+  useUnscaledTime: 1
+  rings:
+  - pivot: {fileID: 6558302851267858028}
+    localAxis: {x: 0, y: -1, z: 0}
+    degreesPerSecond: 1.5
+  - pivot: {fileID: 6727934234367384760}
+    localAxis: {x: -0.00000002780595, y: -1, z: -0.000000007450581}
+    degreesPerSecond: -3
+  - pivot: {fileID: 3575179248887609470}
+    localAxis: {x: 0.00000004365335, y: -1, z: 0.0000000094123545}
+    degreesPerSecond: 3
+  - pivot: {fileID: 7892442024930622606}
+    localAxis: {x: -5.389495e-14, y: -1, z: -0.00000011416112}
+    degreesPerSecond: -1.5
+  - pivot: {fileID: 724505360105765935}
+    localAxis: {x: 4.426103e-10, y: -1, z: 0.00000002102875}
+    degreesPerSecond: 1.5
+--- !u!4 &6727934234367384760 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 728984443531483686, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+  m_PrefabInstance: {fileID: 6288067378392762014}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7892442024930622606 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4988820964976870896, guid: 4011a2396ffbbce448097b7c18b555ed, type: 3}
+  m_PrefabInstance: {fileID: 6288067378392762014}
+  m_PrefabAsset: {fileID: 0}

@@ -13,12 +13,16 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private MusicCatalog catalog;
         [SerializeField] private TMP_Text songTitle;
         [SerializeField] private TMP_Text songArtist;
+        [SerializeField] private TMP_Text jacketIllustrator;
         [SerializeField] private Image jacket;
+        [SerializeField] private TMP_Text difficultyLevel;
         [SerializeField] private TMP_Text[] difficultyLabels = new TMP_Text[4];
         [SerializeField] private Image selectedDifficulty;
         [SerializeField] private TMP_Text scoreValue;
         [SerializeField] private TMP_Text rankValue;
         [SerializeField] private TMP_Text rankCaption;
+        [SerializeField] private Image rankImage;
+        [SerializeField] private Sprite[] rankSprites = new Sprite[5];
         [SerializeField] private TMP_Text clearTypeValue;
         [SerializeField] private TMP_Text[] judgementCounts = new TMP_Text[4];
         [SerializeField] private TMP_Text[] judgementPercents = new TMP_Text[4];
@@ -65,7 +69,11 @@ namespace REmind.Gameplay.Demo
             HideUnbackedContent();
             bool newRecord = AppRoot.Current &&
                 AppRoot.Current.LastResultIsNewRecord;
-            if (newRecordLabel) newRecordLabel.SetActive(newRecord);
+            if (newRecordLabel)
+            {
+                bool hasVisual = !newRecordLabel.TryGetComponent(out Image image) || image.sprite;
+                newRecordLabel.SetActive(newRecord && hasVisual);
+            }
             if (newRecordUnderline) newRecordUnderline.SetActive(newRecord);
             MusicCatalogEntry entry = catalog ? catalog.FindSong(result.MusicId) : null;
             SongContent song = null;
@@ -84,14 +92,23 @@ namespace REmind.Gameplay.Demo
 
             Set(songTitle, song?.Title ?? result.MusicId);
             Set(songArtist, song?.Artist ?? string.Empty);
+            Set(jacketIllustrator, song?.JacketIllustrator ?? string.Empty);
             if (jacket)
             {
                 jacket.sprite = entry?.GetJacket(result.DifficultyId);
                 jacket.enabled = jacket.sprite;
             }
             UpdateDifficulty(entry, result.DifficultyId);
+            MusicDifficultyEntry difficulty = entry?.FindDifficulty(result.DifficultyId);
+            Set(difficultyLevel, difficulty != null && difficulty.Level > 0
+                ? difficulty.Level.ToString(CultureInfo.InvariantCulture) : "—");
             Set(scoreValue, Math.Round(result.Score).ToString("N0", CultureInfo.InvariantCulture));
             Set(rankValue, result.Rank.ToString());
+            if (rankImage)
+            {
+                rankImage.sprite = rankSprites[(int)result.Rank];
+                rankImage.enabled = rankImage.sprite;
+            }
             string caption = result.IsAutoPlay ? "AUTO PLAY" :
                 result.IsAllPerfect ? "ALL PERFECT" :
                 result.IsFailed ? "FAILED" : result.IsCleared ? "CLEAR" : "FINISHED";
@@ -188,10 +205,17 @@ namespace REmind.Gameplay.Demo
         {
             Set(songTitle, "결과 데이터가 없습니다");
             Set(songArtist, string.Empty);
+            Set(jacketIllustrator, string.Empty);
             if (jacket) jacket.enabled = false;
             UpdateDifficulty(null, string.Empty);
+            Set(difficultyLevel, "—");
             Set(scoreValue, "—");
             Set(rankValue, "—");
+            if (rankImage)
+            {
+                rankImage.sprite = null;
+                rankImage.enabled = false;
+            }
             Set(rankCaption, string.Empty);
             Set(clearTypeValue, "—");
             for (int index = 0; index < 4; index++)

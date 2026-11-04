@@ -39,6 +39,9 @@ namespace REmind.Gameplay.Tests
                 Assert.That(fixture.Text("scoreValue"), Is.EqualTo("750,000"));
                 Assert.That(fixture.Text("comboValue"), Is.EqualTo("7 / 10"));
                 Assert.That(fixture.Text("accuracyValue"), Is.EqualTo("75.0%"));
+                Assert.That(fixture.Text("songTitle"), Is.EqualTo("Test Song"));
+                Assert.That(fixture.Text("songArtist"), Is.EqualTo("Test Artist"));
+                Assert.That(fixture.Text("jacketIllustrator"), Is.EqualTo("Test Illustrator"));
                 foreach (var selection in new[]
                 {
                     (Id: "normal", Slot: 1, Text: "NORMAL   6"),
@@ -51,6 +54,7 @@ namespace REmind.Gameplay.Tests
                     fixture.Presenter.Present(new GameResultSnapshot("song", selection.Id,
                         750000, 1000000, RankGrade.B, 1, 2, 3, 4, 7, 10, true, false));
                     fixture.AssertSelectedDifficulty(selection.Slot, selection.Text);
+                    Assert.That(fixture.Text("difficultyLevel"), Is.EqualTo(selection.Text.Split(' ').Last()));
                 }
             }
         }
@@ -72,9 +76,32 @@ namespace REmind.Gameplay.Tests
                 Assert.That(fixture.Text("scoreValue"), Is.EqualTo("—"));
                 Assert.That(fixture.Text("comboValue"), Is.EqualTo("—"));
                 Assert.That(fixture.Text("accuracyValue"), Is.EqualTo("—"));
+                Assert.That(fixture.Text("difficultyLevel"), Is.EqualTo("—"));
                 Assert.That(((Array)fixture.Field("difficultyLabels")).Cast<Component>()
                     .All(label => !label.gameObject.activeSelf), Is.True);
                 Assert.That(((Component)fixture.Field("selectedDifficulty")).gameObject.activeSelf, Is.False);
+            }
+        }
+
+        [Test]
+        public void RankImage_UsesTheRecordedGradeAndClearsMissingResult()
+        {
+            using (var fixture = new Fixture())
+            {
+                fixture.Bind();
+                Component image = fixture.BindRankImage();
+                foreach (RankGrade grade in Enum.GetValues(typeof(RankGrade)))
+                {
+                    fixture.Presenter.Present(new GameResultSnapshot("song", "hard", 750000, 1000000,
+                        grade, 1, 2, 3, 4, 7, 10, true, false));
+                    Assert.That(image.GetType().GetProperty("sprite").GetValue(image),
+                        Is.SameAs(((Sprite[])fixture.Field("rankSprites"))[(int)grade]));
+                    Assert.That(((Behaviour)image).enabled, Is.True);
+                    typeof(ResultScenePresenter).GetMethod("PresentMissingResult", Fixture.Hidden)
+                        .Invoke(fixture.Presenter, null);
+                    Assert.That(image.GetType().GetProperty("sprite").GetValue(image), Is.Null);
+                    Assert.That(((Behaviour)image).enabled, Is.False);
+                }
             }
         }
 
@@ -85,6 +112,9 @@ namespace REmind.Gameplay.Tests
             private static readonly Type TextType = Type.GetType("TMPro.TMP_Text, Unity.TextMeshPro", true);
             private readonly GameObject root = new GameObject("Result Presenter Test");
             private MusicCatalog catalog;
+            private TextAsset songData;
+            private Texture2D rankTexture;
+            private Sprite[] rankSprites;
             public ResultScenePresenter Presenter { get; }
 
             public Fixture()
@@ -97,7 +127,8 @@ namespace REmind.Gameplay.Tests
 
             public void Bind()
             {
-                foreach (string name in new[] { "rankCaption", "clearTypeValue", "scoreValue", "comboValue", "accuracyValue" })
+                foreach (string name in new[] { "rankCaption", "clearTypeValue", "scoreValue", "comboValue", "accuracyValue",
+                    "songTitle", "songArtist", "jacketIllustrator", "difficultyLevel" })
                     typeof(ResultScenePresenter).GetField(name, Hidden).SetValue(Presenter, NewLabel(name));
                 foreach (string name in new[] { "judgementCounts", "judgementPercents" })
                 {
@@ -127,11 +158,28 @@ namespace REmind.Gameplay.Tests
                     typeof(MusicDifficultyEntry).GetField("extraName", Hidden).SetValue(difficulties[i], i == 4 ? "LUMINARY" : null);
                 }
                 var entry = new MusicCatalogEntry();
+                songData = new TextAsset("{\"format\":\"REmindSong\",\"formatVersion\":1," +
+                    "\"musicId\":\"song\",\"title\":\"Test Song\",\"artist\":\"Test Artist\"," +
+                    "\"jacketIllustrator\":\"Test Illustrator\",\"previewDurationMs\":5000}");
+                typeof(MusicCatalogEntry).GetField("songData", Hidden).SetValue(entry, songData);
                 typeof(MusicCatalogEntry).GetField("musicId", Hidden).SetValue(entry, "song");
                 typeof(MusicCatalogEntry).GetField("difficulties", Hidden).SetValue(entry, difficulties);
                 catalog = ScriptableObject.CreateInstance<MusicCatalog>();
                 typeof(MusicCatalog).GetField("songs", Hidden).SetValue(catalog, new[] { entry });
                 typeof(ResultScenePresenter).GetField("catalog", Hidden).SetValue(Presenter, catalog);
+            }
+
+            public Component BindRankImage()
+            {
+                var obj = new GameObject("Rank Image", typeof(RectTransform));
+                obj.transform.SetParent(root.transform, false);
+                Component image = obj.AddComponent(Type.GetType("UnityEngine.UI.Image, UnityEngine.UI", true));
+                rankTexture = new Texture2D(1, 1);
+                rankSprites = Enumerable.Range(0, 5)
+                    .Select(_ => Sprite.Create(rankTexture, new Rect(0, 0, 1, 1), Vector2.zero)).ToArray();
+                typeof(ResultScenePresenter).GetField("rankImage", Hidden).SetValue(Presenter, image);
+                typeof(ResultScenePresenter).GetField("rankSprites", Hidden).SetValue(Presenter, rankSprites);
+                return image;
             }
 
             private Component NewLabel(string name)
@@ -160,6 +208,10 @@ namespace REmind.Gameplay.Tests
             {
                 UnityEngine.Object.DestroyImmediate(root);
                 if (catalog) UnityEngine.Object.DestroyImmediate(catalog);
+                if (songData) UnityEngine.Object.DestroyImmediate(songData);
+                if (rankSprites != null)
+                    foreach (Sprite sprite in rankSprites) UnityEngine.Object.DestroyImmediate(sprite);
+                if (rankTexture) UnityEngine.Object.DestroyImmediate(rankTexture);
             }
         }
     }
