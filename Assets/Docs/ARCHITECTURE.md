@@ -118,26 +118,32 @@ Validated Runtime Package
 ### Floor 표시 좌표의 소유권 (2026-11-04)
 
 `NoteFieldLayout.LaneX`는 Floor Left를 Main 1·2, Right를 Main 3·4 표시 좌표의 평균으로 계산한다.
-현재 Game/우측 Preview는 ±10이며 편집 필드는 ±7.5다. 전체 필드 반폭 20과 Knob 정규화 X의
+현재 Game과 ChartMaker In-Game(오른쪽)은 ±10이며, Preview(왼쪽 편집 화면)는 ±7.5다.
+전체 필드 반폭 20과 Knob 정규화 X의
 변환 폭은 유지한다. Maker 배치·FloorRenderer와 Game의 Tap/Long 시작·끝·리본은 이 공용 좌표를
 사용하고, 같은 깊이의 Knob 누적 이동량을 더한다. 채보 레인 8/9와 판정 입력 의미는 바뀌지 않는다.
 
-### Knob 상대 이동과 저장 X 기울기 (2026-11-05)
+### Knob 상대 이동과 누적 라인 거리 기반 관성 (2026-11-22)
 
 `KnobPathMap`은 시간순 경로별 오프셋을 Snapshot 생성 시 계산한다. 각 경로 첫 저장 X를 빼고
 앞선 경로들의 끝-시작 변화량을 더하므로 실제 Start는 직전 경로 끝에 이어지며 공백·종료 후 유지한다.
 저장점 범위 [-1,1]은 유지하고 누적 실행 X에는 clamp를 적용하지 않는다.
-`KnobPathView`도 같은 공용 오프셋으로 Preview/Game의 선·노트 위치를 만든다. Maker 편집 좌표는
-원래 저장 X이며 Start도 배치·드래그·방향키·팝업으로 수정한다. Preview와 편집 필드의 좌표를 섞지 않는다.
-기울기는 이동 방향이나 누적 실행 X와 별개로 보간된 저장 X × -5°를 목표로 한다. 비영점 수직 경로도
-기울고, 같은 부호의 저장 X에서 이동 방향이 바뀌어도 roll 부호는 유지한다. 최대 기울기는 ±5°다.
-Start/Step마다 직전 각도를 기준으로 100ms SmoothStep 전환하며 연속 보간점은 전환을 재시작하지 않는다.
-일반 종료에서는 실제 마지막 각도부터 200ms SmoothStep 복귀한다. 길이 0 Start+Step과 마지막 Step은
-해당 Step+100ms부터 200ms 복귀한다. 다음 경로가 개입하면 당시 각도를 인계하고 이전 꼬리는 더하지 않는다.
-전환 기준각을 Snapshot 생성 시 계산하므로 seek·역재생·재시작에도 세션별 mutable 누적 상태가 없다.
-Knob는 `ScratchCameraTiltMap`의 방향 impulse를 사용하지 않는다. 일반 Scratch의 기존 공격·복귀·BPM
-규칙은 유지한다. `ChartPathPresentation`은 roll과 -0.25배 yaw를 Maker/Game에 전달하며 별도 smoothing은 없다.
-카메라는 `[start,end)` Camera 우선을 유지하고 종료 시 현재 chart time의 누적 Knob와 저장 X 기울기로 복귀한다.
+`KnobPathView`는 같은 공용 오프셋과 `ScrollMap`으로 In-Game과 Game의 리본을 만든다.
+ChartMaker는 리본 위치 Y에 배속을 적용하고, Game은 이미 배속이 적용된 Play Canvas 아래에
+리본을 배치해 월드 두께를 보정한다. 왼쪽 Preview의 편집 좌표는 원래 저장 X이며 Start도
+배치·드래그·방향키·팝업으로 수정한다.
+기울기 입력은 가장 최근 완료된 경로의 실제 종료 X부터 현재 누적 실행 X까지의 거리다.
+첫 기준 중심은 0이다. 목표는 `-10° × clamp(actualX - centerX, -1, 1)`이며
+`roll'' + 8 roll' + 16 roll = 16 target`으로 안정된 평형에 수렴한다.
+경로 종료마다 기준 중심만 종료 위치로 갱신하고 실제 라인 X를 유지한다. 기존 각도·각속도를
+보존한 채 구동 거리가 0이 되어 중립으로 감쇠한다. 내부 Middle·Step은 중심을 바꾸지 않는다.
+인접 경로는 이전 종료 중심을 먼저 갱신한다. 마지막 Step·길이 0 경로에는 추가 힘 충격이 없다.
+`KnobPathMap`은 Start/Step, 64개 곡선 보간점, BPM 변경점과 힘 포화 경계를 구간으로 나눈다.
+구간별 선형 구동 입력의 임계감쇠 해를 사용해 각도·각속도 기준값을 Snapshot 생성 시 계산하고,
+조회 시 절대 채보 시각으로 평가한다. 별도 프레임 누적 상태가 없다.
+Camera의 `[start,end)` 표시 우선과 yaw=-roll×0.25를 공용 `ChartPathPresentation`에서 적용한다.
+Camera 종료 시 같은 시각의 Knob 관성을 사용한다. Game, In-Game 자동 재생과 Manual Test Play도
+공용 결과를 적용한다.
 
 ### 과거 중앙 Floor / FloorLong / Knob 확장 경계 (2026-10-11)
 
@@ -459,3 +465,9 @@ Game의 영구 진행이나 실제 해금 권한을 주지 않는다.
 Windows 빌드의 상대 제품 DLL 제외 검증 이력은 [TASKS.md](TASKS.md)에 둔다. `Play`와 `Chart`
 Build Profile은 제품별 씬과 define을 소유한다. 플랫폼별 추가 설정과 수동 실행
 검증은 `MIGRATION.md`와 `TASKS.md`에서 관리한다.
+
+ChartMaker의 수동 판정 씬은 `Chart` Build Profile에 속한다. Single 씬 전환 동안
+한 왕복의 전환 객체가 편집 데이터 복사본과 AudioClip을 소유한다. 편집 씬 객체를
+보관하지 않고 복귀 시 뷰와 선택을 재구축한다. 각 실행은 독립 DSP 시계와
+`PlayableJudgementSession`을 갖는다. `PlayableChartView`는 Game과 수동 씬의 노트
+필드와 경로 표시를 생성하고, 공용 `NoteJudgeWindowProfile` 에셋은 기본 판정 창을 제공한다.

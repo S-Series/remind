@@ -18,7 +18,8 @@ public static class RuntimeProductBuilds
     };
     private static readonly string[] ChartMakerScenes =
     {
-        "Assets/Scenes/ChartMaker.unity"
+        "Assets/Scenes/ChartMaker.unity",
+        ChartMakerManualTestPlay.ScenePath
     };
 
     [MenuItem("REmind/Build Game")]

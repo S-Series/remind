@@ -131,6 +131,7 @@ namespace REmind.Gameplay.Tests
                 typeof(MusicTrackRow).GetProperty("Content").SetValue(track, content);
                 track.RefreshAccess();
                 Set(Music, "tracks", new[] { track });
+                ((List<int>)Get(Music, "visibleOrder")).Add(0);
                 return track;
             }
 

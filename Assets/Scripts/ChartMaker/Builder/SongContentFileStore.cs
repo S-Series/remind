@@ -9,15 +9,22 @@ public static class SongContentFileStore
     public static SongContent Load(string dataPath)
     {
         string fullPath = Path.GetFullPath(dataPath);
-        SongContent song = SongContentCodec.Parse(
-            File.ReadAllText(fullPath, Encoding.UTF8));
+        SongContent song = ReadSong(fullPath);
+        RequireResources(fullPath, song);
+        return song;
+    }
+
+    private static SongContent ReadSong(string path) =>
+        SongContentCodec.Parse(File.ReadAllText(path, Encoding.UTF8));
+
+    private static void RequireResources(string fullPath, SongContent song)
+    {
         foreach (string reference in new[] { song.AudioFile, song.JacketFile })
         {
             string path = SongContentCodec.ResolveReference(fullPath, reference);
             if (!File.Exists(path))
                 throw new FileNotFoundException("Song resource is missing: " + reference, path);
         }
-        return song;
     }
 
     public static SongContent ValidateChart(string chartPath, ChartFile chart)
@@ -25,7 +32,9 @@ public static class SongContentFileStore
         string fullChartPath = Path.GetFullPath(chartPath);
         string dataPath = FindDataPath(fullChartPath);
         if (dataPath == null) return null; // Standalone and legacy charts remain supported.
-        SongContent song = Load(dataPath);
+        SongContent song = ReadSong(dataPath);
+        if (!string.Equals(song.MetadataStatus, "draft", StringComparison.Ordinal))
+            RequireResources(dataPath, song);
         if (!string.Equals(song.MusicId, chart.MusicId, StringComparison.Ordinal))
             throw new FormatException("Chart musicId does not match song data: " +
                 chart.MusicId + " / " + song.MusicId);

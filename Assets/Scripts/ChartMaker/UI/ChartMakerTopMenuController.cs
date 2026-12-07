@@ -25,6 +25,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
     [SerializeField] private GuideGenerate guideGenerate;
     [SerializeField] private ChartCore chartCore;
     [SerializeField] private ChartNoteEditPopupController noteEditPopup;
+    [SerializeField] private ChartMakerManualTestPlay manualTestPlay;
 
     private UIDocument document;
     private PanelSettings runtimePanelSettings;
@@ -47,6 +48,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
     private Button snapGuidesButton;
     private Button startTestPlayButton;
     private Button endTestPlayButton;
+    private Button manualTestPlayButton;
     private Button savePendingButton;
     private Button discardPendingButton;
     private Button cancelPendingButton;
@@ -214,6 +216,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         snapGuidesButton = QueryButton("snap-guides-menu-item");
         startTestPlayButton = QueryButton("start-test-play-menu-item");
         endTestPlayButton = QueryButton("end-test-play-menu-item");
+        manualTestPlayButton = QueryButton("manual-test-play-menu-item");
         savePendingButton = QueryButton("save-pending-action-button");
         discardPendingButton = QueryButton("discard-pending-action-button");
         cancelPendingButton = QueryButton("cancel-pending-action-button");
@@ -263,6 +266,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         snapGuidesButton.clicked += HandleSnapGuidesRequested;
         startTestPlayButton.clicked += HandleStartTestPlayRequested;
         endTestPlayButton.clicked += HandleEndTestPlayRequested;
+        manualTestPlayButton.clicked += HandleManualTestPlayRequested;
         savePendingButton.clicked += HandleSavePendingAction;
         discardPendingButton.clicked += HandleDiscardPendingAction;
         cancelPendingButton.clicked += CancelPendingAction;
@@ -344,6 +348,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         snapGuidesButton.clicked -= HandleSnapGuidesRequested;
         startTestPlayButton.clicked -= HandleStartTestPlayRequested;
         endTestPlayButton.clicked -= HandleEndTestPlayRequested;
+        manualTestPlayButton.clicked -= HandleManualTestPlayRequested;
         savePendingButton.clicked -= HandleSavePendingAction;
         discardPendingButton.clicked -= HandleDiscardPendingAction;
         cancelPendingButton.clicked -= CancelPendingAction;
@@ -397,6 +402,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
                snapGuidesButton != null &&
                startTestPlayButton != null &&
                endTestPlayButton != null &&
+               manualTestPlayButton != null &&
                savePendingButton != null &&
                discardPendingButton != null &&
                cancelPendingButton != null &&
@@ -550,12 +556,12 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         HideMenus();
         if (!chartCore)
         {
-            SetStatus("Preview is unavailable because ChartCore was not found.",
+            SetStatus("In-Game Test Play is unavailable because ChartCore was not found.",
                 true);
             return;
         }
 
-        SetStatus("Preparing Preview…", false);
+        SetStatus("Preparing In-Game Test Play…", false);
         chartCore.StartTestPlay();
     }
 
@@ -563,6 +569,26 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
     {
         HideMenus();
         chartCore?.EndTestPlay();
+    }
+
+    private void HandleManualTestPlayRequested()
+    {
+        HideMenus();
+        if (!manualTestPlay)
+        {
+            SetStatus("Manual Test Play is unavailable in this scene.", true);
+            return;
+        }
+        if (!manualTestPlay.TryStart(chartCore, out string error))
+            SetStatus(error, true);
+    }
+
+    internal void HandleManualTestPlayReturned(string message, bool failed)
+    {
+        RefreshDocumentCommandState();
+        RefreshEditMenuState();
+        RefreshPlaybackMenuState();
+        SetStatus(message, failed);
     }
 
     private void HandlePlaybackChanged(bool isPlaying)
@@ -580,8 +606,8 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         RefreshDocumentCommandState();
         RefreshEditMenuState();
         RefreshPlaybackMenuState();
-        SetStatus(actualPlaying ? "Preview started. Editing is locked."
-            : "Preview stopped. Editing is available.", false);
+        SetStatus(actualPlaying ? "In-Game Test Play started. Editing is locked."
+            : "In-Game Test Play stopped. Editing is available.", false);
     }
 
     private void HandleTestPlaybackStartFailed(string message)
@@ -653,6 +679,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         bool isPlaying = chartCore && chartCore.IsTestPlaying;
         startTestPlayButton.SetEnabled(chartCore && !isPlaying);
         endTestPlayButton.SetEnabled(chartCore && isPlaying);
+        manualTestPlayButton.SetEnabled(manualTestPlay && chartCore && !isPlaying && !manualTestPlay.IsRunning);
     }
 
     private void HandleNewRequested()
@@ -666,7 +693,8 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
 
     private void HandleOpenRequested()
     {
-        if (!TryRequireDocumentEditing("open another chart"))
+        if (pendingFileAction != PendingFileAction.None ||
+            !TryRequireDocumentEditing("open another chart"))
         {
             return;
         }
@@ -675,6 +703,11 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
 
     private void HandleOpenMusicRequested()
     {
+        if (pendingFileAction != PendingFileAction.None)
+        {
+            return;
+        }
+
         HideMenus();
 
         if (!TryRequireDocumentEditing("open music"))
@@ -967,7 +1000,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         return true;
     }
 
-    private bool CanEditDocument => !chartCore || !chartCore.IsTestPlaying;
+    private bool CanEditDocument => !chartCore || (!chartCore.IsTestPlaying && !chartCore.IsManualTestPlaying);
 
     private bool TryRequireDocumentEditing(string action)
     {
@@ -977,7 +1010,9 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         }
 
         HideMenus();
-        SetStatus($"Stop Preview before you {action}.", true);
+        SetStatus(chartCore.IsManualTestPlaying
+            ? $"Close Manual Test Play before you {action}."
+            : $"Stop In-Game Test Play before you {action}.", true);
         return false;
     }
 

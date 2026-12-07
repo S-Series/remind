@@ -41,12 +41,11 @@ namespace REmind.Charting
 
     public sealed class KnobPathMap
     {
-        public const double MaximumTiltDegrees = 5d;
-        public const double TiltAttackDurationMs = 100d;
-        public const double TiltReturnDurationMs = 200d;
+        public const double MaximumTiltDegrees = 10d;
+        public const double TiltNaturalFrequencyPerSecond = 4d;
         private readonly TimingMap timing;
         private readonly Dictionary<PlayableKnobPath, double> pathOffsets = new Dictionary<PlayableKnobPath, double>();
-        private readonly PathTiltState[] tiltPaths;
+        private readonly TiltSegment[] tiltSegments;
 
         internal KnobPathMap(IReadOnlyList<PlayableKnobPath> paths, TimingMap timing)
         {
@@ -60,27 +59,9 @@ namespace REmind.Charting
                 accumulatedX += copy[i].Points[copy[i].Points.Count - 1].X - copy[i].Points[0].X;
             }
             Paths = Array.AsReadOnly(copy);
-            tiltPaths = new PathTiltState[copy.Length];
-            for (int i = 0; i < copy.Length; i++)
-            {
-                var path = copy[i];
-                double entryTilt = i == 0 ? 0d : EvaluatePathTilt(i - 1, path.StartTimeMs);
-                var attacks = new List<TiltAttack> { new TiltAttack(path.StartTimeMs, entryTilt) };
-                foreach (var point in path.Points)
-                {
-                    if (point.Incoming != ChartKnobInterpolation.Step || point.TimeMs <= attacks[attacks.Count - 1].TimeMs) continue;
-                    double fromTilt = EvaluateActiveTilt(path, attacks, point.TimeMs, includeInstant: false);
-                    attacks.Add(new TiltAttack(point.TimeMs, fromTilt));
-                }
-                double returnStart = path.EndTimeMs;
-                var last = path.Points[path.Points.Count - 1];
-                // A final Step needs time to show its new X target before returning.
-                if (last.Incoming == ChartKnobInterpolation.Step)
-                    returnStart += TiltAttackDurationMs;
-                tiltPaths[i] = new PathTiltState(attacks.ToArray(), returnStart,
-                    EvaluateActiveTilt(path, attacks, returnStart, includeInstant: true));
-            }
+            tiltSegments = BuildTiltSegments();
         }
+
         public IReadOnlyList<PlayableKnobPath> Paths { get; }
         public bool HasPaths => Paths.Count != 0;
 
@@ -93,7 +74,7 @@ namespace REmind.Charting
             for (int i = 0; i < Paths.Count && Paths[i].StartTimeMs <= chartTimeMs; i++) selected = i;
             if (selected < 0) return default;
             double x = EvaluateAuthoredX(Paths[selected], chartTimeMs, includeInstant: true);
-            return new KnobPathState(true, x + GetPathOffsetX(Paths[selected]), EvaluatePathTilt(selected, chartTimeMs));
+            return new KnobPathState(true, x + GetPathOffsetX(Paths[selected]), EvaluateTilt(chartTimeMs));
         }
 
         private double EvaluateAuthoredX(PlayableKnobPath path, double timeMs, bool includeInstant)
@@ -113,39 +94,123 @@ namespace REmind.Charting
             return x;
         }
 
-        private double EvaluateActiveTilt(PlayableKnobPath path, IReadOnlyList<TiltAttack> attacks,
-            double timeMs, bool includeInstant)
+        private TiltSegment[] BuildTiltSegments()
         {
-            int index = 0;
-            while (index + 1 < attacks.Count && attacks[index + 1].TimeMs <= timeMs) index++;
-            TiltAttack attack = attacks[index];
-            double target = -EvaluateAuthoredX(path, timeMs, includeInstant) * MaximumTiltDegrees;
-            double blend = ChartEasing.SmoothStep01((timeMs - attack.TimeMs) / TiltAttackDurationMs);
-            return attack.FromDegrees + (target - attack.FromDegrees) * blend;
+            var segments = new List<TiltSegment>();
+            var state = default(TiltState);
+            double previousEndTime = 0d;
+            double previousEndX = 0d;
+            foreach (PlayableKnobPath path in Paths)
+            {
+                AddTiltSegments(segments, ref state, previousEndTime, path.StartTimeMs, 0d, 0d);
+                var times = new SortedSet<double>();
+                for (int i = 0; i < path.Points.Count; i++)
+                {
+                    PlayableKnobPathPoint end = path.Points[i];
+                    times.Add(end.TimeMs);
+                    if (i == 0 || !KnobPathEvaluator.IsCurve(end.Incoming)) continue;
+                    PlayableKnobPathPoint start = path.Points[i - 1];
+                    for (int sample = 1; sample < KnobPathEvaluator.CurveSegments; sample++)
+                        times.Add(timing.TimeAtPosition(start.Position + (end.Position - start.Position) *
+                            (double)sample / KnobPathEvaluator.CurveSegments));
+                }
+                foreach (TimingPoint point in timing.Points)
+                    if (point.StartTimeMs > path.StartTimeMs && point.StartTimeMs < path.EndTimeMs)
+                        times.Add(point.StartTimeMs);
+                double startTime = path.StartTimeMs;
+                double offset = GetPathOffsetX(path);
+                foreach (double endTime in times)
+                {
+                    if (endTime <= startTime) continue;
+                    double startX = EvaluateAuthoredX(path, startTime, includeInstant: true) + offset - previousEndX;
+                    double endX = EvaluateAuthoredX(path, endTime, includeInstant: false) + offset - previousEndX;
+                    AddTiltSegments(segments, ref state, startTime, endTime, startX, endX);
+                    startTime = endTime;
+                }
+                previousEndTime = path.EndTimeMs;
+                // Only a completed path changes the force's center; its line position stays accumulated.
+                previousEndX = path.Points[path.Points.Count - 1].X + offset;
+            }
+            if (Paths.Count > 0)
+                segments.Add(new TiltSegment(previousEndTime, 0d, 0d, state));
+            return segments.ToArray();
         }
 
-        private double EvaluatePathTilt(int index, double timeMs)
+        private static void AddTiltSegments(List<TiltSegment> segments, ref TiltState state,
+            double startTime, double endTime, double startX, double endX)
         {
-            PathTiltState state = tiltPaths[index];
-            if (timeMs <= state.ReturnStartMs)
-                return EvaluateActiveTilt(Paths[index], state.Attacks, timeMs, includeInstant: true);
-            return state.EndDegrees * (1d - ChartEasing.SmoothStep01((timeMs - state.ReturnStartMs) / TiltReturnDurationMs));
+            if (endTime <= startTime) return;
+            // Clamping the driving force adds a boundary wherever a linear span crosses +/-1.
+            var fractions = new List<double> { 0d, 1d };
+            if (startX != endX)
+                foreach (double limit in new[] { -1d, 1d })
+                {
+                    double fraction = (limit - startX) / (endX - startX);
+                    if (fraction > 0d && fraction < 1d) fractions.Add(fraction);
+                }
+            fractions.Sort();
+            for (int i = 1; i < fractions.Count; i++)
+            {
+                double a = fractions[i - 1], b = fractions[i];
+                double time = startTime + (endTime - startTime) * a;
+                double durationSeconds = (endTime - startTime) * (b - a) / 1000d;
+                double target = TiltTarget(startX + (endX - startX) * a);
+                double endTarget = TiltTarget(startX + (endX - startX) * b);
+                var segment = new TiltSegment(time, target, (endTarget - target) / durationSeconds, state);
+                segments.Add(segment);
+                state = segment.Evaluate(durationSeconds);
+            }
         }
 
-        private readonly struct TiltAttack
+        private static double TiltTarget(double lineX) =>
+            -MaximumTiltDegrees * Math.Max(-1d, Math.Min(1d, lineX));
+
+        private double EvaluateTilt(double timeMs)
         {
-            public TiltAttack(double timeMs, double fromDegrees) { TimeMs = timeMs; FromDegrees = fromDegrees; }
-            public double TimeMs { get; }
-            public double FromDegrees { get; }
+            int low = 0, high = tiltSegments.Length;
+            while (low < high)
+            {
+                int middle = low + (high - low) / 2;
+                if (tiltSegments[middle].StartTimeMs <= timeMs) low = middle + 1;
+                else high = middle;
+            }
+            if (low == 0) return 0d;
+            TiltSegment segment = tiltSegments[low - 1];
+            return segment.Evaluate((timeMs - segment.StartTimeMs) / 1000d).Angle;
         }
 
-        private readonly struct PathTiltState
+        private readonly struct TiltState
         {
-            public PathTiltState(TiltAttack[] attacks, double returnStartMs, double endDegrees)
-            { Attacks = attacks; ReturnStartMs = returnStartMs; EndDegrees = endDegrees; }
-            public TiltAttack[] Attacks { get; }
-            public double ReturnStartMs { get; }
-            public double EndDegrees { get; }
+            public TiltState(double angle, double velocity) { Angle = angle; Velocity = velocity; }
+            public double Angle { get; }
+            public double Velocity { get; }
+        }
+
+        private readonly struct TiltSegment
+        {
+            private readonly double target, targetVelocity, displacement, transientVelocity;
+            public TiltSegment(double timeMs, double target, double targetVelocity, TiltState state)
+            {
+                StartTimeMs = timeMs;
+                this.target = target;
+                this.targetVelocity = targetVelocity;
+                displacement = state.Angle - target + 2d * targetVelocity / TiltNaturalFrequencyPerSecond;
+                transientVelocity = state.Velocity - targetVelocity + TiltNaturalFrequencyPerSecond * displacement;
+            }
+            public double StartTimeMs { get; }
+
+            public TiltState Evaluate(double seconds)
+            {
+                // Exact critically damped solution: angle'' + 8 angle' + 16 angle = 16 target.
+                // Each target span is linear in chart time, so queries never integrate frame history.
+                double decay = Math.Exp(-TiltNaturalFrequencyPerSecond * seconds);
+                double movingTarget = target + targetVelocity * seconds;
+                if (decay == 0d) return new TiltState(movingTarget - 2d * targetVelocity / TiltNaturalFrequencyPerSecond, targetVelocity);
+                double transient = displacement + transientVelocity * seconds;
+                double angle = movingTarget - 2d * targetVelocity / TiltNaturalFrequencyPerSecond + transient * decay;
+                double velocity = targetVelocity + (transientVelocity - TiltNaturalFrequencyPerSecond * transient) * decay;
+                return new TiltState(angle, velocity);
+            }
         }
     }
 }

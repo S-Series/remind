@@ -29,6 +29,53 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
     public IReadOnlyList<GameObject> SelectedNoteObjects => selectedNoteObjects;
     public event Action<IReadOnlyList<GameObject>> SelectionChanged;
 
+    internal readonly struct SelectedNote
+    {
+        internal readonly int Position, Line;
+        internal readonly NoteType Type;
+        internal readonly NoteHandleType Handle;
+        internal readonly bool SecondKnob;
+
+        internal SelectedNote(ChartHolder holder, int line, NoteType type, NoteHandleType handle)
+        {
+            Position = holder.AbsoluteChartPosition;
+            Line = line;
+            Type = type;
+            Handle = handle;
+            SecondKnob = ChartManager.GetHolder(Position)?.secondKnobPoint == holder;
+        }
+    }
+
+    internal SelectedNote[] CaptureSelection()
+    {
+        var result = new List<SelectedNote>();
+        foreach (GameObject view in selectedNoteObjects)
+            if (ChartManager.TryGetNoteData(view, out ChartHolder holder, out int line,
+                    out NoteType type, out NoteHandleType handle, out _))
+                result.Add(new SelectedNote(holder, line, type, handle));
+        return result.ToArray();
+    }
+
+    internal void RestoreSelection(SelectedNote[] notes)
+    {
+        ClearSelectionVisuals();
+        foreach (Transform field in new[] { leftNoteField, middleNoteField, rightNoteField, specialNoteField })
+        foreach (ChartNoteSelectable target in field.GetComponentsInChildren<ChartNoteSelectable>())
+        {
+            if (!ChartManager.TryGetNoteData(target.gameObject, out ChartHolder holder,
+                    out int line, out NoteType type, out NoteHandleType handle, out _)) continue;
+            foreach (SelectedNote selected in notes)
+                if (selected.Position == holder.AbsoluteChartPosition && selected.Line == line &&
+                    selected.Type == type && selected.Handle == handle &&
+                    selected.SecondKnob == (ChartManager.GetHolder(selected.Position)?.secondKnobPoint == holder))
+                {
+                    AddSelectedObject(target.gameObject);
+                    break;
+                }
+        }
+        SelectionChanged?.Invoke(selectedNoteObjects);
+    }
+
     private void Awake()
     {
         if (!inputRouter)

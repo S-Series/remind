@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4d8e7b3c8ff5a804eab44d1076e85247, type: 3}
   m_Name: Air
-  m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Input.Judgement.NoteJudgeWindowProfile
+  m_EditorClassIdentifier: REmind.Common::REmind.Common.NoteJudgeWindowProfile
   noteKind: 4
   windows:
     perfectPlusWindowMs: 40

@@ -5,7 +5,7 @@ using UnityEngine;
 public sealed class GameRuleConfig : ScriptableObject
 {
     [Header("Judgement")]
-    [SerializeField] private JudgeWindows baseJudgeWindows = new JudgeWindows(40, 80, 130, 175);
+    [SerializeField] private JudgeWindows baseJudgeWindows = JudgeWindows.Default;
 
     [Header("Gauge")]
     [SerializeField] private HealthGaugeType gaugeType = HealthGaugeType.Normal;

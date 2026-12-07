@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -18,62 +17,6 @@ namespace REmind.ChartMaker.Tests
         private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
         private bool enteredPlayMode;
 
-        [TestCase(1f)]
-        [TestCase(2.5f)]
-        public void PreviewTranslatesWholePathWithoutExtensionsOrChangedJudgementPoints(float speed)
-        {
-            var document = new ChartDocument(4800, 4, 120d);
-            var note = new ChartDocumentNote("preview offset", ChartNoteKind.Knob, 10, 0, 3600);
-            note.Points[0].KnobX = -0.5d; note.Points[1].KnobX = 0.5d;
-            document.Notes.Add(note);
-            document.TimingEvents.Add(new ChartTimingEvent(1500, 240d));
-            document.LineSpeedEvents.Add(new ChartLineSpeedEvent(600, 2d));
-            document.LineSpeedEvents.Add(new ChartLineSpeedEvent(1500, 0.5d));
-            var compiled = ChartCompiler.Compile(document, 1d / ChartHolder.PositionUnitsPerWorldUnit);
-            Assert.IsTrue(compiled.Succeeded);
-            var chart = compiled.Snapshot; var knob = chart.KnobPaths.Single();
-            var original = KnobPathView.BuildPlayablePoints(knob, chart, 15f);
-            var root = new GameObject("Preview translation"); root.SetActive(false);
-            try
-            {
-                var placement = root.AddComponent<ChartPlacementController>();
-                Transform editing = NewField("Editing", root.transform), preview = NewField("Preview", root.transform);
-                Set(placement, "middleNoteField", editing); Set(placement, "chartPreviewNoteField", preview);
-                Set(placement, "centerPreviewDisplayScale", speed);
-                Invoke(placement, "CreateKnobPathViews", original, knob);
-                Vector3[] Centers(Transform field)
-                {
-                    Mesh mesh = field.GetComponentInChildren<MeshFilter>(true).sharedMesh;
-                    return Enumerable.Range(0, mesh.vertexCount/2).Select(i =>
-                        (mesh.vertices[i*2]+mesh.vertices[i*2+1])*0.5f).ToArray();
-                }
-                Vector3[] displayed = Centers(preview), unshifted = Centers(editing);
-                float offset = 0f;
-                Assert.That(offset, Is.Zero);
-                Assert.That(displayed.Length, Is.EqualTo(original.Count), "No prepended/appended guide points.");
-                for(int i=0;i<original.Count;i++)
-                {
-                    Assert.That(displayed[i].x, Is.EqualTo(original[i].X/15f*20f).Within(0.001f));
-                    Assert.That(displayed[i].y, Is.EqualTo((original[i].Y+offset)*speed).Within(0.001f));
-                    Assert.That(unshifted[i].y, Is.EqualTo(original[i].Y).Within(0.001f));
-                }
-                var ends = (List<double?>)typeof(ChartPlacementController).GetField("centerPathEndTimes",Hidden).GetValue(placement);
-                Assert.That(ends.All(end => end==knob.EndTimeMs), Is.True);
-                Assert.That(KnobPathView.BuildPlayablePoints(knob, chart, 15f).Select(v=>new Vector2(v.X,v.Y)),
-                    Is.EqualTo(original.Select(v=>new Vector2(v.X,v.Y))), "Shared/Game geometry must remain unchanged.");
-                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
-                Set(placement, "chartPreviewKnobNotePrefab", prefab);
-                var icons = (GameObject[])typeof(ChartPlacementController).GetMethod("CreateCenterObjects",Hidden)
-                    .Invoke(placement,new object[] { prefab, new Vector3(3f,20f,0f), REmind.Data.NoteType.Knob });
-                Assert.That(icons[0].transform.localPosition.y, Is.EqualTo(20f));
-                Assert.That(icons[1].transform.localPosition.y, Is.EqualTo((20f+offset)*speed));
-                Assert.That(knob.Points.Count, Is.EqualTo(2));
-                Assert.That(knob.Points.Last().Position, Is.EqualTo(3600));
-                Assert.That(knob.EndTimeMs, Is.EqualTo(chart.TimingMap.TimeAtPosition(3600)));
-            }
-            finally { Object.DestroyImmediate(root); }
-        }
-
         [UnityTearDown]
         public IEnumerator LeavePlayMode()
         {
@@ -82,7 +25,7 @@ namespace REmind.ChartMaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator PreviewUsesScrollAndHighSpeedIndependentlyOfEditorZoomAndPlaybackGeometry()
+        public IEnumerator InGameRibbonsFollowCompiledPathsAcrossHighSpeedAndPlayback()
         {
             yield return new EnterPlayMode();
             enteredPlayMode = true;
@@ -120,8 +63,8 @@ namespace REmind.ChartMaker.Tests
                 Set(placement, "chartPreviewNoteField", preview);
                 Set(placement, "chartCore", core);
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                    "Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
-                Set(placement, "chartPreviewKnobNotePrefab", prefab);
+                    "Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab");
+                Set(placement, "knobNotePrefab", prefab);
                 Set(playback, "chartCore", core);
                 Set(playback, "placementController", placement);
                 Set(playback, "previewFloorRenderer", floor);
@@ -131,9 +74,9 @@ namespace REmind.ChartMaker.Tests
                 {
                     var point = new ChartHolder(position / 4800, position % 4800)
                     { hasKnobPoint = true, knobX = x, knobPointKind = kind, knobCurve = curve };
-                    point.knobPointObjects = new[] { Object.Instantiate(prefab, editing), Object.Instantiate(prefab, preview) };
-                    foreach (GameObject icon in point.knobPointObjects)
-                        icon.transform.localPosition = new Vector3((float)x * 15f, point.WorldY, 0f);
+                    point.knobPointObjects = (GameObject[])typeof(ChartPlacementController)
+                        .GetMethod("CreateCenterObjects", Hidden).Invoke(placement,
+                            new object[] { prefab, new Vector3((float)x * 15f, point.WorldY, 0f), REmind.Data.NoteType.Knob });
                     return point;
                 }
                 ChartHolder start = Point(600, -0.8, ChartNotePointKind.Start, ChartKnobInterpolation.Sin);
@@ -141,8 +84,10 @@ namespace REmind.ChartMaker.Tests
                 pair.secondKnobPoint = Point(2400, 0.8, ChartNotePointKind.Mid, ChartKnobInterpolation.Cos);
                 pair.secondKnobPoint.knobInterpolation = ChartKnobInterpolation.Step;
                 ChartHolder end = Point(4200, -0.4, ChartNotePointKind.Mid, ChartKnobInterpolation.Linear);
+                ChartHolder next = Point(4800, 0.1d, ChartNotePointKind.Start, ChartKnobInterpolation.Linear);
+                ChartHolder nextEnd = Point(5400, 0.35d, ChartNotePointKind.Mid, ChartKnobInterpolation.Linear);
                 ChartHolder orphan = Point(6000, 0.1, ChartNotePointKind.Start, ChartKnobInterpolation.Linear);
-                foreach (ChartHolder point in new[] { start, pair, end, orphan }) rows.Add(point);
+                foreach (ChartHolder point in new[] { start, pair, end, next, nextEnd, orphan }) rows.Add(point);
                 ChartHolderDocumentBuildResult build = ChartHolderDocumentAdapter.Build(ChartManager.ChartHolders, 120d, 4);
                 Assert.IsTrue(build.Succeeded);
                 build.Document.TimingEvents.Add(new ChartTimingEvent(1500, 180d));
@@ -165,80 +110,85 @@ namespace REmind.ChartMaker.Tests
                 Invoke(placement, "RefreshKnobPaths", (object)null);
                 floor.SetSessionSnapshot(chart);
 
-                KnobPathView ActivePath(Transform field) => field.GetComponentsInChildren<KnobPathView>(true)
-                    .Single(view => view.gameObject.activeSelf);
-                Vector3[] Centers(Transform field)
+                KnobPathView[] ActivePaths(Transform field) => field.GetComponentsInChildren<KnobPathView>(true)
+                    .Where(view => view.transform.parent.gameObject.activeSelf).ToArray();
+                Vector3[] Centers(Transform field, KnobPathView view)
                 {
-                    KnobPathView view = ActivePath(field);
                     MeshFilter mesh = view.GetComponentInChildren<MeshFilter>();
                     Vector3[] vertices = mesh.sharedMesh.vertices;
                     return Enumerable.Range(0, vertices.Length / 2).Select(i => field.InverseTransformPoint(
                         mesh.transform.TransformPoint((vertices[i * 2] + vertices[i * 2 + 1]) * 0.5f))).ToArray();
                 }
-                void AssertPreview(float speed)
+                void AssertPreview()
                 {
-                    foreach (ChartHolder point in new[] { start, pair, pair.secondKnobPoint, end, orphan })
+                    Assert.That(preview.childCount, Is.Zero, "In-Game has no editing handles or placement cursor.");
+                    KnobPathView[] paths = ActivePaths(line);
+                    Assert.That(paths, Has.Length.EqualTo(2));
+                    Assert.That(line.GetComponentsInChildren<SpriteRenderer>(true), Is.Empty);
+                    Vector3[] first = Centers(line, paths[0]);
+                    Vector3[] second = Centers(line, paths[1]);
+                    void CheckPoint(Vector3 point, int position, float x)
                     {
-                        Vector3 icon = point.knobPointObjects[1].transform.localPosition;
-                        Assert.That(icon.x, Is.EqualTo((point == orphan ? point.knobX : point.knobX + 0.8d) * 20f).Within(0.001f));
-                        Assert.That(icon.y, Is.EqualTo(chart.ScrollMap.FloorPositionAtChartPosition(
-                            point.AbsoluteChartPosition) * speed).Within(0.001f), "Preview icon must share the unshifted compiled scroll geometry.");
+                        float y = (float)chart.ScrollMap.FloorPositionAtChartPosition(position) * floor.DisplayScale;
+                        Assert.That(point.x, Is.EqualTo(x).Within(0.001f));
+                        Assert.That(point.y, Is.EqualTo(y).Within(0.001f));
                     }
-                    Vector3[] centers = Centers(preview);
-                    void Contains(double position, double x)
+                    CheckPoint(first.First(), 600, 0f);
+                    CheckPoint(first.Last(), 4200, 8f);
+                    CheckPoint(second.First(), 4800, 8f);
+                    CheckPoint(second.Last(), 5400, 13f);
+                    float stepY = (float)chart.ScrollMap.FloorPositionAtChartPosition(2400) * floor.DisplayScale;
+                    var step = first.Where(p => Mathf.Abs(p.y - stepY) < 0.001f).ToArray();
+                    Assert.That(step.Select(p => p.x).ToArray(), Is.EqualTo(new[] { 20f, 32f }).Within(0.001f));
+                    var renderer = paths[0].GetComponentInChildren<MeshRenderer>(true);
+                    Assert.That(renderer.sortingLayerID, Is.EqualTo(SortingLayer.NameToID("Notes")));
+                    Assert.That(renderer.sortingOrder, Is.EqualTo(short.MinValue));
+                    foreach (ChartHolder point in new[] { start, pair, pair.secondKnobPoint, end, next, nextEnd, orphan })
                     {
-                        var expected = new Vector3((float)(x + 0.8d) * 20f,
-                            ((float)chart.ScrollMap.FloorPositionAtChartPosition(position)) * speed, 0f);
-                        Assert.That(centers.Any(center => Vector3.Distance(center, expected) < 0.001f), Is.True,
-                            "Missing Preview path sample at chart position " + position);
+                        GameObject handle = point.knobPointObjects.Single();
+                        Assert.That(handle.transform.parent, Is.SameAs(editing));
+                        Assert.That(handle.transform.localPosition.x, Is.EqualTo(point.knobX * 15f).Within(0.001f));
                     }
-                    Contains(600, -0.8);
-                    Contains(1500, -0.8 + Math.Sin(Math.PI / 4d));
-                    Contains(1200, -0.8 + Math.Sin(Math.PI / 6d));
-                    Contains(2400, 0.2);
-                    Contains(2400, 0.8);
-                    Contains(3300, 0.8 - 1.2 * (1d - Math.Cos(Math.PI / 4d)));
-                    Contains(4200, -0.4);
-                    Assert.That(centers.First().x, Is.Zero.Within(0.001f));
-                    Assert.That(centers.First().y, Is.EqualTo((chart.ScrollMap.FloorPositionAtChartPosition(600)) * speed).Within(0.001f));
-                    Assert.That(centers.Last().x, Is.EqualTo(8f).Within(0.001f));
-                    Assert.That(centers.Last().y, Is.EqualTo((chart.ScrollMap.FloorPositionAtChartPosition(4200)) * speed).Within(0.001f));
+                    void CheckOffset(int position, double x) => Assert.That(
+                        floor.EvaluateCenterOffsetX((float)chart.ScrollMap.FloorPositionAtChartPosition(position)),
+                        Is.EqualTo(x).Within(0.002f), "Gameplay line center at " + position);
+                    CheckOffset(600, 0d);
+                    CheckOffset(1500, 20d * Math.Sin(Math.PI / 4d));
+                    CheckOffset(2400, 32d);
+                    CheckOffset(3300, 20d * (1.6d - 1.2d * (1d - Math.Cos(Math.PI / 4d))));
+                    CheckOffset(4200, 8d);
                     Assert.That(preview.localScale, Is.EqualTo(Vector3.one));
-                    Assert.That(start.knobPointObjects[1].transform.localScale, Is.EqualTo(Vector3.one));
                 }
-                AssertPreview(1f);
-                Assert.That((float)typeof(ChartPreviewFloorRenderer).GetField("halfWidth", Hidden).GetValue(floor),
-                    Is.EqualTo(20f), "Generated floor must follow the source Line edges.");
+                AssertPreview();
                 scroll.SetPreviewHighSpeedScale(2.5f);
-                AssertPreview(2.5f);
-                Vector3[] beforeZoom = ActivePath(preview).GetComponentInChildren<MeshFilter>().sharedMesh.vertices;
+                AssertPreview();
                 Set(guide, "verticalDisplayScale", 4f);
                 Invoke(placement, "HandleVerticalDisplayScaleChanged", 4f);
-                AssertPreview(2.5f);
-                Assert.That(ActivePath(preview).GetComponentInChildren<MeshFilter>().sharedMesh.vertices,
-                    Is.EqualTo(beforeZoom), "Editor zoom must not change Preview ribbon thickness or shape.");
-                Assert.That(Centers(editing).Last().y, Is.EqualTo(end.WorldY).Within(0.001f));
+                AssertPreview();
+                KnobPathView EditingFirstPath() => editing.GetComponentsInChildren<KnobPathView>(true)
+                    .First(view => view.gameObject.activeSelf);
+                Assert.That(Centers(editing, EditingFirstPath()).Last().y, Is.EqualTo(end.WorldY).Within(0.001f));
 
                 Set(playback, "snapshot", chart);
                 Set(playback, "viewBindings", build.ViewBindings);
                 Invoke(playback, "ApplySnapshotViewGeometry");
-                AssertPreview(2.5f);
-                PlayableKnobPath knob = chart.KnobPaths.Single();
-                Invoke(placement, "SetKnobPreviewTime", knob.Points[1].TimeMs + 1d);
-                Assert.IsTrue(ActivePath(preview).gameObject.activeSelf, "Mid-song start must preserve the remaining path.");
-                Invoke(placement, "SetKnobPreviewTime", knob.EndTimeMs);
-                Assert.IsTrue(ActivePath(preview).gameObject.activeSelf);
-                Invoke(placement, "SetKnobPreviewTime", knob.EndTimeMs + 1d);
-                Assert.IsFalse(preview.GetComponentsInChildren<KnobPathView>(true).Any(view => view.gameObject.activeSelf));
+                AssertPreview();
+                Assert.That(Centers(editing, EditingFirstPath()).Last().y,
+                    Is.EqualTo(chart.KnobPaths.First().Points.Last().FloorPosition).Within(0.001f));
                 Invoke(playback, "RestoreSnapshotViewGeometry");
-                AssertPreview(2.5f);
+                AssertPreview();
                 Assert.That(end.knobPointObjects[0].transform.localPosition.y, Is.EqualTo(end.WorldY).Within(0.001f));
                 Assert.IsTrue(placement.TryEditCenterNote(end.knobPointObjects[0], end.AbsoluteChartPosition,
                     end.knobPointKind, end.knobX, out string editError), editError);
-                AssertPreview(2.5f);
+                AssertPreview();
                 Assert.That(start.knobCurve, Is.EqualTo(ChartKnobInterpolation.Sin));
                 Assert.That(pair.secondKnobPoint.knobInterpolation, Is.EqualTo(ChartKnobInterpolation.Step));
                 Assert.That(pair.secondKnobPoint.knobCurve, Is.EqualTo(ChartKnobInterpolation.Cos));
+                var clearedViews = ActivePaths(line);
+                floor.SetSessionSnapshot(ChartCompiler.Compile(new ChartDocument(4800, 4, 120d)).Snapshot);
+                Assert.That(ActivePaths(line), Is.Empty);
+                yield return null;
+                Assert.That(clearedViews.All(view => !view), Is.True, "Loading a chart removes the previous meshes.");
             }
             finally
             {
@@ -257,7 +207,7 @@ namespace REmind.ChartMaker.Tests
         }
 
         [Test]
-        public void TouchingPathsUseTheirOwnOffsetWhileAuthoredStartCanMove()
+        public void TouchingPathsKeepRuntimeOffsetWhileAuthoredStartCanMove()
         {
             const BindingFlags statics=BindingFlags.Static|BindingFlags.NonPublic;
             var rows=(IList)typeof(ChartManager).GetField("ChartHolderList",statics).GetValue(null);
@@ -273,8 +223,7 @@ namespace REmind.ChartMaker.Tests
                 {
                     var row=new ChartHolder(position/4800,position%4800) {hasKnobPoint=true,knobX=x,knobPointKind=kind};
                     var a=new GameObject("Edit icon");a.transform.SetParent(editing,false);
-                    var b=new GameObject("Preview icon");b.transform.SetParent(preview,false);
-                    row.knobPointObjects=new[]{a,b};rows.Add(row);return row;
+                    row.knobPointObjects=new[]{a};rows.Add(row);return row;
                 }
                 var first=Point(0,-0.5d,ChartNotePointKind.Start);
                 Point(2400,0.5d,ChartNotePointKind.End);
@@ -287,7 +236,8 @@ namespace REmind.ChartMaker.Tests
                 bPath.Points.Add(new ChartKnobPathPoint(4800,-0.25d));document.KnobPaths.Add(bPath);
                 var result=ChartCompiler.Compile(document);Assert.That(result.Succeeded,Is.True);
                 Invoke(placement,"SetCenterPreviewGeometry",result.Snapshot,1f);
-                Assert.That(next.knobPointObjects[1].transform.localPosition.x,Is.EqualTo(20f));
+                Assert.That(preview.childCount, Is.Zero);
+                Assert.That(ChartPathPresentation.LineX(result.Snapshot, 1000d, 20d), Is.EqualTo(20d));
                 Assert.That(next.knobPointObjects[0].transform.localPosition.x,Is.EqualTo(11.25f));
                 Set(placement,"draggedNoteType",REmind.Data.NoteType.Knob);
                 Set(placement,"dragAnchor",first.knobPointObjects[0]);

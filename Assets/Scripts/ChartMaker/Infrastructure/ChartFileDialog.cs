@@ -46,8 +46,7 @@ internal static class ChartFileDialog
             GetInitialDirectory(initialPath),
             new[]
             {
-                "Audio Files", "wav,mp3,ogg,aif,aiff",
-                "All Files", "*"
+                "Audio Files", "wav,mp3,ogg,aif,aiff"
             });
 #elif UNITY_STANDALONE_WIN
         return ShowWindowsDialog(
@@ -55,7 +54,7 @@ internal static class ChartFileDialog
             initialPath,
             "Open Music",
             "Audio Files (*.wav;*.mp3;*.ogg;*.aif;*.aiff)\0" +
-            "*.wav;*.mp3;*.ogg;*.aif;*.aiff\0All Files (*.*)\0*.*\0\0",
+            "*.wav;*.mp3;*.ogg;*.aif;*.aiff\0\0",
             null);
 #else
         Debug.LogError(

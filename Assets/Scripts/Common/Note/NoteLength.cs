@@ -22,6 +22,9 @@ public sealed class NoteLength : MonoBehaviour
 
     [Header("Ribbon Body")]
     [SerializeField] private Sprite baseSprite;
+    [SerializeField, Min(0f)] private float ribbonHalfWidthOverride;
+    [SerializeField] private Material ribbonMaterialOverride;
+    [SerializeField, Min(0f)] private float ribbonThickness;
     [SerializeField] private RibbonPoint[] ribbonPoints =
         Array.Empty<RibbonPoint>();
     [Header("Editor Preview")]
@@ -38,8 +41,12 @@ public sealed class NoteLength : MonoBehaviour
     private bool ribbonColliderEnabled = true;
     private float verticalDisplayScale = 1f;
 
-    /// <summary>선택한 Sprite가 차지하는 로컬 폭의 절반입니다.</summary>
-    public float DefaultHalfWidth => baseSprite
+    public bool IsBoxBody => ribbonThickness > Mathf.Epsilon;
+
+    /// <summary>리본이 차지하는 로컬 폭의 절반입니다.</summary>
+    public float DefaultHalfWidth => ribbonHalfWidthOverride > 0f
+        ? ribbonHalfWidthOverride
+        : baseSprite
         ? baseSprite.bounds.extents.x
         : 0f;
 
@@ -62,7 +69,7 @@ public sealed class NoteLength : MonoBehaviour
         RefreshRibbon();
     }
 
-    /// <summary>선택한 Sprite 폭으로 곧은 리본을 만들어 길이를 적용합니다.</summary>
+    /// <summary>설정된 폭으로 곧은 리본을 만들어 길이를 적용합니다.</summary>
     public void SetStraightLength(float length)
     {
         float halfWidth = DefaultHalfWidth;
@@ -166,7 +173,7 @@ public sealed class NoteLength : MonoBehaviour
             Destroy(ribbonMesh);
         }
 
-        if (ribbonMaterial)
+        if (ribbonMaterial && ribbonMaterial.HasProperty("_MainTex"))
         {
             Destroy(ribbonMaterial);
         }
@@ -174,7 +181,8 @@ public sealed class NoteLength : MonoBehaviour
 
     private void RefreshRibbon()
     {
-        if (!CanBuildRibbon() || !EnsureRibbonRenderer())
+        if (currentLength <= Mathf.Epsilon ||
+            !CanBuildRibbon() || !EnsureRibbonRenderer())
         {
             SetRibbonVisible(false);
             return;
@@ -231,6 +239,9 @@ public sealed class NoteLength : MonoBehaviour
 
         SpriteRenderer styleSource =
             GetComponentInChildren<SpriteRenderer>(true);
+        Renderer orderSource = styleSource
+            ? styleSource
+            : GetComponentInChildren<MeshRenderer>(true);
         ribbonObject = new GameObject(
             "Generated Note Length Ribbon",
             typeof(MeshFilter),
@@ -252,9 +263,9 @@ public sealed class NoteLength : MonoBehaviour
         ribbonMesh.MarkDynamic();
         ribbonMeshFilter.sharedMesh = ribbonMesh;
 
-        Material sourceMaterial = styleSource
-            ? styleSource.sharedMaterial
-            : null;
+        Material sourceMaterial = ribbonMaterialOverride
+            ? ribbonMaterialOverride
+            : styleSource ? styleSource.sharedMaterial : null;
         Shader fallbackShader = Shader.Find("Sprites/Default");
 
         if (!sourceMaterial && !fallbackShader)
@@ -271,13 +282,13 @@ public sealed class NoteLength : MonoBehaviour
         ribbonMaterial.name = $"{name} Note Length Ribbon (Runtime)";
         ribbonMeshRenderer.sharedMaterial = ribbonMaterial;
 
-        if (styleSource)
+        if (orderSource)
         {
             ribbonMeshRenderer.sortingLayerID =
-                styleSource.sortingLayerID;
-            ribbonMeshRenderer.sortingOrder = styleSource.sortingOrder - 1;
+                orderSource.sortingLayerID;
+            ribbonMeshRenderer.sortingOrder = orderSource.sortingOrder - 1;
 
-            if (ribbonMaterial.HasProperty("_Color"))
+            if (styleSource && ribbonMaterial.HasProperty("_Color"))
             {
                 ribbonMaterial.color = styleSource.color;
             }
@@ -300,15 +311,109 @@ public sealed class NoteLength : MonoBehaviour
     private void BuildRibbonMesh()
     {
         int segmentCount = ribbonPoints.Length - 1;
-        Vector3[] vertices = new Vector3[segmentCount * 4];
-        Vector2[] uvs = new Vector2[segmentCount * 4];
-        int[] triangles = new int[segmentCount * 6];
+        bool extruded = ribbonThickness > Mathf.Epsilon;
+        int quadCount = segmentCount * (extruded ? 4 : 1) +
+            (extruded ? 2 : 0);
+        Vector3[] vertices = new Vector3[quadCount * 4];
+        Vector2[] uvs = new Vector2[quadCount * 4];
+        Vector4[] faceUvs = new Vector4[quadCount * 4];
+        Vector4[] boxCoordinates = new Vector4[quadCount * 4];
+        Vector2[] boxTopUvs = new Vector2[quadCount * 4];
+        int[] triangles = new int[quadCount * 6];
         float startY = ribbonPoints[0].y;
         float profileLength =
             ribbonPoints[ribbonPoints.Length - 1].y - startY;
         float lengthScale =
             currentLength * verticalDisplayScale / profileLength;
         Vector4 spriteUv = DataUtility.GetOuterUV(baseSprite);
+        float fullLength = currentLength * verticalDisplayScale;
+        float topZ = extruded ? -ribbonThickness * 0.5f : 0f;
+        float bottomZ = ribbonThickness * 0.5f;
+        int quadIndex = 0;
+
+        void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+            Vector2 uvA, Vector2 uvB, Vector2 uvC, Vector2 uvD,
+            float face, float slope = 0f, float width = 0f,
+            bool reverse = false, float topEdgeU = 0f)
+        {
+            int vertexIndex = quadIndex * 4;
+            int triangleIndex = quadIndex * 6;
+            vertices[vertexIndex] = a;
+            vertices[vertexIndex + 1] = b;
+            vertices[vertexIndex + 2] = c;
+            vertices[vertexIndex + 3] = d;
+            uvs[vertexIndex] = uvA;
+            uvs[vertexIndex + 1] = uvB;
+            uvs[vertexIndex + 2] = uvC;
+            uvs[vertexIndex + 3] = uvD;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                int index = vertexIndex + corner;
+                Vector3 position = vertices[index];
+                float height = extruded ? (bottomZ - position.z) / ribbonThickness : 1f;
+                faceUvs[index] = new Vector4(face, height, slope, 0f);
+                if (!extruded) continue;
+                float y = position.y - fullLength * 0.5f;
+                float z = (height - 0.5f) * ribbonThickness;
+                boxCoordinates[index] = face < 0.5f
+                    ? new Vector4((uvs[index].x - 0.5f) * width, y, width * 0.5f, fullLength * 0.5f)
+                    : face < 1.5f
+                        ? new Vector4((uvs[index].x - 0.5f) * width, z, width * 0.5f, ribbonThickness * 0.5f)
+                        : new Vector4(y, z, fullLength * 0.5f, ribbonThickness * 0.5f);
+                boxTopUvs[index] = new Vector2(face > 1.5f ? topEdgeU : uvs[index].x,
+                    position.y / fullLength);
+            }
+            triangles[triangleIndex] = vertexIndex;
+            triangles[triangleIndex + 1] = vertexIndex + (reverse ? 2 : 1);
+            triangles[triangleIndex + 2] = vertexIndex + (reverse ? 1 : 2);
+            triangles[triangleIndex + 3] = vertexIndex;
+            triangles[triangleIndex + 4] = vertexIndex + (reverse ? 3 : 2);
+            triangles[triangleIndex + 5] = vertexIndex + (reverse ? 2 : 3);
+            quadIndex++;
+        }
+
+        if (extruded)
+        {
+            for (int i = 0; i < segmentCount; i++)
+            {
+                RibbonPoint start = ribbonPoints[i];
+                RibbonPoint end = ribbonPoints[i + 1];
+                float y0 = (start.y - startY) * lengthScale;
+                float y1 = (end.y - startY) * lengthScale;
+                for (int side = 0; side < 2; side++)
+                {
+                    float x0 = side == 0 ? start.x1 : start.x2;
+                    float x1 = side == 0 ? end.x1 : end.x2;
+                    AddQuad(
+                        new Vector3(x0, y0, bottomZ),
+                        new Vector3(x1, y1, bottomZ),
+                        new Vector3(x1, y1, topZ),
+                        new Vector3(x0, y0, topZ),
+                        new Vector2(y0 / fullLength, 0f), new Vector2(y1 / fullLength, 0f),
+                        new Vector2(y1 / fullLength, 1f), new Vector2(y0 / fullLength, 1f),
+                        2f, Mathf.Approximately(y0, y1) ? 0f : (x1 - x0) / (y1 - y0),
+                        reverse: side == 1, topEdgeU: side);
+                }
+            }
+
+            RibbonPoint first = ribbonPoints[0];
+            RibbonPoint last = ribbonPoints[ribbonPoints.Length - 1];
+            float lastY = (last.y - startY) * lengthScale;
+            AddQuad(
+                new Vector3(first.x1, 0f, bottomZ),
+                new Vector3(first.x2, 0f, bottomZ),
+                new Vector3(first.x2, 0f, topZ),
+                new Vector3(first.x1, 0f, topZ),
+                Vector2.zero, Vector2.right, Vector2.one,
+                Vector2.up, 1f, width: first.x2 - first.x1, reverse: true);
+            AddQuad(
+                new Vector3(last.x1, lastY, bottomZ),
+                new Vector3(last.x2, lastY, bottomZ),
+                new Vector3(last.x2, lastY, topZ),
+                new Vector3(last.x1, lastY, topZ),
+                Vector2.zero, Vector2.right, Vector2.one,
+                Vector2.up, 1f, width: last.x2 - last.x1);
+        }
 
         for (int i = 0; i < segmentCount; i++)
         {
@@ -316,36 +421,44 @@ public sealed class NoteLength : MonoBehaviour
             RibbonPoint end = ribbonPoints[i + 1];
             float scaledStartY = (start.y - startY) * lengthScale;
             float scaledEndY = (end.y - startY) * lengthScale;
-            int vertexIndex = i * 4;
-            int triangleIndex = i * 6;
-
-            vertices[vertexIndex] =
-                new Vector3(start.x1, scaledStartY, 0f);
-            vertices[vertexIndex + 1] =
-                new Vector3(end.x1, scaledEndY, 0f);
-            vertices[vertexIndex + 2] =
-                new Vector3(end.x2, scaledEndY, 0f);
-            vertices[vertexIndex + 3] =
-                new Vector3(start.x2, scaledStartY, 0f);
-
-            uvs[vertexIndex] = new Vector2(spriteUv.x, spriteUv.y);
-            uvs[vertexIndex + 1] = new Vector2(spriteUv.x, spriteUv.w);
-            uvs[vertexIndex + 2] = new Vector2(spriteUv.z, spriteUv.w);
-            uvs[vertexIndex + 3] = new Vector2(spriteUv.z, spriteUv.y);
-
-            triangles[triangleIndex] = vertexIndex;
-            triangles[triangleIndex + 1] = vertexIndex + 1;
-            triangles[triangleIndex + 2] = vertexIndex + 2;
-            triangles[triangleIndex + 3] = vertexIndex;
-            triangles[triangleIndex + 4] = vertexIndex + 2;
-            triangles[triangleIndex + 5] = vertexIndex + 3;
+            // Custom box bodies stretch once; legacy sprite ribbons keep their segment tiling.
+            float v0 = extruded ? (start.y - startY) / profileLength : ribbonMaterialOverride
+                ? Mathf.Lerp(spriteUv.y, spriteUv.w, (start.y - startY) / profileLength)
+                : spriteUv.y;
+            float v1 = extruded ? (end.y - startY) / profileLength : ribbonMaterialOverride
+                ? Mathf.Lerp(spriteUv.y, spriteUv.w, (end.y - startY) / profileLength)
+                : spriteUv.w;
+            float slope = Mathf.Approximately(scaledStartY, scaledEndY) ? 0f :
+                ((end.x1 + end.x2) - (start.x1 + start.x2)) * 0.5f / (scaledEndY - scaledStartY);
+            AddQuad(
+                new Vector3(start.x1, scaledStartY, topZ),
+                new Vector3(end.x1, scaledEndY, topZ),
+                new Vector3(end.x2, scaledEndY, topZ),
+                new Vector3(start.x2, scaledStartY, topZ),
+                new Vector2(extruded ? 0f : spriteUv.x, v0),
+                new Vector2(extruded ? 0f : spriteUv.x, v1),
+                new Vector2(extruded ? 1f : spriteUv.z, v1),
+                new Vector2(extruded ? 1f : spriteUv.z, v0), 0f, slope, start.x2 - start.x1);
+            if (extruded)
+                AddQuad(
+                    new Vector3(start.x1, scaledStartY, bottomZ),
+                    new Vector3(end.x1, scaledEndY, bottomZ),
+                    new Vector3(end.x2, scaledEndY, bottomZ),
+                    new Vector3(start.x2, scaledStartY, bottomZ),
+                    new Vector2(0f, v0), new Vector2(0f, v1),
+                    new Vector2(1f, v1), new Vector2(1f, v0),
+                    0f, slope, start.x2 - start.x1, reverse: true);
         }
 
         ribbonMesh.Clear();
         ribbonMesh.vertices = vertices;
         ribbonMesh.uv = uvs;
+        ribbonMesh.SetUVs(1, faceUvs);
+        ribbonMesh.SetUVs(2, boxCoordinates);
+        ribbonMesh.uv4 = boxTopUvs;
         ribbonMesh.triangles = triangles;
         ribbonMesh.RecalculateBounds();
+        ribbonMesh.RecalculateNormals();
         BuildRibbonCollider(startY, lengthScale);
     }
 

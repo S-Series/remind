@@ -26,26 +26,35 @@ public sealed class ChartScroll : MonoBehaviour
     [SerializeField, Min(0.0001f)] private float snapThreshold = 0.01f;
 
     [Header("Camera Scrolling")]
+    [InspectorName("Preview (Left) Camera")]
     [SerializeField] private Transform scrollCameraTransform;
+    [InspectorName("In-Game (Right) Camera")]
     [SerializeField] private Transform previewCameraTransform;
     [SerializeField] private RectTransform[] cameraFollowRects =
         Array.Empty<RectTransform>();
 
-    [Header("Preview Camera Line Following")]
+    [Header("In-Game (Right) Camera Line Following")]
+    [InspectorName("In-Game Floor Renderer")]
     [SerializeField] private ChartPreviewFloorRenderer previewFloorRenderer;
     [SerializeField]
+    [InspectorName("Use Only Powered Kick X")]
     private bool previewCameraUseOnlyPoweredKickX;
+    [InspectorName("Tilt Degrees Per X Unit")]
     [SerializeField] private float previewCameraTiltDegreesPerXUnit = 0.6f;
     [SerializeField, Min(0f)]
+    [InspectorName("Spin Counter Move X")]
     private float previewCameraSpinCounterMoveX = 3.5f;
     [SerializeField, Min(0f)]
+    [InspectorName("Reference Tilt Counter Move X")]
     private float previewCameraReferenceTiltCounterMoveX = 2f;
     [SerializeField, Min(0f)]
+    [InspectorName("Powered Kick Max X")]
     private float previewCameraPoweredKickMaxX = 7.5f;
     [SerializeField, Min(0f)]
+    [InspectorName("Powered Yaw Max Degrees")]
     private float previewCameraPoweredYawMaxDegrees = 2.5f;
 
-    [Header("Vertical Zoom")]
+    [Header("Preview (Left) Vertical Zoom")]
     [SerializeField, Min(0.1f)] private float minimumVerticalZoom = 0.5f;
     [SerializeField, Min(0.1f)] private float maximumVerticalZoom = 4f;
     [SerializeField, Min(1.01f)] private float verticalZoomMultiplier = 1.1f;
@@ -97,6 +106,19 @@ public sealed class ChartScroll : MonoBehaviour
         : 0f;
     public float PreviewHighSpeedScale => previewHighSpeedScale;
     public float VerticalZoom => verticalZoom;
+
+    internal void RestoreEditorView(float zoom, Vector2 position)
+    {
+        verticalZoom = Mathf.Clamp(zoom, minimumVerticalZoom, maximumVerticalZoom);
+        Vector3 scale = contentBaseScale;
+        scale.y *= verticalZoom;
+        scrollRect.content.localScale = scale;
+        guideGenerate.SetVerticalDisplayScale(verticalZoom);
+        scrollRect.StopMovement();
+        smoothVelocity = Vector2.zero;
+        targetPosition = ClampContentPosition(position);
+        SetScrollPosition(targetPosition);
+    }
 
     [RuntimeInitializeOnLoadMethod(
         RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -291,7 +313,7 @@ public sealed class ChartScroll : MonoBehaviour
             throw new ArgumentOutOfRangeException(
                 nameof(scale),
                 scale,
-                "Preview high-speed scale must be finite and greater than zero.");
+                "In-Game high-speed scale must be finite and greater than zero.");
         }
 
         if (Mathf.Approximately(previewHighSpeedScale, scale))
@@ -722,7 +744,7 @@ public sealed class ChartScroll : MonoBehaviour
         else if (previewCameraTransform)
         {
             Debug.LogWarning(
-                "Preview Camera scrolling requires GuideGenerate.",
+                "In-Game camera scrolling requires GuideGenerate.",
                 this);
         }
 

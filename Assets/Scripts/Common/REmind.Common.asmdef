@@ -3,6 +3,7 @@
   "rootNamespace": "REmind.Common",
   "references": [
     "REmind.NoteRules",
+    "REmind.ChartCore",
     "Unity.InputSystem",
     "UnityEngine.UI"
   ],

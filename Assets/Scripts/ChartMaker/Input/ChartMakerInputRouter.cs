@@ -63,8 +63,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
     private InputAction moveSelectionRightAction;
     private InputAction moveSelectionUpAction;
     private InputAction moveSelectionDownAction;
-    private InputAction openChartAction;
-    private InputAction openMusicAction;
+    private InputAction openFileAction;
     private bool isBound;
     private bool editingEnabled = true;
 
@@ -253,8 +252,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
         moveSelectionRightAction = FindAction("MoveSelectionRight");
         moveSelectionUpAction = FindAction("MoveSelectionUp");
         moveSelectionDownAction = FindAction("MoveSelectionDown");
-        openChartAction = FindAction("OpenChart");
-        openMusicAction = FindAction("OpenMusic");
+        openFileAction = FindAction("OpenFile");
 
         if (cancelAction == null ||
             deleteAction == null ||
@@ -266,8 +264,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
             moveSelectionRightAction == null ||
             moveSelectionUpAction == null ||
             moveSelectionDownAction == null ||
-            openChartAction == null ||
-            openMusicAction == null)
+            openFileAction == null)
         {
             UnbindActions();
             return false;
@@ -283,8 +280,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
         moveSelectionRightAction.performed += HandleMoveSelectionRightPerformed;
         moveSelectionUpAction.performed += HandleMoveSelectionUpPerformed;
         moveSelectionDownAction.performed += HandleMoveSelectionDownPerformed;
-        openChartAction.performed += HandleOpenChartPerformed;
-        openMusicAction.performed += HandleOpenMusicPerformed;
+        openFileAction.performed += HandleOpenFilePerformed;
         isBound = true;
         return true;
     }
@@ -335,8 +331,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
             HandleMoveSelectionRightPerformed);
         Unsubscribe(moveSelectionUpAction, HandleMoveSelectionUpPerformed);
         Unsubscribe(moveSelectionDownAction, HandleMoveSelectionDownPerformed);
-        Unsubscribe(openChartAction, HandleOpenChartPerformed);
-        Unsubscribe(openMusicAction, HandleOpenMusicPerformed);
+        Unsubscribe(openFileAction, HandleOpenFilePerformed);
 
         cancelAction = null;
         deleteAction = null;
@@ -348,8 +343,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
         moveSelectionRightAction = null;
         moveSelectionUpAction = null;
         moveSelectionDownAction = null;
-        openChartAction = null;
-        openMusicAction = null;
+        openFileAction = null;
         actionMap = null;
         isBound = false;
     }
@@ -451,21 +445,24 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
         MoveSelectionRequested?.Invoke(direction, moveByPage);
     }
 
-    private void HandleOpenChartPerformed(InputAction.CallbackContext _)
+    private void HandleOpenFilePerformed(InputAction.CallbackContext context)
     {
-        // Ctrl+Shift+O also satisfies the Ctrl+O composite.
-        if (editingEnabled && !PopupContext.HasOpenPopup &&
-            Keyboard.current?.shiftKey.isPressed != true)
+        if (!editingEnabled || IsEditingText() ||
+            !(context.control.device is Keyboard keyboard) ||
+            !keyboard.ctrlKey.isPressed || keyboard.altKey.isPressed ||
+            keyboard.leftMetaKey.isPressed || keyboard.rightMetaKey.isPressed)
         {
-            OpenChartRequested?.Invoke();
+            return;
         }
-    }
 
-    private void HandleOpenMusicPerformed(InputAction.CallbackContext _)
-    {
-        if (editingEnabled && !PopupContext.HasOpenPopup)
+        // Resolve the file type once per O press, before opening any dialog.
+        if (keyboard.shiftKey.isPressed)
         {
             OpenMusicRequested?.Invoke();
+        }
+        else
+        {
+            OpenChartRequested?.Invoke();
         }
     }
 

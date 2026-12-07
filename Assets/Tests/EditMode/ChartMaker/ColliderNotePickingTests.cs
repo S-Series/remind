@@ -206,9 +206,8 @@ namespace REmind.ChartMaker.Tests
                 {
                     rows.Clear(); undo.Clear(); redo.Clear(); changed.SetValue(null, null);
                     ChartPlacementController.SetYGuideCount(8);
-                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
+                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab");
                     Set(f.Placement, "knobNotePrefab", prefab);
-                    Set(f.Placement, "chartPreviewKnobNotePrefab", prefab);
                     ChartHolder Point(int position, double x, REmind.Charting.ChartNotePointKind kind)
                     {
                         var point = new ChartHolder(0, position) { hasKnobPoint = true, knobX = x, knobPointKind = kind };
@@ -288,13 +287,14 @@ namespace REmind.ChartMaker.Tests
                 try
                 {
                     rows.Clear(); changed.SetValue(null, null);
-                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
-                    Set(f.Placement, "chartPreviewKnobNotePrefab", prefab);
+                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab");
+                    Set(f.Placement, "knobNotePrefab", prefab);
                     var row = new ChartHolder(0, 1200) { hasKnobPoint = true,
                         knobPointKind = REmind.Charting.ChartNotePointKind.Start, knobX = 0d };
                     row.knobPointObjects = (GameObject[])Invoke(f.Placement, "CreateCenterObjects", prefab, new Vector3(0f, 40f, 0f), NoteType.Knob);
                     rows.Add(row);
-                    GameObject icon = row.knobPointObjects[0], preview = row.knobPointObjects[1];
+                    GameObject icon = row.knobPointObjects.Single();
+                    Assert.That(f.Preview.childCount, Is.Zero);
                     BoxCollider2D hit = icon.GetComponent<BoxCollider2D>();
                     hit.enabled = false;
                     Invoke(f.Placement, "HandleDragStarted", null, f.Normalized(new Vector2(0f, 40f)), null);
@@ -309,14 +309,12 @@ namespace REmind.ChartMaker.Tests
                     Assert.That(moved.AbsoluteChartPosition, Is.EqualTo(2400));
                     Assert.That(moved.knobX, Is.EqualTo(0.5d));
                     Assert.That(icon.transform.localPosition.x, Is.EqualTo(7.5f));
-                    Assert.That(preview.transform.localPosition.x, Is.EqualTo(10f));
                     Assert.That(hit.size, Is.EqualTo(prefab.GetComponent<BoxCollider2D>().size));
                     Assert.IsTrue(f.Pick(new Vector2(7.5f, 80f)));
                     f.Selection.DeleteSelection();
                     Assert.IsFalse(ChartManager.ChartHolders.Any(h => h.hasKnobPoint));
                     yield return null;
                     Assert.IsFalse(icon);
-                    Assert.IsFalse(preview);
                 }
                 finally
                 {

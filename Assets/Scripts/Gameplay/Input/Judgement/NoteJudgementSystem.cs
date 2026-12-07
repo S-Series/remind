@@ -1,3 +1,4 @@
+using REmind.Common;
 using System;
 using System.Collections.Generic;
 using REmind.Charting;
@@ -386,13 +387,9 @@ namespace REmind.Gameplay.Input.Judgement
         private ChartJudgementGrade JudgeOffset(PlayableNoteSnapshot note,
             int pointIndex, double offsetMs)
         {
-            if (note.Kind == ChartNoteKind.LongScratch && pointIndex > 0)
-            {
-                int limit = GetLongScratchPointWindow(
-                    pointIndex == note.Points.Count - 1);
-                return Math.Abs(offsetMs) <= limit
-                    ? ChartJudgementGrade.Perfect : ChartJudgementGrade.None;
-            }
+            if (NoteJudgeWindowProfile.IsLongScratchCheckpoint(note, pointIndex))
+                return NoteJudgeWindowProfile.EvaluateLongScratchCheckpoint(
+                    noteWindowProfiles, note, pointIndex, offsetMs);
             RuleContext context = CreateRuleContext(note);
             return (ChartJudgementGrade)gameRule.Judge(offsetMs, context,
                 GetBaseWindows(note.Kind));
@@ -400,21 +397,11 @@ namespace REmind.Gameplay.Input.Judgement
 
         private double GetMissWindow(PlayableNoteSnapshot note, int pointIndex)
         {
-            if (note.Kind == ChartNoteKind.LongScratch && pointIndex > 0)
-                return GetLongScratchPointWindow(
-                    pointIndex == note.Points.Count - 1);
+            if (NoteJudgeWindowProfile.IsLongScratchCheckpoint(note, pointIndex))
+                return NoteJudgeWindowProfile.GetLongScratchWindow(
+                    noteWindowProfiles, note, pointIndex);
             return gameRule.GetJudgeWindows(CreateRuleContext(note),
                 GetBaseWindows(note.Kind)).MissWindowMs;
-        }
-
-        private int GetLongScratchPointWindow(bool end)
-        {
-            if (noteWindowProfiles != null)
-                foreach (NoteJudgeWindowProfile profile in noteWindowProfiles)
-                    if (profile && profile.NoteKind == ChartNoteKind.LongScratch)
-                        return end ? profile.LongScratchEndPerfectMs :
-                            profile.LongScratchMidPerfectMs;
-            return end ? 75 : 100;
         }
 
         private RuleContext CreateRuleContext(PlayableNoteSnapshot note)
@@ -427,11 +414,8 @@ namespace REmind.Gameplay.Input.Judgement
 
         private JudgeWindows GetBaseWindows(ChartNoteKind kind)
         {
-            if (noteWindowProfiles != null)
-                foreach (NoteJudgeWindowProfile profile in noteWindowProfiles)
-                    if (profile && profile.NoteKind == kind)
-                        return profile.Windows;
-            return gameRule.BaseJudgeWindows;
+            return NoteJudgeWindowProfile.GetWindows(noteWindowProfiles,
+                kind, gameRule.BaseJudgeWindows);
         }
 
         private void HandleResolution(ChartJudgementResolution resolution)

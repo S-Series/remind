@@ -51,7 +51,7 @@ namespace REmind.ChartMaker.Tests
                 var previewField = new GameObject("Preview").transform;
                 makerField.SetParent(fixture.transform, false);
                 previewField.SetParent(fixture.transform, false);
-                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Ingame/Floor.prefab");
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Ingame/Floor_IG.prefab");
                 GameObject makingPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Chart Maker/Floor_CM.prefab");
                 Assert.That(prefab, Is.Not.Null);
                 Assert.That(makingPrefab, Is.Not.Null);
@@ -246,7 +246,7 @@ namespace REmind.ChartMaker.Tests
             }
         }
 
-        [TestCase("Assets/Prefabs/Notes/Ingame/Floor.prefab")]
+        [TestCase("Assets/Prefabs/Notes/Ingame/Floor_IG.prefab")]
         [TestCase("Assets/Prefabs/Notes/Chart Maker/Floor_CM.prefab")]
         public void FloorMesh_LongSegmentPreservesWidthThicknessMaterialAndAuthoredColliders(string path)
         {
@@ -291,7 +291,7 @@ namespace REmind.ChartMaker.Tests
                     Set(field, holder);
                 }
                 var making = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Chart Maker/" + name + "_CM.prefab");
-                var preview = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Ingame/" + name + ".prefab");
+                var preview = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Ingame/" + name + "_IG.prefab");
                 Assert.That(making, Is.Not.Null);
                 Assert.That(preview, Is.Not.Null);
                 Set(type == NoteType.Tap ? "chartPreviewTapNotePrefab" : "chartPreviewAirNotePrefab", making);

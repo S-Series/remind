@@ -17,6 +17,8 @@ public sealed class FileToChart : MonoBehaviour
     [Header("Startup")]
     [SerializeField] private bool restoreRecentFilesOnStart = true;
 
+    internal void SkipStartupRestore() => restoreRecentFilesOnStart = false;
+
     private void Awake()
     {
         if (!placementController)
@@ -41,11 +43,11 @@ public sealed class FileToChart : MonoBehaviour
 
         // Let every chart view finish Awake/OnEnable before native dialogs open.
         yield return null;
-        RestoreRecentChartOrPrompt();
-        yield return RestoreRecentMusicOrPrompt();
+        string restoredChartPath = RestoreRecentChartOrPrompt();
+        yield return RestoreRecentMusicOrPrompt(restoredChartPath);
     }
 
-    private void RestoreRecentChartOrPrompt()
+    private string RestoreRecentChartOrPrompt()
     {
         string recentPath = ChartMakerRecentFiles.LastChartPath;
 
@@ -55,7 +57,7 @@ public sealed class FileToChart : MonoBehaviour
             {
                 ChartEditHistory.Clear();
                 Debug.Log($"Recent chart restored: {recentPath}", this);
-                return;
+                return recentPath;
             }
 
             Debug.LogWarning(
@@ -69,7 +71,7 @@ public sealed class FileToChart : MonoBehaviour
 
         if (string.IsNullOrWhiteSpace(selectedPath))
         {
-            return;
+            return null;
         }
 
         if (!TryLoadFromPath(selectedPath, out _, out string selectedError))
@@ -77,14 +79,15 @@ public sealed class FileToChart : MonoBehaviour
             Debug.LogError(
                 $"Failed to open selected chart: {selectedError}",
                 this);
-            return;
+            return null;
         }
 
         ChartEditHistory.Clear();
         Debug.Log($"Startup chart selected: {selectedPath}", this);
+        return selectedPath;
     }
 
-    private IEnumerator RestoreRecentMusicOrPrompt()
+    private IEnumerator RestoreRecentMusicOrPrompt(string restoredChartPath)
     {
         ResolveChartCore();
 
@@ -94,10 +97,15 @@ public sealed class FileToChart : MonoBehaviour
             yield break;
         }
 
-        if (chartToFile && chartToFile.HasSavePath)
+        if (restoredChartPath == null && chartToFile && chartToFile.HasSavePath)
+        {
+            restoredChartPath = chartToFile.CurrentFilePath;
+        }
+
+        if (!string.IsNullOrWhiteSpace(restoredChartPath))
         {
             string dataPath = SongContentFileStore.FindDataPath(
-                chartToFile.CurrentFilePath);
+                restoredChartPath);
             if (dataPath != null)
             {
                 string audioPath;
@@ -538,26 +546,8 @@ public sealed class FileToChart : MonoBehaviour
             throw new FileNotFoundException("The chart and a recoverable backup do not exist.", fullPath);
         }
 
-        SongContent songContent = SongContentFileStore.ValidateChart(fullPath,
-            chartFile);
+        SongContentFileStore.ValidateChart(fullPath, chartFile);
         ApplyLoadedChart(chartFile);
-
-        if (songContent != null && chartCore)
-        {
-            string dataPath = SongContentFileStore.FindDataPath(fullPath);
-            string audioPath = SongContentCodec.ResolveReference(dataPath,
-                songContent.AudioFile);
-            if (ChartMakerRecentFiles.AreSamePath(
-                    chartCore.CurrentAudioFilePath, audioPath))
-            {
-                if (chartCore.AudioSource)
-                    chartCore.AudioSource.volume = songContent.PlaybackVolume;
-            }
-            else if (!chartCore.LoadAudioFile(audioPath,
-                         songContent.PlaybackVolume))
-                Debug.LogWarning("Song audio could not start loading: " +
-                    audioPath, this);
-        }
 
         if (recovered)
             Debug.LogWarning("Loaded a backup chart. Save to make this recovered state current.", this);

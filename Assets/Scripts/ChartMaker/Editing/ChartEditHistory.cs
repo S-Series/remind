@@ -89,6 +89,28 @@ internal static class ChartEditHistory
         RedoChanges.Clear();
     }
 
+    internal static HistorySnapshot Capture() =>
+        new HistorySnapshot(UndoChanges.ToArray(), RedoChanges.ToArray());
+
+    internal static void Restore(HistorySnapshot snapshot)
+    {
+        Clear();
+        UndoChanges.AddRange(snapshot.Undo);
+        RedoChanges.AddRange(snapshot.Redo);
+    }
+
+    internal readonly struct HistorySnapshot
+    {
+        internal readonly ChartEditChange[] Undo;
+        internal readonly ChartEditChange[] Redo;
+
+        internal HistorySnapshot(ChartEditChange[] undo, ChartEditChange[] redo)
+        {
+            Undo = undo;
+            Redo = redo;
+        }
+    }
+
     private static bool RestoreFrom(
         List<ChartEditChange> source,
         List<ChartEditChange> destination,
@@ -176,7 +198,7 @@ internal static class ChartEditHistory
         }
     }
 
-    private readonly struct ChartEditChange
+    internal readonly struct ChartEditChange
     {
         public ChartEditState[] Before { get; }
         public ChartEditState[] After { get; }

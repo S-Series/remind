@@ -295,6 +295,7 @@ namespace REmind.Charting
         public int Lane { get; set; }
         public int StartPosition { get; set; }
         public int? EndPosition { get; set; }
+        public int AirValue { get; set; } = 1;
         public IList<ChartNotePoint> Points => points;
     }
 }

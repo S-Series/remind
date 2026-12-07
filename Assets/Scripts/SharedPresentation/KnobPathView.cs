@@ -40,12 +40,18 @@ namespace REmind.Presentation
                 float.IsInfinity(verticalScale) || verticalScale <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(verticalScale));
 
-            ClearVisuals();
             List<Vector2> spine = BuildSpine(points);
             if (spine.Count < 2)
                 throw new ArgumentException(
                     "A knob path needs two distinct positions.", nameof(points));
 
+            ConfigureRibbon(spine, verticalScale, sortingLayerId, sortingOrder, sourceMaterial);
+        }
+
+        private void ConfigureRibbon(List<Vector2> spine, float verticalScale, int sortingLayerId,
+            int sortingOrder, Material sourceMaterial)
+        {
+            ClearVisuals();
             Material material = sourceMaterial;
             if (!material)
             {
@@ -85,6 +91,48 @@ namespace REmind.Presentation
                 throw new ArgumentException(
                     "A knob path needs two distinct positions.", nameof(points));
             BuildRibbonMesh(spine, verticalScale);
+        }
+
+        // Position scale advances the chart Y in ChartMaker. Transform scale compensates
+        // ribbon thickness when Game already scales its Play Canvas.
+        public static GameObject CreatePlayableRibbons(Transform lineField, PlayableChartSnapshot chart,
+            float halfWidth, float transformYScale, Material material, float positionYScale = 1f)
+        {
+            if (chart == null || !chart.KnobPathMap.HasPaths) return null;
+            GameObject group = null;
+            int sortingLayer = SortingLayer.NameToID("Notes");
+            foreach (PlayableKnobPath path in chart.KnobPaths)
+            {
+                var points = BuildPlayablePoints(path, chart, halfWidth);
+                if (positionYScale != 1f)
+                    for (int i = 0; i < points.Count; i++)
+                    {
+                        KnobPathPoint point = points[i];
+                        points[i] = new KnobPathPoint(point.X, point.Y * positionYScale, point.Incoming);
+                    }
+                List<Vector2> spine = BuildSpine(points);
+                if (spine.Count < 2) continue;
+                if (!group)
+                {
+                    group = new GameObject("Knob Paths");
+                    group.transform.SetParent(lineField, false);
+                }
+                var obj = new GameObject("Knob Path " + path.Id);
+                obj.transform.SetParent(group.transform, false);
+                obj.AddComponent<KnobPathView>().ConfigureRibbon(spine, transformYScale,
+                    sortingLayer, short.MinValue, material);
+            }
+            return group;
+        }
+
+        public static void ClearPlayableRibbons(ref GameObject group)
+        {
+            if (group)
+            {
+                group.SetActive(false);
+                DestroyViewObject(group);
+            }
+            group = null;
         }
 
         public static List<KnobPathPoint> BuildPlayablePoints(PlayableNoteSnapshot note,
@@ -173,10 +221,12 @@ namespace REmind.Presentation
             return result;
         }
 
+        public static bool CanRenderSegment(Vector2 start, Vector2 end) =>
+            (end - start).sqrMagnitude > 0.000001f;
+
         private static void AddDistinct(List<Vector2> points, Vector2 point)
         {
-            if (points.Count == 0 ||
-                (points[points.Count - 1] - point).sqrMagnitude > 0.000001f)
+            if (points.Count == 0 || CanRenderSegment(points[points.Count - 1], point))
                 points.Add(point);
         }
 

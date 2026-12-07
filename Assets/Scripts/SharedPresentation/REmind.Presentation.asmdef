@@ -1,7 +1,7 @@
 {
   "name": "REmind.Presentation",
   "rootNamespace": "REmind.Presentation",
-  "references": ["REmind.ChartCore"],
+  "references": ["REmind.ChartCore", "REmind.Common", "REmind.NoteRules", "UnityEngine.UI"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

@@ -10,7 +10,7 @@ public sealed class ChartTestPlay : MonoBehaviour
 {
     private const double TargetTimeEpsilonMs = 0.0001d;
     internal const string PreviewSetupMessagePrefix =
-        "Preview needs setup:";
+        "In-Game Test Play needs setup:";
 
     [Header("Movement")]
     [FormerlySerializedAs("moveCameraTranform")]
@@ -19,10 +19,11 @@ public sealed class ChartTestPlay : MonoBehaviour
     [SerializeField, Min(1)] private int beatsPerMeasure = 4;
     [SerializeField, Min(0f)] private float currentPageLeadInMs = 1000f;
 
-    [Header("Auto Test")]
+    [Header("In-Game Test Play")]
     [SerializeField] private AudioSource hitSource;
     [SerializeField] private LaneHitEffectPlayer laneHitEffectPlayer;
     [SerializeField] private bool hideProcessedNotes = true;
+    [InspectorName("In-Game Floor Renderer")]
     [SerializeField] private ChartPreviewFloorRenderer previewFloorRenderer;
 
     [Header("Editor Guidance")]
@@ -40,7 +41,7 @@ public sealed class ChartTestPlay : MonoBehaviour
     private double previousAutoTestTimeMs = double.NegativeInfinity;
     private int nextAutoTestNoteIndex;
     private bool hasStoredScrollPosition;
-    [Header("Effect Preview (test state only)")]
+    [Header("Test Play Effects (test state only)")]
     [SerializeField, Range(0, 100)] private float effectPreviewHealth = 100f;
     private PreparedEffectPlan effectPlan;
     private EffectRunner effectRunner;
@@ -55,6 +56,8 @@ public sealed class ChartTestPlay : MonoBehaviour
     public float ChartPositionY { get; private set; }
     public float CameraPositionY { get; private set; }
     public PlayableChartSnapshot CurrentSnapshot => snapshot;
+    internal int BeatsPerMeasure => beatsPerMeasure;
+    internal ChartScroll EditorScroll => chartScroll;
 
     private void Start()
     {
@@ -138,7 +141,7 @@ public sealed class ChartTestPlay : MonoBehaviour
             chartCore.EndTestPlay();
         }
 
-        if (initialized && chartScroll)
+        if (initialized && chartScroll && gameObject.activeInHierarchy)
         {
             ResetTestView();
         }
@@ -364,7 +367,7 @@ public sealed class ChartTestPlay : MonoBehaviour
             ReportEffectMessage(
                 $"{PreviewSetupMessagePrefix} Effect at measure " +
                 $"{holder.ChartNumber}, position {holder.ChartPos} has no type. " +
-                "Select an Effect Type and click Apply before starting Preview.");
+                "Select an Effect Type and click Apply before starting In-Game Test Play.");
             return true;
         }
 
@@ -540,7 +543,7 @@ public sealed class ChartTestPlay : MonoBehaviour
 
     private void ReportCompileFailure(IReadOnlyList<CompileIssue> issues)
     {
-        string message = "The chart could not be prepared for Preview.";
+        string message = "The chart could not be prepared for In-Game Test Play.";
         if (issues != null)
         {
             for (int i = 0; i < issues.Count; i++)
@@ -551,7 +554,7 @@ public sealed class ChartTestPlay : MonoBehaviour
                     continue;
                 }
 
-                message = $"Preview blocked ({issue.Code}): {issue.Message}";
+                message = $"In-Game Test Play blocked ({issue.Code}): {issue.Message}";
                 break;
             }
         }
@@ -649,7 +652,7 @@ public sealed class ChartTestPlay : MonoBehaviour
             return;
         }
         ApplyCameraMotion(chartTimeMs);
-        placementController?.SetKnobPreviewTime(chartTimeMs);
+        placementController?.SetCenterHoldPreviewTime(chartTimeMs);
         ChartPositionY = (float)snapshot.ScrollMap.FloorPositionAtTime(
             chartTimeMs);
         chartScroll.SetExternalChartY(ChartPositionY);

@@ -10,6 +10,16 @@
 곡 공통 정보·오디오·재킷 경로는 [MusicContent.md](MusicContent.md), 시간·입력·판정의
 실행 의미는 [RhythmSystem.md](RhythmSystem.md)를 따른다.
 
+ChartMaker에서 **Preview**는 왼쪽 노트 배치·편집 화면이고, **In-Game**은 오른쪽
+게임 표시 화면이다. **In-Game Test Play**는 오른쪽 화면에서 채보와 음악을 재생해
+확인하는 자동 재생이다. `Playback → Open Manual Test Play`는 ChartMaker를 닫고 미저장
+채보와 현재 음원, 시작 보정으로 Test Play 단독 씬을 실행한다. 돌아오면 채보·Undo/Redo·
+선택·저장 상태·스크롤과 확대율을 복원한다. 기본 키는
+`Z X C V`(Main), `M , . /`(Air), 좌우 Shift(Scratch·중앙 입력)다. 곡과 마지막
+판정이 끝나면 Restart 또는 Back to ChartMaker를 선택할 수 있고, Esc로 바로 복귀한다.
+`Notes/Chart Maker`의 `_CM` 프리팹은 Preview에 쓰고, `Notes/Ingame`의
+`_IG` 프리팹은 In-Game, Manual Test Play, Game에 쓴다.
+
 ## 18. ChartMaker Editor JSON 형식 버전 1
 
 ChartMaker의 기본 저장 형식은 UTF-8 JSON이며 전용 확장자는 `.rd`이다. 편집 원본은
@@ -74,6 +84,14 @@ ChartMaker의 기본 저장 형식은 UTF-8 JSON이며 전용 확장자는 `.rd`
 관리한다. 현재 `.rd`는 노트마다 정수 `timeMs`를 저장하지 않는다.
 공용 컴파일 결과의 시간은 `double` 밀리초다.
 
+ChartMaker의 **Open Chart (`Ctrl+O`)**는 `.rd`를 열어 노트와 채보 설정을 불러온다.
+편집 중인 채보에 미저장 변경이 있으면 먼저 저장 여부를 확인한다. 채보를 수동으로
+열 때 현재 음원과 볼륨은 유지된다.
+
+**Open Music (`Ctrl+Shift+O`)**은 WAV, MP3, OGG, AIF, AIFF 중 선택한 음원만
+바꾼다. 앱 시작 시에는 최근 채보를 복원한 뒤 곡 데이터에 연결된 음원을 우선 복원하고,
+그 음원을 사용할 수 없으면 최근 음원을 복원한다.
+
 - 각 `notes` 문자열의 열은
   `measure|position|main notes|scratch notes|air notes|target BPM|line speed|effect|camera`
   순서다. 이름은 `notes`지만 BPM·속도·Effect·Camera 행도 함께 담는다.
@@ -87,6 +105,10 @@ ChartMaker의 기본 저장 형식은 UTF-8 JSON이며 전용 확장자는 `.rd`
 - Scratch motion은 `N`(None), `G`(Gradual), `I`(Instant), `R`(Release),
   amount는 `00`~`99`다. `R`은 Long Scratch의 `Mid`와 `End`에만 사용할 수 있다.
 - Air Note는 Main 1~4에 대응하며 값은 `00`~`99`다.
+- Air의 `00`은 노트 없음이며 실제 노트 값은 `1`~`99`다. IG Body 로컬 Z는
+  `-0.75 - 8 × (Value / 99)`다. 0은 표시 기준 -0.75, 99는 -8.75이며,
+  CM·hand CM·배치 미리보기는 프리팹 Body Z를 유지한다. 노트 루트의 레인·시각·Z
+  오프셋과 Shadow·비활성 guide line은 변경하지 않는다.
 - 변경 없는 BPM은 `-1`, Line Speed와 Camera는 `-`, Effect는 `F`로 쓴다.
 - Camera는 `spin:offsetX`이며 spin은 `L`, `N`, `R` 중 하나다.
 - Marker가 있는 행은 별도 열을 추가하지 않고 Camera 열 뒤, 즉 문자열 마지막에
@@ -137,10 +159,10 @@ SpinDurationMs = 175 * 120 / EventBpm
 회전 진행은 EaseInOut으로 평가하며 BPM 120에서는 175ms, BPM 240에서는
 87.5ms가 걸린다.
 
-Preview와 Test Play 카메라는 회전감을 강조하기 위해 회전 방향의 반대쪽으로 X를
+In-Game 카메라는 스크롤과 In-Game Test Play 모두에서 회전 방향의 반대쪽으로 X를
 함께 보정한다. 360도 Spin은 시작과 끝에서 `0`, 회전 중간에서 최대 `3.5`만큼
 이동한다. Camera Note가 정한 기준 X의 기울기는 현재 각도에 비례하여 최대 `2`만큼
-이동한다. Preview Camera는 Line 중심을 추적하며, Powered Scratch의 X는 Line 추적
+이동한다. In-Game 카메라는 Line 중심을 추적하며, Powered Scratch의 X는 Line 추적
 계산 이후 독립 변수로 최대 `7.5`만큼 추가 적용한다. 오른쪽 `-10도` 롤은 카메라 `-7.5 X`, 왼쪽
 `+10도` 롤은 카메라 `+7.5 X`가 된다. Powered 롤에 비례한 Y 회전도 추가하여
 `Z +10도`에서는 `Y -2.5도`, `Z -10도`에서는 `Y +2.5도`를 적용한다.
@@ -153,7 +175,7 @@ End부터 별도의 역방향 이동을 시작한다.
 
 `Instant` Scratch는 저장 타입과 판정 시각은 그대로 유지하되 화면 경로를 노트
 위치부터 `1/32마디` 동안 선형 보간한다. 현재 좌표계에서는 `150 position units`에
-해당하며, Line Speed가 적용된 Preview에서는 같은 두 ChartPosition의
+해당하며, Line Speed가 적용된 In-Game에서는 같은 두 ChartPosition의
 FloorPosition 구간을 사용한다.
 
 `Release`는 `Instant`와 같은 `1/32마디` 선형 보간을 사용하되, 지정한 Amount만큼
@@ -186,6 +208,12 @@ Scratch의 Start/Mid는 `Gradual`, End는 `Release`를 기본값으로 사용한
 `T` Specials다. Tap 또는 Scratch 도구가 활성화된 상태에서 같은 단축키를 다시
 누르면 일반형과 Long형을 전환한다. Specials는 `Speed`, `Effect`, `Camera`,
 `Marker` 순서로 순환한다.
+
+`View Page`는 편집 중 입력한 숫자를 유지하며, 확정하면 해당 마디로 이동한다.
+Esc로 취소하거나 빈 값을 확정하면 현재 스크롤의 페이지 번호를 다시 표시한다.
+노트 입력 영역에서 빨간 판정선 아래를 클릭하면 X 레인은 그대로 선택하고,
+Y는 현재 스크롤 위치의 판정선에 맞춘다. 채보 시작보다 앞인 위치는 0으로 제한한다.
+
 Speed 이벤트를 배치하면 기본 배율은 `1`이며, 선택한 뒤 편집 창에서 양수 배율과
 위치를 수정할 수 있다. Line Speed는 노트 판정 시각에는 영향을 주지 않는다.
 
@@ -198,6 +226,12 @@ Speed 이벤트를 배치하면 기본 배율은 `1`이며, 선택한 뒤 편집
 Long Tap과 Long Scratch 프리팹은 일반 노트와 구분할 수 있도록 짧은 반투명 Ribbon
 Stub을 포함한다. 배치 미리보기와 아직 닫히지 않은 Start/Mid에서만 Stub을 표시하며,
 구간이 닫히면 시작점의 Stub은 실제 Ribbon으로 교체하고 End에서는 숨긴다.
+일반 Long Tap은 닫힌 구간 전체를 하나의 입체 Box로 표시하며 Start/End의 별도 Cap은
+렌더하지 않는다. Game과 Maker 양쪽 몸체는 Tap의 Box 재질, 폭 6과 두께 0.1을 사용하고
+Knob 경로를 따라 휘며 앞뒤·아래면도 닫는다. 편집용 시작·끝 Collider와 선택·드래그 동작은 유지한다.
+Floor Long은 같은 Box 생성기를 사용하며 `FloorLong_IG`는 폭 20.5,
+`FloorLong_CM`은 폭 15와 두께 0.1을 사용한다. 기존 Floor 재질을 공유하고
+Start/Mid/End 전체를 한 몸체로 표시한다. 저장과 판정은 기존 `LongScratch` 그대로다.
 
 저장 시 닫히지 않은 Long Note는 저장을 실패시키지 않고 자동 정규화한다.
 
@@ -252,8 +286,8 @@ native v1, v2와 버전 헤더가 없는 파일은 기존 `1600 units/measure`�
 Floor/Floor Long은 기존 `Scratch/LongScratch`, 레인 `8/9`를 사용한다. 새 Floor 버튼도
 좌우 배치를 사용하며 레인 키와 롱 End의 release 규칙을 바꾸지 않는다.
 Floor의 왼쪽 표시 X는 Main 1·2라인의 중간, 오른쪽은 Main 3·4라인의 중간이다.
-`NoteFieldLayout`이 실제 Main 좌표의 평균으로 계산한다. 현재 Game/우측 Preview의 Main 1~4는
--15/-5/5/15이므로 Floor는 -10/+10이다. 편집 필드는 Main -11.25/-3.75/3.75/11.25의
+`NoteFieldLayout`이 실제 Main 좌표의 평균으로 계산한다. Game과 In-Game의 Main 1~4는
+-15/-5/5/15이므로 Floor는 -10/+10이다. Preview는 Main -11.25/-3.75/3.75/11.25의
 중간인 -7.5/+7.5를 유지한다. 외곽 ±20은 전체 필드 경계이며 Floor 위치가 아니다.
 Knob 이동 중에는 같은 Y의 라인 중심 이동량을 이 중간 좌표에 한 번 더한다. Tap, Long의
 시작·끝 표시와 리본은 같은 기준을 사용한다. Step 정각은 기존대로 Step 후 위치를 사용한다. 기존 중앙
@@ -273,21 +307,26 @@ Start를 포함한 모든 점은 저장 X(-1~1)를 자유롭게 편집한다. �
 실제 X는 `직전 경로 끝 X + 현재 저장 X - 해당 경로의 첫 저장 X`다. 예를 들어 실제 끝이 3이고
 다음 경로의 저장점이 2→4라면 실제 3→5로 이어진다. 이 예시는 상대 이동의 설명이며 저장 X 범위를
 확장하지 않는다. 공백과 마지막 종료 후에도 끝 위치를 유지하며 누적 실행 X는 clamp하지 않는다.
-편집 필드의 선·아이콘은 저장 X를, Game/우측 Preview 라인과 카메라는 누적 `XNormalized × 20`을
-사용한다. 임의 seek·역방향 Preview·재시작은 프레임 이력 없이 같은 chart time으로 평가한다.
+Preview의 선·아이콘은 저장 X를, Game과 In-Game의 라인과 카메라는 누적 `XNormalized × 20`을
+사용한다. 임의 위치 이동·역방향 스크롤·재시작은 프레임 이력 없이 같은 chart time으로 평가한다.
 Camera가 비활성일 때 카메라도 같은 누적 X를 따르며 `TiltDegrees`를 한 번만 적용한다.
-Knob roll의 목표는 이동 방향이나 누적 X가 아닌 **보간된 저장 X × -5°**다. 저장 X=0은 중립,
-양수는 음의 roll, 음수는 양의 roll이며 최대 ±5°다. 수직 경로도 비영점 저장 X이면 기울고,
-저장 X의 부호가 같은 상태에서 이동 방향만 바뀌면 기울기 부호는 바뀌지 않는다.
-각 Start와 Step에서는 직전 각도부터 현재 목표까지 **100ms SmoothStep 전환**한다.
-연속 보간점은 전환을 재시작하지 않는다. 경로 종료 시 실제 각도에서 **200ms SmoothStep 복귀**하며,
-100ms보다 짧은 일반 경로도 부분 전환 값을 그대로 인계하므로 경계에서 튀지 않는다.
-길이 0 Start+Step과 마지막 점이 Step인 경로는 마지막 Step 시각부터 100ms 전환을 마친 뒤
-200ms 복귀한다. 다음 경로가 시작하면 그 시각의 이전 각도를 이어받고 다음 경로만 평가한다.
-이전 꼬리를 더하지 않으므로 기울기가 증폭되지 않는다. yaw는 roll의 -0.25배다.
-Knob의 기존 방향 impulse·±10° 효과는 사용하지 않는다. 일반 Scratch의 선형 attack·20ms release와
-BPM 비례 impulse·최대 ±10°는 바꾸지 않는다. 명시 Camera 구간이 우선하며 종료 시 현재 곡 시각의
-Knob 기울기를 사용한다. Powered의 추가 X kick은 Knob 중심에 더하지 않는다.
+Knob 기울기의 기준 중심 `centerX`는 처음에는 0이며, **각 경로가 끝난 실제 누적 라인 X**로 갱신한다.
+진행 중 구동 거리는 `actualX - centerX`이며 카메라의 추적 이동과 별개다. 구동 목표는
+`-10° × clamp(actualX - centerX, -1, 1)`이며 현재 중심에서 월드 ±20만큼 떨어지면 평형 roll은 ∓10°다.
+그보다 멀어지면 힘은 포화되며, 실제 누적 라인의 위치는 계속 이동할 수 있다.
+운동식은 `roll'' + 8 roll' + 16 roll = 16 target`이다. 초 단위를 사용하며 복원 계수는
+16/s², 감쇠 계수는 8/s다. 갑작스러운 최대 입력은 약 0.42초에 평형 각도의 50%,
+0.97초에 90%에 도달한다. 고정 attack/return 시간 대신 현재 각도와 각속도가 이어진다.
+중앙으로 복귀하면 남은 각속도가 감쇠하고, 일정한 라인 위치에서는 유한한 평형 각도로 수렴한다.
+경로 종료 시 라인·카메라의 누적 X는 유지하며 그 위치가 새 중심이 된다. 구동 거리가 0이 되어
+기존 각도·각속도를 이어받아 중립으로 감쇠한다. 내부 Middle·Step은 기준 중심을 바꾸지 않는다.
+종료와 다음 Start가 같은 시각이면 이전 종료 중심을 갱신한 뒤 다음 경로와 Step을 적용한다.
+마지막 Step과 길이 0 경로도 종료점에서 중심을 확정하며 시간 길이 0의 힘 충격은 추가하지 않는다.
+임의 시각·역순 조회·재시작은 동일한 상태를 낸다. yaw는 roll의 -0.25배다.
+Camera 구간 `[start,end)`이 우선하고, 그동안에도 Knob 상태는 채보 시각에 따라 진행한다.
+Camera가 끝나면 해당 시각의 Knob 각도로 돌아온다. Game, In-Game 자동·Manual Test Play는
+이 공용 계산을 사용한다. 일반 Scratch의 선형 attack·20ms release와 BPM 비례 impulse는
+기존 규칙을 따른다.
 
 Maker Knob 노드는 Start/Middle 두 종류다. `Tab`은 outgoing Linear → Sin → Cos를,
 `Shift+Tab`은 Start ↔ Middle을 순환한다. Sin/Cos는 ¼주기 연결이다. Middle은 앞선 Start에
@@ -300,9 +339,11 @@ First→Second를 가로 Step으로 연결한다. 별도 Knob End 배치/이동 
 읽을 때 좌측 행으로 이행하며 새 저장에 중앙 Floor 행을 남기지 않는다.
 공용 경로는 incoming 보간값을 사용하므로 Maker의 앞 노드 outgoing curve를 다음 점에 투영한다.
 
-우측 Preview의 아이콘·리본은 `ScrollMap.FloorPositionAtChartPosition(position) × Preview 배속`이다.
-앞뒤 가이드와 추가 `1/64마디` 오프셋은 없다. 편집 필드 X 폭은 ±15,
-Game/우측 Preview는 ±20이다. 편집 줌은 우측 Preview 경로와 리본 폭을 바꾸지 않는다.
+왼쪽 Preview에는 편집 핸들과 배치 경로를 표시한다. 오른쪽 In-Game과 Game에는 완성된 Knob 리본만
+표시한다. 리본은 Notes 레이어에서 다른 노트보다 아래이며 X는 경로의 누적 위치를 사용한다.
+리본과 레인의 표시 Y는 `ScrollMap.FloorPositionAtChartPosition(position) × 재생 배속`이다.
+노트·라인·카메라는 같은 채보의 Knob 경로를 따라 이동한다.
+Preview의 X 범위는 ±15, Game과 In-Game은 ±20이다. Preview 줌과 In-Game 배속은 따로 조절한다.
 
 Camera는 첫 클릭으로 Start, 이후 위치 클릭으로 End를 배치한다. End 표시를 드래그하거나
 편집 팝업의 End measure/position을 수정할 수 있다. 기존 Offset X와 L/N/R Spin 편집도 유지한다.
@@ -319,7 +360,7 @@ Knob가 없는 채보의 기존 Powered 경로는 유지한다. 그 뒤 시작�
 같은 누적 라인 기준을 사용한다. Instant/Release의 마지막 `150 position` 경계도 Maker의
 최대 편집 위치 clamp와 맞춘다. `ChartAuthoringLimits.MeasureCount=1000`을 공유한다.
 
-편집 노드는 `Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab`의 1:1 비율 Sprite 아이콘이다.
+편집 노드는 `Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab`의 1:1 비율 Sprite 아이콘이다.
 SpriteRenderer의 Sprite는 교체할 수 있으며 원본 이미지의 종횡비를 제한하지 않는다.
 Sliced 표시와 클릭 영역은 각각 정사각형으로 유지한다. 현재 프리팹 디자인 설정은 표시 7×7,
 클릭 영역 5×5이며 영구 고정 규칙이 아니다. 크기는 프리팹에서 조정할 수 있다. 테스트는
@@ -332,7 +373,7 @@ Start/Middle 종류와 곡선은 유지한다. 아이콘 드래그 중에도 선
 
 Game과 Maker에는 별도의 이동 커서나 방향 화살표가 없다. `knobPathMaterial`을 지정하면
 공용 RibbonMesh가 그 Material을 공유하며 텍스처·색상을 덮어쓰지 않는다. 미지정 시 임시
-흰색 경로를 표시하며 코드에서 Tint를 지정하지 않는다. 저장·출력·Preview 검사의 범위와
+흰색 경로를 표시하며 코드에서 Tint를 지정하지 않는다. 저장·출력·In-Game Test Play 검사의 범위와
 수동 검수는 [TASKS.md](TASKS.md)에 둔다.
 
 ## 19. Effect 파라미터
@@ -342,7 +383,7 @@ Effect 행·ID·종류·순서와 함께 검증한 다음 `.rd` 한 파일을 �
 설정이 없는 명령은 `parameters`를 생략할 수 있다. `camera.offset`에서
 `attackMs`/`releaseMs`가 없으면 0ms로 읽고, 새 설정은 각각 100ms를 기본으로 쓴다.
 
-Effect별 필드, 범위, ChartMaker 작업 순서, 실행·정리·Preview 제한은
+Effect별 필드, 범위, ChartMaker 작업 순서, 실행·정리·In-Game Test Play 제한은
 [EffectGimmickGuide.md](EffectGimmickGuide.md)를 따른다.
 
 ## 20. Game 전달용 Runtime Package
@@ -355,6 +396,9 @@ Effect별 필드, 범위, ChartMaker 작업 순서, 실행·정리·Preview 제�
 `.rd` 버전과 별개이며 `MusicId`, `DifficultyId`, `ChartOffsetMs`, `Notes`, `Effects`,
 `Parameters`, `KnobPaths` 등 PascalCase 필드를 사용한다. Knob는 `Notes`나 판정 타깃에
 넣지 않는다. Camera는 선택적 `EndPosition/IsLegacyReference`로 범위를 보존한다.
+Air 노트는 선택적 `AirValue`로 원본의 1~99 값을 보존한다. 필드가 없는 기존 패키지는
+기존 제작 기본값 1을 사용한다. `.rd` 원래 Value를 Game에 전달하려면 패키지를 다시
+내보내야 하며 기존 `.rmp.json`을 일괄 재작성하지 않는다. 패키지 버전은 유지한다.
 기존 v1/v2의 중앙 Floor·판정 Knob는 Import 후 공용 정규화로 좌측 노트·경로로 옮긴다.
 좌측과 충돌하면 원본을 유지하고 오류를 반환한다. 기존 v1 파일을 일괄 재작성하지 않는다.
 

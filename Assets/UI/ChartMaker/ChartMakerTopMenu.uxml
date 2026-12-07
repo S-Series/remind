@@ -75,7 +75,7 @@
         <ui:VisualElement name="menu-popup-host" class="menu-popup-host">
             <ui:VisualElement name="file-menu-popup" class="menu-popup">
                 <ui:Button name="new-chart-menu-item" text="New" class="menu-item" />
-                <ui:Button name="open-chart-menu-item" text="Open...                         Ctrl+O" class="menu-item" />
+                <ui:Button name="open-chart-menu-item" text="Open Chart...              Ctrl+O" class="menu-item" />
                 <ui:Button name="open-music-menu-item" text="Open Music...       Ctrl+Shift+O" class="menu-item" />
                 <ui:VisualElement class="menu-separator" />
                 <ui:Button name="save-chart-menu-item" text="Save" class="menu-item" />
@@ -99,8 +99,9 @@
             </ui:VisualElement>
 
             <ui:VisualElement name="playback-menu-popup" class="menu-popup">
-                <ui:Button name="start-test-play-menu-item" text="Start Test Play" class="menu-item" />
-                <ui:Button name="end-test-play-menu-item" text="End Test Play" class="menu-item" />
+                <ui:Button name="start-test-play-menu-item" text="Start In-Game Test Play" class="menu-item" />
+                <ui:Button name="end-test-play-menu-item" text="Stop In-Game Test Play" class="menu-item" />
+                <ui:Button name="manual-test-play-menu-item" text="Open Manual Test Play" class="menu-item" />
             </ui:VisualElement>
         </ui:VisualElement>
 

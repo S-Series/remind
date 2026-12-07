@@ -12,8 +12,11 @@ public sealed class ChartViewSettingsController : MonoBehaviour
         "REmind.ChartMaker.PreviewHiSpeed";
 
     [SerializeField] private ChartScroll chartScroll;
+    [InspectorName("Preview (Left) Page Input")]
     [SerializeField] private TMP_InputField viewPageInput;
+    [InspectorName("In-Game (Right) Hi-Speed Input")]
     [SerializeField] private TMP_InputField hiSpeedInput;
+    [InspectorName("In-Game (Right) Note Field")]
     [SerializeField] private Transform chartPreviewNoteField;
     [SerializeField, Min(0.1f)] private float minimumHiSpeed = 0.1f;
     [SerializeField, Min(0.1f)] private float maximumHiSpeed = 20f;
@@ -34,7 +37,7 @@ public sealed class ChartViewSettingsController : MonoBehaviour
         {
             Debug.LogError(
                 "ChartViewSettingsController requires ChartScroll, View Page, " +
-                "Hi-Speed, and the Preview NoteField.",
+                "Hi-Speed, and the In-Game Note Field.",
                 this);
             enabled = false;
             return;
@@ -91,13 +94,16 @@ public sealed class ChartViewSettingsController : MonoBehaviour
 
     private void HandleViewPageEdited(string value)
     {
-        if (!int.TryParse(
+        // TMP also ends editing when its object is disabled during scene teardown.
+        if (!viewPageInput.isActiveAndEnabled) return;
+
+        if (viewPageInput.wasCanceled || !int.TryParse(
                 value,
                 NumberStyles.Integer,
                 CultureInfo.InvariantCulture,
                 out int requestedPage))
         {
-            RefreshViewPage(chartScroll.ScrollY);
+            RefreshViewPage(chartScroll.ScrollY, forceText: true);
             return;
         }
 
@@ -106,7 +112,7 @@ public sealed class ChartViewSettingsController : MonoBehaviour
         if (!guideGenerate ||
             guideGenerate.ScrollToChartRatio <= Mathf.Epsilon)
         {
-            RefreshViewPage(chartScroll.ScrollY);
+            RefreshViewPage(chartScroll.ScrollY, forceText: true);
             return;
         }
 
@@ -117,7 +123,7 @@ public sealed class ChartViewSettingsController : MonoBehaviour
         float chartY = page * guideGenerate.MeasureHeight;
         float scrollY = -chartY / guideGenerate.ScrollToChartRatio;
         chartScroll.SetScrollY(scrollY);
-        RefreshViewPage(chartScroll.ScrollY);
+        RefreshViewPage(chartScroll.ScrollY, forceText: true);
     }
 
     private void HandleHiSpeedEdited(string value)
@@ -132,7 +138,7 @@ public sealed class ChartViewSettingsController : MonoBehaviour
         SaveHiSpeedPreference();
     }
 
-    private void RefreshViewPage(float scrollY)
+    private void RefreshViewPage(float scrollY, bool forceText = false)
     {
         GuideGenerate guideGenerate = GuideGenerate.Instance;
 
@@ -152,8 +158,9 @@ public sealed class ChartViewSettingsController : MonoBehaviour
                 ChartHolder.MaximumMeasureNumber);
         }
 
-        viewPageInput.SetTextWithoutNotify(
-            ViewPage.ToString(CultureInfo.InvariantCulture));
+        if (forceText || !viewPageInput.isFocused)
+            viewPageInput.SetTextWithoutNotify(
+                ViewPage.ToString(CultureInfo.InvariantCulture));
     }
 
     private void ApplyHiSpeed(float value)

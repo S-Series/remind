@@ -43,12 +43,13 @@ Material:
     - _GlowWidth: 0.001
     - _SideEdgeStrength: 0
     - _SideMapEnabled: 0
+    - _StretchTopEdges: 1
     - _TopMapEnabled: 0
     m_Colors:
     - _EdgeColor: {r: 0, g: 0, b: 0, a: 1}
     - _FrontUVRect: {r: 0, g: 0, b: 1, a: 1}
-    - _SideBottomColor: {r: 1, g: 1, b: 1, a: 1}
-    - _SideTopColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SideBottomColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    - _SideTopColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
     - _SideUVRect: {r: 0, g: 0, b: 1, a: 1}
     - _TopColor: {r: 1, g: 1, b: 1, a: 1}
     - _TopUVRect: {r: 0, g: 0, b: 1, a: 1}

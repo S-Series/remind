@@ -22,6 +22,8 @@ MonoBehaviour:
   m_Scenes:
   - m_enabled: 1
     m_path: Assets/Scenes/ChartMaker.unity
+  - m_enabled: 1
+    m_path: Assets/Scenes/TestPlay.unity
   m_HasScriptingDefines: 0
   m_ScriptingDefines:
   - REMIND_CHARTMAKER

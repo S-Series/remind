@@ -1,4 +1,4 @@
-using System;
+using REmind.Common;
 using REmind.Gameplay.Input.Judgement;
 using UnityEngine;
 
@@ -38,7 +38,7 @@ namespace REmind.Gameplay.Effects
             audioSource.playOnAwake = false;
             audioSource.loop = false;
             audioSource.spatialBlend = 0f;
-            PrepareClip();
+            preparedClip = HitSoundClip.TrimLeadIn(audioSource.clip, trimStartMs, this);
         }
 
         private void OnEnable()
@@ -107,73 +107,6 @@ namespace REmind.Gameplay.Effects
             {
                 Play();
             }
-        }
-
-        private void PrepareClip()
-        {
-            AudioClip sourceClip = audioSource.clip;
-
-            if (!sourceClip || trimStartMs <= 0f)
-            {
-                return;
-            }
-
-            if (sourceClip.loadState == AudioDataLoadState.Unloaded &&
-                !sourceClip.LoadAudioData())
-            {
-                Debug.LogWarning(
-                    $"Could not preload hit sound: {sourceClip.name}",
-                    this);
-                return;
-            }
-
-            int trimFrames = Mathf.Clamp(
-                Mathf.RoundToInt(trimStartMs / 1000f * sourceClip.frequency),
-                0,
-                sourceClip.samples - 1);
-
-            if (trimFrames == 0)
-            {
-                return;
-            }
-
-            int channelCount = sourceClip.channels;
-            float[] sourceData = new float[sourceClip.samples * channelCount];
-
-            if (!sourceClip.GetData(sourceData, 0))
-            {
-                Debug.LogWarning(
-                    $"Could not read hit sound data: {sourceClip.name}",
-                    this);
-                return;
-            }
-
-            int remainingFrames = sourceClip.samples - trimFrames;
-            float[] trimmedData = new float[remainingFrames * channelCount];
-            Array.Copy(
-                sourceData,
-                trimFrames * channelCount,
-                trimmedData,
-                0,
-                trimmedData.Length);
-
-            AudioClip clip = AudioClip.Create(
-                $"{sourceClip.name}_RuntimeTrimmed",
-                remainingFrames,
-                channelCount,
-                sourceClip.frequency,
-                false);
-
-            if (!clip.SetData(trimmedData, 0))
-            {
-                Destroy(clip);
-                Debug.LogWarning(
-                    $"Could not prepare hit sound: {sourceClip.name}",
-                    this);
-                return;
-            }
-
-            preparedClip = clip;
         }
     }
 }

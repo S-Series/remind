@@ -23,6 +23,14 @@ namespace REmind.Gameplay.Demo
             [NonSerialized] public Button button;
         }
 
+        private sealed class TrackSlot
+        {
+            public MusicTrackRow Row;
+            public int Position;
+            public int TrackIndex;
+            public bool InUse;
+        }
+
         [Header("Song List")]
         [SerializeField] private MusicCatalog catalog;
         [SerializeField] private MusicTrackRow trackPrefab;
@@ -49,7 +57,12 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private Animator jacket3DAnimator;
 
         private MusicTrackRow[] tracks = Array.Empty<MusicTrackRow>();
+        private TrackSlot[] primarySlots = Array.Empty<TrackSlot>();
+        private readonly List<TrackSlot> repeatedSlots = new();
+        private readonly Dictionary<int, TrackSlot> activeSlots = new();
+        private readonly List<int> leavingPositions = new();
         private readonly List<int> visibleOrder = new();
+        private readonly List<int> laidOutOrder = new();
         private int selected;
         private int category; // All, story, character, event, favorites.
         private int selectedDifficulty = 1;
@@ -60,13 +73,15 @@ namespace REmind.Gameplay.Demo
         private bool presentedMasked;
         private string presentedMusicId;
         private AudioClip presentedPreview;
-        private int presentedPosition = -1;
         private int previewStartSample;
         private int previewEndSample;
         private float previewTargetVolume;
         private float rowSpacing;
         private Vector2 rowBasePosition;
-        private Vector2 listRestPosition;
+        private int laidOutSelection = -1;
+        private int selectedSlotPosition;
+        private float listOffset;
+        private float viewportHeight;
         private Coroutine listTransition;
         private Material jacket3DMaterial;
         private Material jacket3DSourceMaterial;
@@ -79,7 +94,6 @@ namespace REmind.Gameplay.Demo
         private void Awake()
         {
             SetArtwork(null);
-            if (trackContainer) listRestPosition = trackContainer.anchoredPosition;
             if (trackPrefab && trackPrefab.transform is RectTransform prefabRect)
             {
                 rowSpacing = Mathf.Max(1f,
@@ -98,7 +112,10 @@ namespace REmind.Gameplay.Demo
                 return;
             }
 
+            if (!trackContainer.GetComponent<RectMask2D>())
+                trackContainer.gameObject.AddComponent<RectMask2D>();
             var created = new List<MusicTrackRow>();
+            var slots = new List<TrackSlot>();
             foreach (MusicCatalogEntry entry in catalog.Songs)
             {
                 MusicTrackRow row = Instantiate(trackPrefab, trackContainer, false);
@@ -108,11 +125,11 @@ namespace REmind.Gameplay.Demo
                     Destroy(row.gameObject);
                     continue;
                 }
-                int index = created.Count;
-                row.SetSelectAction(() => SelectTrack(index));
+                slots.Add(CreateSlot(row));
                 created.Add(row);
             }
             tracks = created.ToArray();
+            primarySlots = slots.ToArray();
         }
 
         private void Start()
@@ -150,6 +167,8 @@ namespace REmind.Gameplay.Demo
         private void Update()
         {
             UpdatePreviewLoop();
+            if (trackContainer && viewportHeight != trackContainer.rect.height)
+                PositionTrackRows();
             if (NoticeBlocksInput) return;
             if (AppRoot.Current && AppRoot.Current.IsTransitioning) return;
             var keyboard = Keyboard.current;
@@ -175,32 +194,58 @@ namespace REmind.Gameplay.Demo
             StopPreview();
             if (listTransition != null) StopCoroutine(listTransition);
             listTransition = null;
-            presentedTrack = presentedPosition = -1;
+            presentedTrack = laidOutSelection = -1;
+            listOffset = 0f;
+            ClearTrackSlots();
+            laidOutOrder.Clear();
             presentedArtwork = null;
             presentedMasked = false;
             presentedMusicId = null;
             SetArtwork(null);
-            if (trackContainer) trackContainer.anchoredPosition = listRestPosition;
         }
 
         public void SelectTrack(int index)
         {
             if (NoticeBlocksInput) return;
-            if (index < 0 || index >= tracks.Length || !tracks[index].gameObject.activeInHierarchy) return;
-            selected = index;
-            SelectUnlockedDifficultyIfNeeded();
-            Refresh();
-            ShowSelectedPuzzleHint();
+            TrackSlot nearest = null;
+            float distance = float.PositiveInfinity;
+            foreach (TrackSlot slot in activeSlots.Values)
+            {
+                if (slot.TrackIndex != index) continue;
+                float next = Mathf.Abs(selectedSlotPosition + listOffset - slot.Position);
+                if (next >= distance) continue;
+                nearest = slot;
+                distance = next;
+            }
+            if (nearest != null) SelectTrackSlot(nearest);
+        }
+
+        private void SelectTrackSlot(TrackSlot slot)
+        {
+            if (NoticeBlocksInput || !slot.InUse ||
+                (AppRoot.Current && AppRoot.Current.IsTransitioning)) return;
+            if (visibleOrder.Count == 1)
+            {
+                ShowSelectedPuzzleHint();
+                return;
+            }
+            SelectVisibleTrack(slot.TrackIndex, slot.Position - selectedSlotPosition);
         }
 
         private void MoveSelection(int direction)
         {
             if (NoticeBlocksInput) return;
-            if (visibleOrder.Count == 0) return;
+            if (visibleOrder.Count < 2) return;
             int position = visibleOrder.IndexOf(selected);
-            selected = visibleOrder[Mathf.Clamp(position + direction, 0, visibleOrder.Count - 1)];
+            if (position < 0) return;
+            SelectVisibleTrack(visibleOrder[WrapPosition(position + direction, visibleOrder.Count)], direction);
+        }
+
+        private void SelectVisibleTrack(int index, int step)
+        {
+            selected = index;
             SelectUnlockedDifficultyIfNeeded();
-            Refresh();
+            Refresh(step);
             ShowSelectedPuzzleHint();
         }
 
@@ -324,7 +369,7 @@ namespace REmind.Gameplay.Demo
         public void ToggleFavorite()
         {
             if (NoticeBlocksInput) return;
-            if (tracks.Length == 0 || !tracks[selected].gameObject.activeInHierarchy) return;
+            if (!HasVisibleSelection()) return;
             if (AppRoot.Current &&
                 !string.IsNullOrEmpty(AppRoot.Current.PlayerDataError))
             {
@@ -340,8 +385,7 @@ namespace REmind.Gameplay.Demo
         public void PlaySelectedSong()
         {
             if (NoticeBlocksInput) return;
-            if (selected < 0 || selected >= tracks.Length ||
-                !tracks[selected].gameObject.activeInHierarchy) return;
+            if (!HasVisibleSelection()) return;
 
             MusicTrackRow track = tracks[selected];
             track.RefreshAccess();
@@ -379,11 +423,12 @@ namespace REmind.Gameplay.Demo
 
         private void ShowSelectedPuzzleHint()
         {
-            if (selected >= 0 && selected < tracks.Length &&
-                tracks[selected].gameObject.activeInHierarchy &&
-                tracks[selected].Access.ShowPuzzleHint)
+            if (HasVisibleSelection() && tracks[selected].Access.ShowPuzzleHint)
                 ShowNotice(tracks[selected].UnlockHint, "해금 조건");
         }
+
+        private bool HasVisibleSelection() => selected >= 0 && selected < tracks.Length &&
+            visibleOrder.Contains(selected);
 
         private void ShowNotice(string message, string title = "안내")
         {
@@ -509,22 +554,128 @@ namespace REmind.Gameplay.Demo
             Destroy(jacket3DMaterial);
         }
 
-        private IEnumerator AnimateList(int indexDelta)
+        private static int WrapPosition(int position, int count) => (position % count + count) % count;
+
+        private TrackSlot CreateSlot(MusicTrackRow row)
         {
-            if (!trackContainer || indexDelta == 0) yield break;
-            Vector2 from = listRestPosition + Vector2.down *
-                (Mathf.Clamp(indexDelta, -2, 2) * rowSpacing);
-            trackContainer.anchoredPosition = from;
+            var slot = new TrackSlot { Row = row };
+            row.SetSelectAction(() => SelectTrackSlot(slot));
+            row.gameObject.SetActive(false);
+            return slot;
+        }
+
+        private TrackSlot GetTrackSlot(int trackIndex)
+        {
+            TrackSlot primary = primarySlots[trackIndex];
+            if (!primary.InUse) return primary;
+            foreach (TrackSlot slot in repeatedSlots)
+                if (!slot.InUse) return slot;
+            TrackSlot repeat = CreateSlot(Instantiate(trackPrefab, trackContainer, false));
+            repeat.Row.name = "Repeated Music Track";
+            repeatedSlots.Add(repeat);
+            return repeat;
+        }
+
+        private static void ReleaseTrackSlot(TrackSlot slot)
+        {
+            slot.InUse = false;
+            slot.Row.gameObject.SetActive(false);
+        }
+
+        private void ClearTrackSlots()
+        {
+            foreach (TrackSlot slot in activeSlots.Values) ReleaseTrackSlot(slot);
+            activeSlots.Clear();
+        }
+
+        private void PositionTrackRows()
+        {
+            if (!trackContainer) return;
+            Rect viewport = trackContainer.rect;
+            viewportHeight = viewport.height;
+            if (visibleOrder.Count == 0 || rowSpacing <= 0) return;
+            float center = selectedSlotPosition + listOffset;
+            // Include partial rows so the mask is filled even between two selected positions.
+            float halfRow = rowSpacing * 0.5f;
+            float anchorY = viewport.center.y + rowBasePosition.y;
+            int first = Mathf.FloorToInt(center + (anchorY - viewport.yMax - halfRow) / rowSpacing) + 1;
+            int last = Mathf.CeilToInt(center + (anchorY - viewport.yMin + halfRow) / rowSpacing) - 1;
+            leavingPositions.Clear();
+            foreach (var pair in activeSlots)
+                if (pair.Key < first || pair.Key > last)
+                {
+                    ReleaseTrackSlot(pair.Value);
+                    leavingPositions.Add(pair.Key);
+                }
+            foreach (int position in leavingPositions) activeSlots.Remove(position);
+
+            for (int position = first; position <= last; position++)
+            {
+                if (!activeSlots.TryGetValue(position, out TrackSlot slot))
+                {
+                    int index = visibleOrder[WrapPosition(position, visibleOrder.Count)];
+                    slot = GetTrackSlot(index);
+                    slot.Position = position;
+                    slot.TrackIndex = index;
+                    slot.InUse = true;
+                    activeSlots.Add(position, slot);
+                    slot.Row.Display(tracks[index], position == selectedSlotPosition);
+                    slot.Row.gameObject.SetActive(true);
+                }
+                ((RectTransform)slot.Row.transform).anchoredPosition = rowBasePosition +
+                    Vector2.up * ((center - position) * rowSpacing);
+            }
+        }
+
+        private void RefreshTrackLayout(int selectedPosition, int step)
+        {
+            bool sameOrder = laidOutOrder.Count == visibleOrder.Count;
+            for (int i = 0; sameOrder && i < visibleOrder.Count; i++)
+                sameOrder = laidOutOrder[i] == visibleOrder[i];
+            bool changedSelection = laidOutSelection != selected;
+            if (!sameOrder || changedSelection || step != 0)
+            {
+                if (listTransition != null) StopCoroutine(listTransition);
+                listTransition = null;
+                if (sameOrder && step != 0 && visibleOrder.Count > 1 &&
+                    WrapPosition(selectedSlotPosition + step, visibleOrder.Count) == selectedPosition)
+                {
+                    // Keep the current visual position when a new input interrupts the animation.
+                    selectedSlotPosition += step;
+                    listOffset -= step;
+                }
+                else
+                {
+                    ClearTrackSlots();
+                    selectedSlotPosition = selectedPosition;
+                    listOffset = 0f;
+                }
+                laidOutSelection = selected;
+                if (!sameOrder)
+                {
+                    laidOutOrder.Clear();
+                    laidOutOrder.AddRange(visibleOrder);
+                }
+                if (listOffset != 0f) listTransition = StartCoroutine(AnimateList());
+            }
+            PositionTrackRows();
+            foreach (TrackSlot slot in activeSlots.Values)
+                slot.Row.Display(tracks[slot.TrackIndex], slot.Position == selectedSlotPosition);
+        }
+
+        private IEnumerator AnimateList()
+        {
+            float from = listOffset;
             float elapsed = 0f;
             while (elapsed < listTransitionSeconds)
             {
+                yield return null;
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / listTransitionSeconds);
                 float eased = 1f - (1f - t) * (1f - t) * (1f - t);
-                trackContainer.anchoredPosition = Vector2.LerpUnclamped(from, listRestPosition, eased);
-                yield return null;
+                listOffset = Mathf.LerpUnclamped(from, 0f, eased);
+                PositionTrackRows();
             }
-            trackContainer.anchoredPosition = listRestPosition;
             listTransition = null;
         }
 
@@ -560,7 +711,7 @@ namespace REmind.Gameplay.Demo
             return first;
         }
 
-        private void Refresh()
+        private void Refresh(int step = 0)
         {
             foreach (MusicTrackRow row in tracks) row.RefreshAccess();
             ApplyAvailableDifficulties();
@@ -587,32 +738,13 @@ namespace REmind.Gameplay.Demo
             if (first < 0 || !visibleOrder.Contains(selected))
                 selected = -1;
             int selectedPosition = visibleOrder.IndexOf(selected);
-            var shown = new bool[tracks.Length];
-            for (int position = 0; position < visibleOrder.Count; position++)
-            {
-                int distance = selectedPosition - position;
-                if (Math.Abs(distance) > 3) continue;
-                int index = visibleOrder[position];
-                shown[index] = true;
-                MusicTrackRow row = tracks[index];
-                if (!row.gameObject.activeSelf) row.gameObject.SetActive(true);
-                if (row.transform is RectTransform rect)
-                    rect.anchoredPosition = rowBasePosition + Vector2.up *
-                        (distance * rowSpacing);
-                row.transform.SetAsLastSibling();
-            }
-            for (int i = 0; i < tracks.Length; i++)
-                if (!shown[i] && tracks[i].gameObject.activeSelf)
-                    tracks[i].gameObject.SetActive(false);
+            RefreshTrackLayout(selectedPosition, step);
             if (first < 0)
             {
                 presentedTrack = -1;
-                presentedPosition = -1;
                 presentedArtwork = null;
                 presentedMasked = false;
                 StopPreview();
-                if (listTransition != null) StopCoroutine(listTransition);
-                if (trackContainer) trackContainer.anchoredPosition = listRestPosition;
                 selectedTitle.text = "표시할 곡이 없습니다";
                 selectedArtist.text = "다른 분류를 선택하세요";
                 selectedBestScore.text = "0";
@@ -620,18 +752,11 @@ namespace REmind.Gameplay.Demo
             }
             else
             {
-                if (!tracks[selected].gameObject.activeSelf) selected = first;
                 var track = tracks[selected];
                 Texture artwork = GetJacketTexture(track);
                 if (presentedTrack != selected)
                 {
-                    if (presentedTrack < 0) SetArtwork(track);
-                    else
-                    {
-                        if (listTransition != null) StopCoroutine(listTransition);
-                        listTransition = StartCoroutine(AnimateList(selectedPosition - presentedPosition));
-                        SetArtwork(track);
-                    }
+                    SetArtwork(track);
                     StartPreview(track);
                     presentedTrack = selected;
                     presentedArtwork = artwork;
@@ -646,15 +771,12 @@ namespace REmind.Gameplay.Demo
                 if (presentedMusicId != null && !string.Equals(presentedMusicId, track.MusicId, StringComparison.Ordinal))
                     PlayJacketAnimation();
                 presentedMusicId = track.MusicId;
-                presentedPosition = selectedPosition;
                 selectedTitle.text = track.Title;
                 selectedArtist.text = track.Artist;
                 selectedBestScore.text = track.BestScore;
                 if (presentedPreview != track.PreviewAudio)
                     StartPreview(track);
             }
-            for (int i = 0; i < tracks.Length; i++)
-                tracks[i].Display(i == selected && tracks[i].gameObject.activeSelf);
             for (int i = 0; i < categoryButtons.Length; i++)
             {
                 Image categoryImage = categoryButtons[i].GetComponent<Image>();

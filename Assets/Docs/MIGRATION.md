@@ -6,6 +6,77 @@
 
 ## 1. Current State
 
+### ChartMaker Manual Test Play 단독 씬 전환 (2026-11-22)
+
+`Playback → Open Manual Test Play`는 준비가 끝난 채보와 현재 음원으로
+`TestPlay.unity`를 Single 모드로 로드하고 ChartMaker를 닫는다. 복귀도 Single 전환이다.
+전환 객체 `ChartMakerTestPlayTransfer`는 한 번의 왕복 동안 편집 데이터 복사본과
+음원의 소유권을 보관한다. 복귀 후 모든 편집 상태가 복원되면 음원을 새 ChartCore에
+넘기고 전환 객체를 파괴한다. 복원에 실패하면 데이터를 유지한 채 재시도할 수 있다.
+
+보관 데이터는 채보·전체 메타데이터·Undo/Redo·저장 경로와 저장 기준·음원과 시작 보정·
+타임라인·스크롤과 확대율·가이드·편집 도구와 Knob 모드·논리적 노트 선택이다.
+이전 씬의 GameObject나 UI 컴포넌트는 보관하지 않는다. 복귀 시 최근 파일 자동 열기를
+건너뛰고, 새 뷰를 생성한 후 노트 선택을 연결한다. 오른쪽 In-Game 자동 재생은
+ChartMaker 안에서 실행한다.
+
+Test Play의 카메라와 노트 필드는 같은 원점 좌표계를 사용한다. 이전 격리용 카메라 X
+오프셋과 RectTransform의 실제 원점이 달라 플레이 화면이 비던 문제를 수정했다.
+회귀 검사는 실제 카메라 이미지에서 Tap·Long·Floor와 라인의 기여 픽셀을 비교한다.
+
+### 과거 기록, Test Play 복귀 UI 입력 오류 수정 (2026-11-22)
+
+ChartMaker의 3D TextMeshPro 표시 글자(BPM과 노트 종류 이름)는 클릭 검사에서 제외한다.
+수동 Test Play의 Canvas 재활성화가 이 글자를 UI 그래픽 목록에 등록하면서
+CanvasRenderer 참조 오류를 일으키던 경로를 수정했다. 테스트 씬을 여는 동안
+편집 화면의 GraphicRaycaster도 함께 중지하고 복귀 시 복원한다.
+
+ChartAction은 카메라가 중지되거나 파괴된 뒤 도착하는 포인터 좌표 갱신을 거부한다.
+이는 씬 종료와 입력 모듈 정리 시 발생하는 지연 이벤트에도 적용된다.
+ChartTestPlay는 편집 계층이 비활성화되어 정리되는 동안 리본 표시를 다시 생성하지 않는다.
+
+### 과거 기록, ChartMaker Manual Test Play 추가 로딩 (2026-11-17)
+
+`Playback → Open Manual Test Play`는 `TestPlay.unity`를 추가로 로드한다.
+ChartMaker 씬의 미저장 채보, 선택, Undo/Redo와 스크롤을 유지하고, 현재 음원과
+시작 보정으로 별도의 수동 판정 세션을 실행한다. 이 씬은 `Chart` Build Profile에만
+포함된다. 오른쪽 In-Game Test Play는 기존 자동 재생을 유지한다.
+
+Game과 수동 씬은 노트 필드 생성 코드와 판정 창 에셋을 공유한다.
+수동 씬의 Effect는 제작용 권한으로 실행해 카메라 연출을 확인할 수 있다.
+곡 교체 요청은 ChartMaker에 메시지로 표시한다.
+
+격리 프로젝트에서 수동 입력과 씬 복귀를 다시 확인할 수 있다. 아래 검증은
+그래픽과 DSP 시계를 사용하는 Editor Play Mode에서 Input System 키 이벤트를
+보내며, 종료 코드로 결과를 반환한다.
+
+```text
+Unity.exe -batchmode -force-d3d11 -projectPath "<isolated-checkout>" -executeMethod REmind.ChartMaker.Tests.ManualTestPlaySmoke.Run -logFile "<test-log>"
+```
+
+### ChartMaker 화면 명칭 (2026-11-16)
+
+- **Preview (왼쪽)**는 노트 배치·편집 화면이다. `Notes/Chart Maker`의 `_CM`
+  프리팹과 편집 전용 Knob 핸들·경로를 사용한다.
+- **In-Game (오른쪽)**은 게임 표시 화면이다. Game과 `Notes/Ingame`의 `_IG`
+  프리팹을 공유한다. 음악과 함께 실행하는 동작은 **In-Game Test Play**다.
+- 씬 연결을 유지하도록 직렬화 이름은 보존한다. 기존 `chartPreview*NotePrefab`은
+  Preview용 프리팹이고 `chartPreviewNoteField`는 In-Game의 노트 필드다.
+  `ChartPreviewFloorRenderer`와 `ChartScroll.previewCameraTransform`도 In-Game 참조다.
+
+### Knob 리본을 In-Game과 Game에 복원 (2026-11-17)
+
+양쪽 플레이 화면은 공용 `KnobPathView`로 컴파일된 경로별 리본을 생성한다. 리본은
+누적 X와 `ScrollMap`의 Y를 쓰고 Notes 레이어에서 다른 노트 아래에 그린다. 편집 핸들과
+배치 커서는 왼쪽 Preview에 표시한다.
+
+### 과거 기록: Knob 표시를 ChartMaker 편집 필드에 한정 (2026-11-13)
+
+`Notes/Chart Maker/KnobPoint`의 핸들과 배치 커서는 Notes 레이어의 `32767` 순서를 쓴다.
+편집 경로선과 배치 경로선은 같은 레이어에서 `-32768`을 사용한다. 핸들과 경로 리본은
+왼쪽 Preview에 표시하고, 오른쪽 In-Game과 Game은 경로를 게임 화면 이동에 적용한다.
+채보 Snapshot의 Knob 경로를 계속 평가해 플레이 라인, 노트 위치, 카메라를 움직인다.
+
 ### Game 안내 팝업과 MusicSelect 연결 (2026-11-04)
 
 `GameNoticePopupController`는 씬이 소유하는 제목·본문·확인 모달이다.
@@ -93,6 +164,67 @@ fixture 전제에서 중단됐다. Shift 입력 시 예외가 없는 것만 확�
 실제 Player 외관·청음·물리 키 입력은 검증하지 않았다.
 실행 범위와 중간 입력 fixture 실패는
 [검증 기록](../../Logs/MusicSelectEmptyFieldsSupport/README.md)에 남겼다.
+
+### Air Value와 Body 높이 연결 (2026-11-23)
+
+공용 `AirNoteHeight`가 IG Body 로컬 Z를 `-0.75 - 8 × Value / 99`의 절대값으로 적용한다.
+0의 기준값은 -0.75, 최대 99는 -8.75다. `.rd`의 0=없음과 실제 값 1~99는 유지한다.
+ChartHolder의 생성·편집·표시 재연결 시 기존 배열의 세 번째 In-Game 복제본에만 적용하며,
+CM·hand CM·배치 미리보기는 프리팹의 Body Z를 그대로 유지한다. CM을 0으로 재설정하지 않는다.
+Game과 Manual의 공용 `PlayableChartView`도 같은 함수를 사용한다. IG Body XY·회전·크기,
+Shadow와 비활성 guide line은 보존한다. Maker 루트 Z=0과 공용 Game/Manual Air 루트
+Z=-2도 그대로이므로 루트 오프셋을 Body 로컬 Z 계산에 중복 적용하지 않는다.
+
+기존 Adapter가 버리던 Air Value를 공용 Document → 정규화 → Compiler → Snapshot과
+Runtime Package의 선택적 `AirValue`까지 전달한다. 예전 패키지에서 필드가 없으면
+기존 제작 기본값 1로 읽으며, 원본 `.rd` 값을 반영하려면 다시 Export해야 한다.
+기존 패키지 일괄 재작성과 데이터/판정 규칙 변경은 하지 않았다.
+초기 집중 검사 48/48에 이어 IG 전용 범위 정정 후 관련 검사 15/15가 통과했다.
+실제 Maker 수정·Undo/Redo·저장/불러오기에서도 CM·hand CM·ghost의 프리팹 높이 보존과
+IG·공용 Game/Manual 표시의 Value 높이를 확인했다.
+[검증 보고서](../../Logs/AirValueHeight/20261123/report.md)에 범위와 화면을 둔다.
+[IG 전용 정정 검증](../../Logs/AirValueHeight/20261123-ig-only/report.md)이 최종 적용 범위다.
+
+### 좌우 Floor Long의 입체 Box 프리팹 (2026-11-23)
+
+`FloorLong_IG`와 `FloorLong_CM`을 추가했다. 현행 Floor Long의 데이터와 판정은
+좌우 레인 8/9의 `LongScratch`를 유지한다. IG 폭은 기존 Floor_IG와 같은 20.5,
+CM 폭은 Floor_CM과 같은 15이며, 둘 다 두께 0.1과 기존 Floor 재질을 사용한다.
+기존 `NoteLength`/`BoxNote.shader`가 닫힌 Box를 만들고 `PlayableChartView`가
+Knob 경로를 따라 첫 지점부터 마지막 지점까지 한 몸체로 연결한다. 별도 끝점 장식이나
+Mid 내부 끝면은 만들지 않는다. 편집 끝점 Collider와 선택·드래그·Undo는 유지한다.
+ChartManager와 오른쪽 Preview의 길이 갱신도 Box 몸체에서만 최초 Start를 유지하여
+Mid에서 몸체가 분리되지 않게 한다. Legacy Sprite Long Scratch의 구간 표시는 유지한다.
+Game·Manual Test Play·오른쪽 In-Game은 IG, 왼쪽 편집 필드는 CM을 참조한다.
+단타 Floor, 일반 Long 및 구형 중앙 CenterHold 참조·입력·저장 의미는 변경하지 않았다.
+기존 CenterFloorAuthoringTests의 오래된 Tap/Air/Floor 파일 경로 세 곳만 현행 IG 이름으로
+갱신했다. 검사 조건은 유지한 채 관련 EditMode 97/97, Floor Long과 일반 Manual 왕복
+smoke가 통과했다. 좌우 끝점 편집과 직선·곡선 실제 카메라 이미지를 확인했으며,
+원본 Unity 조작과 독립 Player 재빌드는 하지 않았다.
+검증 기록은 [Floor Long Box 보고서](../../Logs/FloorLongBox/20261123/report.md)에 둔다.
+
+### 일반 Long Tap의 연결된 입체 Box 몸체 (2026-11-23)
+
+`Long_CM`과 `Long_IG`의 별도 Start Cap 렌더를 숨겼다. 편집용 Collider는 유지하여
+시작·끝을 선택하고 드래그할 수 있다. 연결 전 Stub은 배치 미리보기에서만 활성화한다.
+공용 `PlayableChartView`는 Hold의 첫 지점부터 마지막 지점까지 하나의 Box 몸체를 만들고,
+`NoteLength`가 Knob 경로의 각 단면을 연결하여 윗면·아래면·양옆과 앞뒤 끝면을 만든다.
+중간 판정 지점은 그대로이며 시각 몸체를 나누거나 내부 끝면을 만들지 않는다.
+Game, 오른쪽 In-Game, Manual Test Play와 왼쪽 편집 필드 모두 Tap의 Box 재질을 사용한다.
+폭은 기존 Long의 6, 중심 Z는 0, 두께는 Tap_IG의 실제 두께와 같은 0.1이다.
+기존 Long Cap의 저장 높이 0은 수정하지 않았다. `BoxNote.shader`는 생성 Mesh의 면 종류·
+높이·전체 몸체 좌표를 읽어 기존 Cube와 같은 Top/Front/Side 텍스처·그라데이션·테두리를
+표현한다. 일반 Cube의 기존 좌표 경로와 Legacy Sprite Ribbon의 UV 타일링은 유지한다.
+Floor/Long Scratch 표시, 저장 형식, 판정·점수와 Knob 이동 규칙은 변경하지 않는다.
+
+### InGame Hold의 박스형 Long_CM (2026-11-05, 이전 기록)
+
+Game 씬의 Hold 참조를 `Notes/Ingame/Long_CM`으로 바꿨다. 기존 `NoteLength`의
+직선·곡선 리본과 2D 충돌 영역을 유지하며, InGame 프리팹에서만 로컬 Z 두께
+`0.25`의 옆면과 끝면을 만든다. 중복 머리가 생기지 않도록 구간 인스턴스의
+Start Cap은 숨긴다. ChartMaker 프리팹은 평면으로 유지한다.
+InGame 전용 재질의 Top/Side/Edge 색과 발광 속성은 이후 판정 상태별 표시를 위한
+조절 지점이며, 대기·판정 중·Miss 상태 전환은 아직 연결하지 않았다.
 
 ### 노트 표시 프리팹의 Game / ChartMaker 분리 (2026-10-12)
 
@@ -430,7 +562,7 @@ Game Windows 빌드 성공을 확인했다. 집중 검사 87개는 전체 355개
 ### UNKNOWN / Mixed
 - 실제 키 입력·청음에서 확정 판정 창의 체감 검증
 - ChartMaker의 static 편집 상태와 fallback 씬 탐색 의존
-- 포커스 이탈 자동 Pause·Visual Offset·수동 Test Play의 제품 범위
+- 포커스 이탈 자동 Pause·Visual Offset의 제품 범위
 
 ## 7. Migration Goal
 

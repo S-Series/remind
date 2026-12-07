@@ -1041,6 +1041,11 @@ public static partial class ChartManager
                 SetNoteLength(pendingSegmentObjects, length);
             }
 
+            if (pointType == ScratchPointType.Mid && pendingSegmentObjects != null &&
+                pendingSegmentObjects.Length > 0 && pendingSegmentObjects[0] &&
+                pendingSegmentObjects[0].TryGetComponent(out NoteLength pendingBody) && pendingBody.IsBoxBody)
+                continue;
+
             if (pointType == ScratchPointType.Mid)
             {
                 SetNoteLength(

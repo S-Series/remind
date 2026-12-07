@@ -110,27 +110,6 @@ namespace REmind.Charting.Tests
             else Assert.That(r.Issues.Any(x=>x.Code=="KNOB_PATH_OVERLAP"),Is.True);
         }
 
-        [TestCase(-1)] [TestCase(1)]
-        public void ContinuousTiltFollowsAuthoredXAndReturnsAfterPathEnd(int direction)
-        {
-            var d=Doc();d.Notes.Add(Legacy("path",(0,0,ChartKnobInterpolation.Linear),(2400,direction,ChartKnobInterpolation.Linear)));
-            var m=Compile(d).KnobPathMap;
-            Assert.That(m.EvaluateAtTime(100).TiltDegrees,Is.EqualTo(-direction*0.5d));
-            Assert.That(m.EvaluateAtTime(1200).TiltDegrees,Is.Zero.Within(1e-10));
-        }
-
-        [TestCase(-1)] [TestCase(1)]
-        public void ZeroDurationStepUsesAuthoredTargetWithFixedAttackAndReturn(int direction)
-        {
-            var d=Doc();d.Notes.Add(Legacy("step",(0,0,ChartKnobInterpolation.Linear),(0,direction,ChartKnobInterpolation.Step)));
-            foreach(double bpm in new[]{120d,240d})
-            {
-                d.BaseBpm=bpm;var map=Compile(d).KnobPathMap;
-                foreach(var sample in new[]{(0d,0d),(20d,-0.52d),(100d,-5d),(200d,-2.5d),(300d,0d)})
-                    Assert.That(map.EvaluateAtTime(sample.Item1).TiltDegrees,Is.EqualTo(direction*sample.Item2).Within(1e-10));
-            }
-        }
-
         [TestCase(double.NaN)] [TestCase(double.PositiveInfinity)]
         public void NonFinitePathTimeRejects(double time)=>Assert.Throws<ArgumentOutOfRangeException>(()=>Compile(Diagonal()).KnobPathMap.EvaluateAtTime(time));
 
@@ -162,169 +141,206 @@ namespace REmind.Charting.Tests
             Assert.That(reloaded.KnobPaths[0].Points[0].X,Is.EqualTo(legacyStart));
         }
 
-        [TestCase(60)] [TestCase(120)] [TestCase(180)] [TestCase(2400)]
-        public void TiltReturnsContinuouslyFromItsActualEndValueInTwoHundredMilliseconds(int endPosition)
+        [TestCase(0d, 1d)] [TestCase(0d, -0.5d)] [TestCase(-1d, 1d)]
+        public void ActiveDistanceConvergesAndCompletionRestoresNeutralAroundTheNewCenter(double start, double end)
         {
-            var d=Doc();d.Notes.Add(Legacy("return",(0,0d,ChartKnobInterpolation.Linear),
-                (endPosition,1d,ChartKnobInterpolation.Linear)));
-            var chart=Compile(d);var map=chart.KnobPathMap;
-            double end=chart.TimingMap.TimeAtPosition(endPosition);
-            double progress=Math.Min(1d,end/100d);
-            double endTilt=-5d*progress*progress*(3d-2d*progress);
-            Assert.That(KnobPathMap.TiltReturnDurationMs,Is.EqualTo(200d));
-            double beforeProgress=Math.Min(1d,(end-0.001d)/100d);
-            double beforeTilt=-5d*(end-0.001d)/end*beforeProgress*beforeProgress*(3d-2d*beforeProgress);
-            Assert.That(map.EvaluateAtTime(end-0.001d).TiltDegrees,Is.EqualTo(beforeTilt).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(end).TiltDegrees,Is.EqualTo(endTilt).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(end+0.001d).TiltDegrees,Is.EqualTo(endTilt).Within(0.0001d));
-            Assert.That(map.EvaluateAtTime(end+100d).TiltDegrees,Is.EqualTo(endTilt*0.5d).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(end+200d).TiltDegrees,Is.Zero);
-            Assert.That(map.EvaluateAtTime(end+200d).XNormalized,Is.EqualTo(1d));
-            Assert.That(map.EvaluateAtTime(end+100d).TiltDegrees,Is.EqualTo(Compile(d).KnobPathMap.EvaluateAtTime(end+100d).TiltDegrees));
+            var d = Doc();
+            d.Notes.Add(Legacy("step", (0, start, ChartKnobInterpolation.Linear), (0, end, ChartKnobInterpolation.Step),
+                (24000, end, ChartKnobInterpolation.Linear)));
+            var map = Compile(d).KnobPathMap;
+            double distance = end - start;
+            double target = -10d * Math.Max(-1d, Math.Min(1d, distance));
+            foreach (double time in new[] { 0d, 1d, 100d, 420d, 500d, 1000d, 2000d, 10000d })
+            {
+                var state = map.EvaluateAtTime(time);
+                Assert.That(state.XNormalized, Is.EqualTo(distance));
+                Assert.That(state.TiltDegrees, Is.EqualTo(target * StepResponse(time / 1000d)).Within(1e-10));
+            }
+            Assert.That(map.EvaluateAtTime(500d).TiltDegrees, Is.EqualTo(target * 0.5939941502901619d).Within(1e-10));
+            foreach (double time in new[] { 10000d, 10000.001d, 10500d, 11000d, 15000d })
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees,
+                    Is.EqualTo(target * (StepResponse(time / 1000d) - StepResponse(time / 1000d - 10d))).Within(1e-10));
+            Assert.That(map.EvaluateAtTime(double.MaxValue).TiltDegrees, Is.Zero);
+            Assert.That(map.EvaluateAtTime(15000d).XNormalized, Is.EqualTo(distance));
         }
 
-        [TestCase(1,0)] [TestCase(-1,0)] [TestCase(1,24)] [TestCase(-1,24)]
-        public void AdjacentAndOverlappingReturnsStayContinuousAcrossNextPathDirection(int direction,int gap)
+        [Test]
+        public void NonzeroAuthoredXAtTheActualCenterDoesNotTilt()
         {
-            var d=Doc();d.Notes.Add(Legacy("first",(0,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
-            d.Notes.Add(Legacy("next",(2400+gap,0d,ChartKnobInterpolation.Linear),(4800+gap,(double)direction,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;double start=(2400+gap)/2.4d;
-            double before=map.EvaluateAtTime(start-0.001d).TiltDegrees;
-            double at=map.EvaluateAtTime(start).TiltDegrees;
-            double after=map.EvaluateAtTime(start+0.001d).TiltDegrees;
-            Assert.That(at,Is.EqualTo(before).Within(0.0001d));
-            Assert.That(after,Is.EqualTo(at).Within(0.0001d));
-            foreach(double time in new[]{2300d,start+150d,start,start+50d,0d,start-1d})
-                Assert.That(map.EvaluateAtTime(time).TiltDegrees,Is.EqualTo(Compile(d).KnobPathMap.EvaluateAtTime(time).TiltDegrees).Within(1e-10));
-            Assert.That(map.EvaluateAtTime((4800+gap)/2.4d+200d).TiltDegrees,Is.Zero);
+            var d = Doc();
+            d.Notes.Add(Legacy("vertical", (1200, 0.75d, ChartKnobInterpolation.Linear), (2400, 0.75d, ChartKnobInterpolation.Linear)));
+            var map = Compile(d).KnobPathMap;
+            foreach (double time in new[] { 499d, 500d, 600d, 1000d, 5000d })
+            {
+                Assert.That(map.EvaluateAtTime(time).XNormalized, Is.Zero);
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees, Is.Zero);
+            }
         }
 
         [TestCase(false)] [TestCase(true)]
-        public void InternalNodesKeepLocalXWhileNewPathsBlendFromPreviousTilt(bool separatePaths)
+        public void AdjacentPathUsesTheCompletedCenterAndPreservesExistingAngularMotion(bool stepAtStart)
         {
-            var d=Doc();
-            if(separatePaths)
+            var d = Doc();
+            d.Notes.Add(Legacy("first", (0, 0d, ChartKnobInterpolation.Linear), (0, 0.5d, ChartKnobInterpolation.Step),
+                (2400, 0.5d, ChartKnobInterpolation.Linear)));
+            var next = Legacy("next", (2400, -0.8d, ChartKnobInterpolation.Linear),
+                (4800, stepAtStart ? -0.3d : -0.8d, ChartKnobInterpolation.Linear));
+            if (stepAtStart) next.Points.Insert(1, new ChartNotePoint(2400, ChartNotePointKind.Mid)
+                { KnobX = -0.3d, KnobInterpolation = ChartKnobInterpolation.Step });
+            d.Notes.Add(next);
+            var map = Compile(d).KnobPathMap;
+            foreach (double time in new[] { 500d, 999.999d, 1000d, 1000.001d, 1500d, 2000d, 3000d })
             {
-                d.Notes.Add(Legacy("a",(0,0d,ChartKnobInterpolation.Linear),(1200,1d,ChartKnobInterpolation.Linear)));
-                d.Notes.Add(Legacy("b",(1200,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
+                double seconds = time / 1000d;
+                double expected = -5d * (StepResponse(seconds) - StepResponse(seconds - 1d));
+                if (stepAtStart) expected -= 5d * (StepResponse(seconds - 1d) - StepResponse(seconds - 2d));
+                Assert.That(map.EvaluateAtTime(time).XNormalized,
+                    Is.EqualTo(time >= 1000d && stepAtStart ? 1d : 0.5d).Within(1e-10));
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees, Is.EqualTo(expected).Within(1e-10));
             }
-            else d.Notes.Add(Legacy("a",(0,-1d,ChartKnobInterpolation.Linear),(1200,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;
-            Assert.That(map.EvaluateAtTime(550d).TiltDegrees,Is.EqualTo(separatePaths?-2.75d:-0.5d).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(600d).TiltDegrees,Is.EqualTo(-1d).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(1100d).TiltDegrees,Is.EqualTo(-2.5d).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(1200d).TiltDegrees,Is.Zero);
         }
 
-        [TestCase(1d,-0.00149d)] [TestCase(25d,-0.78125d)]
-        [TestCase(50d,-2.5d)] [TestCase(75d,-4.21875d)] [TestCase(99d,-4.99851d)]
-        public void KnobAttackUsesSmoothStepWithoutChangingItsHundredMillisecondDuration(double time,double expected)
+        [TestCase(0, 1d)] [TestCase(0, -1d)] [TestCase(2400, 1d)]
+        public void FinalStepAndZeroDurationPathBecomeTheNewCenterWithoutAnImpulse(int endPosition, double x)
         {
-            var d=Doc();d.Notes.Add(Legacy("ease",(0,1d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;
-            Assert.That(map.EvaluateAtTime(time).TiltDegrees,Is.EqualTo(expected).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(100d).TiltDegrees,Is.EqualTo(-5d));
-            Assert.That(map.EvaluateAtTime(-1d).TiltDegrees,Is.Zero);
+            var d = Doc();
+            d.Notes.Add(Legacy("final", (0, 0d, ChartKnobInterpolation.Linear), (endPosition, x, ChartKnobInterpolation.Step)));
+            var map = Compile(d).KnobPathMap;
+            double endTime = endPosition / 2.4d;
+            foreach (double time in new[] { endTime, endTime + 1d, endTime + 100d, endTime + 10000d })
+            {
+                Assert.That(map.EvaluateAtTime(time).XNormalized, Is.EqualTo(x));
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees, Is.Zero);
+            }
         }
 
         [Test]
-        public void ContinuousNodesUseInterpolatedXWithoutRestartingAttack()
+        public void InternalStepKeepsItsCenterWhileTheFinalStepPreservesInertiaAndStopsDriving()
         {
-            var d=Doc();d.Notes.Add(Legacy("nodes",(0,0d,ChartKnobInterpolation.Linear),
-                (60,0.25d,ChartKnobInterpolation.Linear),(120,0.5d,ChartKnobInterpolation.Linear),
-                (180,0.75d,ChartKnobInterpolation.Linear),(240,1d,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;
-            foreach(double time in new[]{0d,1d,25d,50d,75d,99d,100d,150d,200d,300d})
+            var d = Doc();
+            d.Notes.Add(Legacy("internal", (0, 0d, ChartKnobInterpolation.Linear), (0, 0.5d, ChartKnobInterpolation.Step),
+                (1200, 1d, ChartKnobInterpolation.Step), (2400, 1d, ChartKnobInterpolation.Linear)));
+            var internalMap = Compile(d).KnobPathMap;
+            var final = Doc();
+            final.Notes.Add(Legacy("final", (0, 0d, ChartKnobInterpolation.Linear), (0, 0.5d, ChartKnobInterpolation.Step),
+                (2400, 1d, ChartKnobInterpolation.Step)));
+            var finalMap = Compile(final).KnobPathMap;
+            foreach (double time in new[] { 499.999d, 500d, 750d, 999.999d, 1000d, 1000.001d, 1500d, 5000d })
             {
-                double p=time<100d?time/100d:Math.Min(1d,(time-100d)/200d);
-                double ease=p*p*(3d-2d*p);
-                Assert.That(map.EvaluateAtTime(time).TiltDegrees,Is.EqualTo(-5d*(time<100d?time/100d*ease:1d-ease)).Within(1e-9));
+                double seconds = time / 1000d;
+                double internalTilt = -5d * StepResponse(seconds) - 5d * StepResponse(seconds - 0.5d) +
+                    10d * StepResponse(seconds - 1d);
+                double finalTilt = -5d * (StepResponse(seconds) - StepResponse(seconds - 1d));
+                Assert.That(internalMap.EvaluateAtTime(time).TiltDegrees, Is.EqualTo(internalTilt).Within(1e-10));
+                Assert.That(finalMap.EvaluateAtTime(time).TiltDegrees, Is.EqualTo(finalTilt).Within(1e-10));
             }
-        }
-
-        [TestCase(1)] [TestCase(-1)]
-        public void OverlappingEasedReturnsCannotAmplifyTheContinuousTarget(int direction)
-        {
-            var d=Doc();d.Notes.Add(Legacy("a",(0,0d,ChartKnobInterpolation.Linear),(2400,(double)direction,ChartKnobInterpolation.Linear)));
-            d.Notes.Add(Legacy("b",(2424,0d,ChartKnobInterpolation.Linear),(4824,(double)direction,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;
-            for(double time=990d;time<=1220d;time+=1d)
-                Assert.That(Math.Abs(map.EvaluateAtTime(time).TiltDegrees),Is.LessThanOrEqualTo(5d));
+            Assert.That(finalMap.EvaluateAtTime(1000d).XNormalized, Is.EqualTo(1d));
+            double beforeVelocity = (finalMap.EvaluateAtTime(1000d).TiltDegrees - finalMap.EvaluateAtTime(999.999d).TiltDegrees) * 1e6d;
+            double afterVelocity = (finalMap.EvaluateAtTime(1000.001d).TiltDegrees - finalMap.EvaluateAtTime(1000d).TiltDegrees) * 1e6d;
+            Assert.That(afterVelocity, Is.EqualTo(beforeVelocity).Within(0.001d));
         }
 
         [Test]
-        public void AccumulatedMovementAndAuthoredTiltRemainIndependentAfterReloadAndSeek()
+        public void ReturningTheLineToCenterKeepsAngularVelocityThenDissipates()
         {
-            var d=Doc();d.Notes.Add(Legacy("a",(0,0d,ChartKnobInterpolation.Linear),(2400,0.15d,ChartKnobInterpolation.Linear)));
-            d.Notes.Add(Legacy("b",(4800,0.1d,ChartKnobInterpolation.Linear),(7200,0.2d,ChartKnobInterpolation.Linear)));
-            foreach(var chart in new[]{Compile(d),RuntimeChartPackageCodec.Import(Export(d)).Snapshot,Compile(d)})
-            foreach(var sample in new[]{(3200d,5d,0d),(2000d,3d,0d),(2100d,3.2d,-0.55d),(3000d,5d,-1d),(3100d,5d,-0.5d),(2000d,3d,0d)})
+            var d = Doc();
+            d.Notes.Add(Legacy("return", (0, 0d, ChartKnobInterpolation.Linear), (0, 1d, ChartKnobInterpolation.Step),
+                (2400, 1d, ChartKnobInterpolation.Linear), (2400, 0d, ChartKnobInterpolation.Step),
+                (4800, 0d, ChartKnobInterpolation.Linear)));
+            var map = Compile(d).KnobPathMap;
+            foreach (double time in new[] { 0d, 500d, 999.999d, 1000d, 1000.001d, 1100d, 1500d, 2000d, 5000d })
             {
-                var state=chart.KnobPathMap.EvaluateAtTime(sample.Item1);
-                Assert.That(state.XNormalized*20d,Is.EqualTo(sample.Item2).Within(1e-10));
-                Assert.That(state.TiltDegrees,Is.EqualTo(sample.Item3).Within(1e-10));
+                double seconds = time / 1000d;
+                double expected = -10d * StepResponse(seconds) + 10d * StepResponse(seconds - 1d);
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees, Is.EqualTo(expected).Within(1e-10));
             }
-            Assert.That(d.Notes[1].Points[0].KnobX,Is.EqualTo(0.1d));
+            Assert.That(map.EvaluateAtTime(1000d).XNormalized, Is.Zero);
+            Assert.That(map.EvaluateAtTime(1000.001d).TiltDegrees, Is.LessThan(map.EvaluateAtTime(1000d).TiltDegrees));
+            double beforeVelocity = (map.EvaluateAtTime(1000d).TiltDegrees - map.EvaluateAtTime(999.999d).TiltDegrees) * 1e6d;
+            double afterVelocity = (map.EvaluateAtTime(1000.001d).TiltDegrees - map.EvaluateAtTime(1000d).TiltDegrees) * 1e6d;
+            Assert.That(afterVelocity, Is.EqualTo(beforeVelocity).Within(0.001d));
+            Assert.That(Math.Abs(map.EvaluateAtTime(5000d).TiltDegrees), Is.LessThan(0.0001d));
         }
 
-        [TestCase(1)] [TestCase(-1)]
-        public void ReversingMovementDoesNotReverseTiltWhileAuthoredXKeepsItsSign(int sign)
+        [TestCase(-1)] [TestCase(1)]
+        public void RampDistanceCapsTheForceWithoutClampingTheActualLine(int direction)
         {
-            var d=Doc();d.Notes.Add(Legacy("reverse",(0,sign*0.2d,ChartKnobInterpolation.Linear),
-                (1200,sign*0.8d,ChartKnobInterpolation.Linear),(2400,sign*0.4d,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;
-            Assert.That(map.EvaluateAtTime(500d).TiltDegrees,Is.EqualTo(sign*-4d).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(750d).TiltDegrees,Is.EqualTo(sign*-3d).Within(1e-10));
-            Assert.That(map.EvaluateAtTime(1000d).TiltDegrees,Is.EqualTo(sign*-2d).Within(1e-10));
-        }
-
-        [TestCase(1d,0d,-2.5d,-5d)] [TestCase(0d,-2.5d,-1.25d,0d)]
-        public void InternalStepBlendsFromCurrentAngleWithoutDirectionImpulse(double target,double at,double half,double end)
-        {
-            var d=Doc();double start=target==0d?0.5d:0d;
-            d.Notes.Add(Legacy("step",(0,start,ChartKnobInterpolation.Linear),(1200,target,ChartKnobInterpolation.Step),
-                (2400,target,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;
-            foreach(var sample in new[]{(500d,at),(550d,half),(600d,end),(1000d,end),(1200d,0d),(550d,half)})
-                Assert.That(map.EvaluateAtTime(sample.Item1).TiltDegrees,Is.EqualTo(sample.Item2).Within(1e-10));
-        }
-
-        [Test]
-        public void FinalStepReachesStoredTargetBeforeItsTwoHundredMillisecondReturn()
-        {
-            var d=Doc();d.Notes.Add(Legacy("final",(0,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Step)));
-            foreach(var chart in new[]{Compile(d),RuntimeChartPackageCodec.Import(Export(d)).Snapshot})
-            foreach(var sample in new[]{(1000d,0d),(1050d,-2.5d),(1100d,-5d),(1200d,-2.5d),(1300d,0d),(1050d,-2.5d)})
+            var d = Doc();
+            d.Notes.Add(Legacy("ramp", (0, -direction, ChartKnobInterpolation.Linear), (4800, direction, ChartKnobInterpolation.Linear)));
+            var map = Compile(d).KnobPathMap;
+            foreach (double time in new[] { 250d, 999.999d, 1000d, 1000.001d, 1500d, 2000d, 4000d })
             {
-                var state=chart.KnobPathMap.EvaluateAtTime(sample.Item1);
-                Assert.That(state.XNormalized,Is.EqualTo(1d));
-                Assert.That(state.TiltDegrees,Is.EqualTo(sample.Item2).Within(1e-10));
+                double seconds = time / 1000d;
+                double expected = direction * (RampResponse(seconds) - RampResponse(seconds - 1d) +
+                    10d * StepResponse(seconds - 2d));
+                Assert.That(map.EvaluateAtTime(time).TiltDegrees, Is.EqualTo(expected).Within(1e-9));
+                Assert.That(map.EvaluateAtTime(time).XNormalized, Is.EqualTo(direction * Math.Min(2d, seconds)).Within(1e-10));
+                Assert.That(Math.Abs(map.EvaluateAtTime(time).TiltDegrees), Is.LessThanOrEqualTo(10d));
             }
         }
 
-        [TestCase(2520,-2.5d)] [TestCase(2880,-2.5d)]
-        public void NextPathTakesCurrentAngleFromFinalStepAttackOrReturnWithoutAddingTails(int position,double entry)
+        [TestCase(ChartKnobInterpolation.Sin)] [TestCase(ChartKnobInterpolation.Cos)]
+        public void CurvesAndBpmBoundariesAgreeWithAnIndependentIntegration(ChartKnobInterpolation curve)
         {
-            var d=Doc();d.Notes.Add(Legacy("final",(0,0d,ChartKnobInterpolation.Linear),(2400,1d,ChartKnobInterpolation.Step)));
-            d.Notes.Add(Legacy("next",(position,-0.5d,ChartKnobInterpolation.Linear),(4800,-0.5d,ChartKnobInterpolation.Linear)));
-            var map=Compile(d).KnobPathMap;double start=position/2.4d;
-            foreach(var sample in new[]{(start,entry),(start+50d,0d),(start+100d,2.5d),(start+50d,0d)})
+            var d = Doc();
+            d.Notes.Add(Legacy("curve", (0, 0d, ChartKnobInterpolation.Linear), (4800, 1d, curve)));
+            d.TimingEvents.Add(new ChartTimingEvent(1200, 240d));
+            var map = Compile(d).KnobPathMap;
+            double angle = 0d, velocity = 0d, step = 0.0001d;
+            double Target(double seconds)
             {
-                Assert.That(map.EvaluateAtTime(sample.Item1).TiltDegrees,Is.EqualTo(sample.Item2).Within(1e-10));
-                Assert.That(map.EvaluateAtTime(sample.Item1).XNormalized,Is.EqualTo(1d));
+                double position = seconds <= 0.5d ? seconds * 2400d : 1200d + (seconds - 0.5d) * 4800d;
+                double scaled = Math.Min(1d, position / 4800d) * 64d;
+                int index = Math.Min(63, (int)scaled);
+                double Wave(double fraction) => curve == ChartKnobInterpolation.Sin
+                    ? Math.Sin(fraction * Math.PI / 2d) : 1d - Math.Cos(fraction * Math.PI / 2d);
+                double a = Wave(index / 64d), b = Wave((index + 1) / 64d);
+                return -10d * (a + (b - a) * (scaled - index));
             }
-            Assert.That(map.EvaluateAtTime(start-0.001d).TiltDegrees,Is.EqualTo(entry).Within(0.001d));
+            for (int i = 0; i < 25000; i++)
+            {
+                // At path end use the left-hand drive for the completed integration interval.
+                bool active = i < 12500;
+                double Acceleration(double seconds, double x, double v) =>
+                    16d * ((active ? Target(seconds) : 0d) - x) - 8d * v;
+                double time = i * step;
+                double a = Acceleration(time, angle, velocity);
+                double b = Acceleration(time + step / 2d, angle + velocity * step / 2d, velocity + a * step / 2d);
+                double c = Acceleration(time + step / 2d, angle + (velocity + a * step / 2d) * step / 2d, velocity + b * step / 2d);
+                double e = Acceleration(time + step, angle + (velocity + b * step / 2d) * step, velocity + c * step);
+                angle += step / 6d * (velocity + 2d * (velocity + a * step / 2d) + 2d * (velocity + b * step / 2d) + velocity + c * step);
+                velocity += step / 6d * (a + 2d * b + 2d * c + e);
+                if ((i + 1) % 1000 == 0)
+                    Assert.That(map.EvaluateAtTime((i + 1) * step * 1000d).TiltDegrees, Is.EqualTo(angle).Within(0.00001d));
+            }
         }
 
-        [TestCase(-0.5d)] [TestCase(1d)]
-        public void OppositeZeroDurationStepDirectionsUseTheSameFinalAuthoredX(double start)
+        [TestCase(30)] [TestCase(60)] [TestCase(144)]
+        public void FrameRateSeekReverseAndReloadDoNotChangeTheInertia(int framesPerSecond)
         {
-            var d=Doc();d.Notes.Add(Legacy("step",(0,start,ChartKnobInterpolation.Linear),(0,0.5d,ChartKnobInterpolation.Step)));
-            var map=Compile(d).KnobPathMap;
-            Assert.That(map.EvaluateAtTime(100d).TiltDegrees,Is.EqualTo(-2.5d));
-            Assert.That(map.EvaluateAtTime(200d).TiltDegrees,Is.EqualTo(-1.25d));
-            Assert.That(map.EvaluateAtTime(300d).TiltDegrees,Is.Zero);
+            var d = Doc();
+            d.Notes.Add(Legacy("first", (0, 0d, ChartKnobInterpolation.Linear), (0, 1d, ChartKnobInterpolation.Step),
+                (1200, 1d, ChartKnobInterpolation.Linear)));
+            d.Notes.Add(Legacy("reverse", (2400, 1d, ChartKnobInterpolation.Linear), (2400, -1d, ChartKnobInterpolation.Step),
+                (4800, -1d, ChartKnobInterpolation.Linear)));
+            var fresh = Compile(d).KnobPathMap;
+            var reloaded = RuntimeChartPackageCodec.Import(Export(d)).Snapshot.KnobPathMap;
+            for (int frame = 0; frame <= framesPerSecond * 3; frame++)
+                fresh.EvaluateAtTime(frame * 1000d / framesPerSecond);
+            foreach (double time in new[] { 3000d, 999.999d, 1000d, 1000.001d, 500d, 0d, -1d, 2500d, 500d })
+            {
+                double seconds = time / 1000d;
+                double expected = -10d * (StepResponse(seconds) - StepResponse(seconds - 0.5d)) +
+                    10d * (StepResponse(seconds - 1d) - StepResponse(seconds - 2d));
+                foreach (var map in new[] { fresh, reloaded, Compile(d).KnobPathMap })
+                    Assert.That(map.EvaluateAtTime(time).TiltDegrees, Is.EqualTo(expected).Within(1e-10));
+            }
         }
 
+        private static double StepResponse(double seconds) => seconds <= 0d
+            ? 0d : 1d - (1d + 4d * seconds) * Math.Exp(-4d * seconds);
+
+        private static double RampResponse(double seconds) => seconds <= 0d
+            ? 0d : -10d * (seconds - 0.5d + (seconds + 0.5d) * Math.Exp(-4d * seconds));
     }
 }

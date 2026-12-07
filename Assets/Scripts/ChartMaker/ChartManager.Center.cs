@@ -128,18 +128,6 @@ public static partial class ChartManager
         return true;
     }
 
-    internal static ChartHolder GetKnobPathStart(ChartHolder selected)
-    {
-        ChartHolder start = null;
-        foreach (ChartHolder point in ChartHolder.KnobPoints(ChartHolders))
-        {
-            if (point.knobPointKind == ChartNotePointKind.Start) start = point;
-            if (point == selected) return start;
-            if (point.knobPointKind == ChartNotePointKind.End) start = null;
-        }
-        return null;
-    }
-
     internal static ChartHolder GetNextKnobPoint(ChartHolder source)
     {
         bool found = false;

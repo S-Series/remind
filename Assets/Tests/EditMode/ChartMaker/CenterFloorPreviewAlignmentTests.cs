@@ -64,7 +64,7 @@ namespace REmind.ChartMaker.Tests
                 Set(placement, "chartPreviewNoteField", preview);
                 Set(placement, "chartCore", core);
                 var making = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Chart Maker/Floor_CM.prefab");
-                var inGame = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Ingame/Floor.prefab");
+                var inGame = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Notes/Ingame/Floor_IG.prefab");
                 foreach (string name in new[] { "centerTapNotePrefab", "centerHoldNotePrefab" }) Set(placement, name, inGame);
                 foreach (string name in new[] { "chartPreviewCenterTapNotePrefab", "chartPreviewCenterHoldNotePrefab" }) Set(placement, name, making);
                 Set(playback, "chartCore", core);
@@ -136,9 +136,9 @@ namespace REmind.ChartMaker.Tests
                 Invoke(playback, "ApplySnapshotViewGeometry");
                 AssertPreview(2.5f);
                 var hold = chart.Notes.Single(note => note.Kind == ChartNoteKind.LongScratch);
-                Invoke(placement, "SetKnobPreviewTime", (hold.StartTimeMs + hold.EndTimeMs.Value) * 0.5d);
+                Invoke(placement, "SetCenterHoldPreviewTime", (hold.StartTimeMs + hold.EndTimeMs.Value) * 0.5d);
                 AssertPreview(2.5f);
-                Invoke(placement, "SetKnobPreviewTime", hold.EndTimeMs.Value + 1d);
+                Invoke(placement, "SetCenterHoldPreviewTime", hold.EndTimeMs.Value + 1d);
                 Assert.IsFalse(((IEnumerable)Get(placement, "centerHoldPaths")).Cast<GameObject>()
                     .Any(obj => obj.activeSelf && obj.transform.parent == preview));
                 Invoke(playback, "RestoreSnapshotViewGeometry");

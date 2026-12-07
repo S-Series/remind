@@ -46,6 +46,31 @@ public sealed class ChartToFile : MonoBehaviour
 
     public event Action<string> ChartSaved;
 
+    internal readonly struct PersistenceState
+    {
+        internal readonly string Path, SavedText, Jacket;
+        internal readonly bool RequiresSave;
+
+        internal PersistenceState(string path, string savedText, string jacket, bool requiresSave)
+        {
+            Path = path;
+            SavedText = savedText;
+            Jacket = jacket;
+            RequiresSave = requiresSave;
+        }
+    }
+
+    internal PersistenceState CapturePersistence() =>
+        new PersistenceState(currentFilePath, savedChartText, jacketFile, recoveredStateRequiresSave);
+
+    internal void RestorePersistence(PersistenceState state)
+    {
+        currentFilePath = state.Path;
+        savedChartText = state.SavedText;
+        jacketFile = state.Jacket;
+        recoveredStateRequiresSave = state.RequiresSave;
+    }
+
     private void Awake()
     {
         NormalizeDefaultFileName();
@@ -170,7 +195,7 @@ public sealed class ChartToFile : MonoBehaviour
         ResolveChartCore();
         if (chartCore && chartCore.IsTestPlaying)
             throw new InvalidOperationException(
-                "Stop Preview before exporting a runtime package.");
+                "Stop In-Game Test Play before exporting a runtime package.");
         if (string.IsNullOrWhiteSpace(filePath))
             throw new ArgumentException("An export path is required.",
                 nameof(filePath));

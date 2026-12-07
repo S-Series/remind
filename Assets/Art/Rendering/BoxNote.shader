@@ -5,6 +5,7 @@ Shader "REmind/Notes/Box Note"
         [NoScaleOffset] _TopMap("Top (Top / Bottom)", 2D) = "white" {}
         [NoScaleOffset] _FrontMap("Front (Front / Back)", 2D) = "white" {}
         [NoScaleOffset] _SideMap("Side (Left / Right)", 2D) = "white" {}
+        [ToggleUI] _StretchTopEdges("Stretch Top Edges", Float) = 0
         _TopColor("Top Color", Color) = (0.09, 0.14, 0.3, 0.35)
         _SideTopColor("Side Top Color", Color) = (0.16, 0.23, 0.5, 0.75)
         _SideBottomColor("Side Bottom Color", Color) = (0.025, 0.04, 0.12, 0.85)
@@ -57,12 +58,17 @@ Shader "REmind/Notes/Box Note"
                 float _BorderWidth;
                 float _GlowWidth;
                 float _SideEdgeStrength;
+                float _StretchTopEdges;
             CBUFFER_END
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                float4 boxFace : TEXCOORD1;
+                float4 boxCoordinates : TEXCOORD2;
+                float2 boxTopUV : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -87,6 +93,21 @@ Shader "REmind/Notes/Box Note"
                 float3 axisX = unity_ObjectToWorld._m00_m10_m20;
                 float3 axisY = unity_ObjectToWorld._m01_m11_m21;
                 float3 axisZ = unity_ObjectToWorld._m02_m12_m22;
+                // Swept boxes carry face coordinates for the whole body, not each path section.
+                if (input.boxCoordinates.z > 0.0)
+                {
+                    float3 along = axisX * input.boxFace.z + axisY;
+                    float3 faceU = input.boxFace.x > 1.5 ? along : axisX;
+                    float3 faceV = input.boxFace.x < 0.5 ? along : axisZ;
+                    float area = length(cross(faceU, faceV));
+                    float2 scale = area / max(float2(length(faceV), length(faceU)), 0.000001);
+                    output.faceCoordinates = input.boxCoordinates * scale.xyxy;
+                    output.height = input.boxFace.y;
+                    output.topFace = input.boxFace.x < 0.5 ? 1.0 : 0.0;
+                    output.faceKind = input.boxFace.x;
+                    output.faceUV = _StretchTopEdges > 0.5 ? input.boxTopUV : input.uv;
+                    return output;
+                }
                 float3 normal = abs(input.normalOS);
                 float2 facePosition = normal.y > 0.5 ? input.positionOS.xz :
                     (normal.x > 0.5 ? input.positionOS.zy : input.positionOS.xy);
@@ -109,6 +130,9 @@ Shader "REmind/Notes/Box Note"
                     : (normal.x > 0.5
                         ? float2(input.normalOS.x * input.positionOS.z, input.positionOS.y)
                         : float2(-input.normalOS.z * input.positionOS.x, input.positionOS.y));
+                // The side's XZ stays on its shared top edge for the entire thickness.
+                if (_StretchTopEdges > 0.5 && normal.y <= 0.5)
+                    faceUV = input.positionOS.xz;
                 output.faceUV = faceUV + 0.5;
                 return output;
             }
@@ -125,7 +149,9 @@ Shader "REmind/Notes/Box Note"
                     _BorderWidth + _GlowWidth, distance);
                 half4 fill = lerp(_SideBottomColor, _SideTopColor, input.height);
                 fill = lerp(fill, _TopColor, input.topFace);
-                if (input.faceKind < 0.5)
+                if (_StretchTopEdges > 0.5)
+                    fill *= SAMPLE_TEXTURE2D(_TopMap, sampler_LinearClamp, saturate(input.faceUV));
+                else if (input.faceKind < 0.5)
                     fill *= SAMPLE_TEXTURE2D(_TopMap, sampler_TopMap, saturate(input.faceUV));
                 else if (input.faceKind < 1.5)
                     fill *= SAMPLE_TEXTURE2D(_FrontMap, sampler_FrontMap, saturate(input.faceUV));

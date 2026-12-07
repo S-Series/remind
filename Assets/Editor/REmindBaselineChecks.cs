@@ -1,3 +1,4 @@
+using REmind.Common;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -1362,7 +1363,7 @@ public static class REmindBaselineChecks
                 "An unresolved Effect unexpectedly entered Preview.");
             Require(preview.LastEffectMessage != null &&
                     preview.LastEffectMessage.StartsWith(
-                        "Preview needs setup:",
+                        "In-Game Test Play needs setup:",
                         StringComparison.Ordinal) &&
                     preview.LastEffectMessage.Contains(
                         "measure 2, position 24") &&

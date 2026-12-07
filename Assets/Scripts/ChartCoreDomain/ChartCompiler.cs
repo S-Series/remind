@@ -905,7 +905,7 @@ namespace REmind.Charting
                     endTimeMs,
                     startFloorPosition,
                     endFloorPosition,
-                    points);
+                    points, airValue: note.AirValue);
                 playableNotes.Add(playableNote);
 
                 if (!isLong)
@@ -1009,6 +1009,12 @@ namespace REmind.Charting
             {
                 issues.Add(new CompileIssue("NOTE_CENTER_LANE",
                     $"Note '{note.Id}' must use the lane belonging to its kind."));
+                valid = false;
+            }
+
+            if (note.Kind == ChartNoteKind.Air && (note.AirValue < 1 || note.AirValue > 99))
+            {
+                issues.Add(new CompileIssue("NOTE_AIR_VALUE", $"Air note '{note.Id}' value must be between 1 and 99."));
                 valid = false;
             }
 

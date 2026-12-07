@@ -155,19 +155,24 @@ namespace REmind.ChartMaker.Tests
         }
 
         [Test]
-        public void SmoothKnobReturnDrivesBothAxesAndCameraRangeKeepsPriority()
+        public void DistanceInertiaDrivesBothAxesAndCameraRangeKeepsPriority()
         {
             var d=new ChartDocument(4800,4,120d);
             var path=new ChartKnobPath("return");path.Points.Add(new ChartKnobPathPoint(0,0d));
+            path.Points.Add(new ChartKnobPathPoint(0, 1d, ChartKnobInterpolation.Step));
             path.Points.Add(new ChartKnobPathPoint(2400,1d));d.KnobPaths.Add(path);
             d.CameraEvents.Add(new ChartCameraEvent(2640,2d,ChartCameraSpinDirection.None,2760));
             var chart=ChartCompiler.Compile(d).Snapshot;
-            foreach(var sample in new[]{(1200d,0d),(1150d,-0.78125d),(1000d,-5d),(1050d,-4.21875d),(25d,-0.01953125d),(75d,-0.31640625d),(0d,0d),(1000d,-5d)})
+            foreach(double time in new[] { 1200d, 1150d, 1000d, 1050d, 25d, 75d, 0d, 4000d, 1150d })
             {
-                var camera=ChartPathPresentation.Camera(chart,sample.Item1,20d);
-                Assert.That(camera.TiltDegrees,Is.EqualTo(sample.Item2).Within(1e-9));
-                Assert.That(camera.YawDegrees,Is.EqualTo(-sample.Item2*0.25d).Within(1e-9));
-                Assert.That(camera.X,Is.EqualTo(Math.Min(1d,sample.Item1/1000d)*20d).Within(1e-9));
+                double seconds = time / 1000d;
+                double Step(double timeSeconds) => timeSeconds <= 0d ? 0d :
+                    1d - (1d + 4d * timeSeconds) * Math.Exp(-4d * timeSeconds);
+                double expected = -10d * (Step(seconds) - Step(seconds - 1d));
+                var camera = ChartPathPresentation.Camera(chart, time, 20d);
+                Assert.That(camera.TiltDegrees, Is.EqualTo(expected).Within(1e-9));
+                Assert.That(camera.YawDegrees, Is.EqualTo(-expected * 0.25d).Within(1e-9));
+                Assert.That(camera.X, Is.EqualTo(20d));
             }
             foreach(double time in new[]{1100d,1149.999d})
             {

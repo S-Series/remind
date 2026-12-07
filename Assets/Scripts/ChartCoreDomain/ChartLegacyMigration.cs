@@ -50,6 +50,7 @@ namespace REmind.Charting
                 bool floor = note.Kind == ChartNoteKind.CenterTap || note.Kind == ChartNoteKind.CenterHold;
                 var copy = new ChartDocumentNote(note.Id, floor ? note.Kind == ChartNoteKind.CenterTap ? ChartNoteKind.Scratch : ChartNoteKind.LongScratch : note.Kind,
                     floor ? (int)ChartLane.GroundLeft : note.Lane, note.StartPosition, note.EndPosition);
+                copy.AirValue = note.AirValue;
                 copy.Points.Clear();
                 foreach (var point in note.Points)
                 {

@@ -11,8 +11,8 @@
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="REmind.ChartCore.Tests.csproj" />
   <Project Path="REmind.ChartMaker.Tests.csproj" />
-  <Project Path="REmind.EffectIntegration.Tests.csproj" />
   <Project Path="REmind.Presentation.csproj" />
+  <Project Path="REmind.EffectIntegration.Tests.csproj" />
   <Project Path="REmind.JacketMotion.Editor.csproj" />
   <Project Path="REmind.JacketMotion.Demo.csproj" />
 </Solution>

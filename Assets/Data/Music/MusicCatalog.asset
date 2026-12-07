@@ -105,3 +105,38 @@ MonoBehaviour:
       extraName: DREAM
       jacket: {fileID: 21300000, guid: f37d3274835c8b34ca06bc6cb7ed3d3f, type: 3}
       runtimePackage: {fileID: 4900000, guid: 9c8261a4f6d50114e902fdef5b2cdd61, type: 3}
+  - musicId: super_ambulance
+    songData: {fileID: 4900000, guid: 6c0ad99b0808cde42b940929ff84dda4, type: 3}
+    jacket: {fileID: 21300000, guid: 5b70e56889476eb4a90de61e6f4f1a43, type: 3}
+    audioClip: {fileID: 8300000, guid: 97d97c77dec78c04e864293d62bd16cf, type: 3}
+    difficulties:
+    - difficultyId: easy
+      level: 10
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: 5b70e56889476eb4a90de61e6f4f1a43, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 503b8ac9da6dd9b49b1745a1e2e634a8, type: 3}
+    - difficultyId: normal
+      level: 0
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: 5b70e56889476eb4a90de61e6f4f1a43, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 207f2b10b7279e946bf900f76f6afb43, type: 3}
+    - difficultyId: hard
+      level: 10
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: 5b70e56889476eb4a90de61e6f4f1a43, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 3825630b44699ab47ada127d8b0e8433, type: 3}
+    - difficultyId: chaos
+      level: 0
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: 5b70e56889476eb4a90de61e6f4f1a43, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 55e3692c2e8e1d341b1b0e856843e49f, type: 3}
+    - difficultyId: extra
+      level: 10
+      author: Unknown
+      extraName: Dream
+      jacket: {fileID: 21300000, guid: 5b70e56889476eb4a90de61e6f4f1a43, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 057745340d9b31f4a972fdfc3947e224, type: 3}

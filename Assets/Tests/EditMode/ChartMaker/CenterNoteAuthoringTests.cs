@@ -200,7 +200,6 @@ namespace REmind.ChartMaker.Tests
                 Set("middleNoteField", obj.transform);
                 Set("chartPreviewNoteField", obj.transform);
                 Set("knobNotePrefab", prefab);
-                Set("chartPreviewKnobNotePrefab", prefab);
                 Set("currentNoteType", NoteType.Knob);
                 Set("currentKnobPoint", ChartNotePointKind.Start);
                 void Place(int position, float x)
@@ -260,7 +259,6 @@ namespace REmind.ChartMaker.Tests
                 // Undo restores data; the owning play-mode integration checks live object cleanup.
                 foreach (ChartHolder holder in ChartManager.ChartHolders) holder.knobPointObjects = null;
                 Set("knobNotePrefab", null);
-                Set("chartPreviewKnobNotePrefab", null);
                 Set("middleNoteField", null);
                 Set("chartPreviewNoteField", null);
                 Assert.That(history.GetMethod("Undo", flags).Invoke(null, new object[] { placement }), Is.True);

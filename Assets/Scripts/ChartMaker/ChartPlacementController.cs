@@ -69,18 +69,20 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         XClampValues.Add(NoteType.Marker, SingleClampValues);
     }
 
-    [Header("Settings")]
+    [Header("Preview (Left) Fields")]
     [FormerlySerializedAs("PreviewField")]
+    [InspectorName("Placement Ghost Field")]
     [SerializeField] private Transform previewField;
 
-    [Header("Chart Fields")]
     [SerializeField] private Transform leftNoteField;
     [SerializeField] private Transform middleNoteField;
     [SerializeField] private Transform rightNoteField;
     [SerializeField] private Transform specialNoteField;
+    [Header("In-Game (Right) Field")]
+    [InspectorName("Note Field")]
     [SerializeField] private Transform chartPreviewNoteField;
 
-    [Header("InGame Prefabs")]
+    [Header("In-Game (Right) Note Prefabs")]
     [FormerlySerializedAs("TapNotePrefab")]
     [SerializeField] private GameObject tapNotePrefab;
     [FormerlySerializedAs("HoldNotePrefab")]
@@ -91,27 +93,37 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     [FormerlySerializedAs("AirNotePrefab")]
     [SerializeField] private GameObject airNotePrefab;
 
-    [Header("Special Preview Prefabs")]
+    [Header("Preview (Left) Event Prefabs")]
     [FormerlySerializedAs("FlickNotePrefab")]
     [FormerlySerializedAs("flickNotePrefab")]
     [FormerlySerializedAs("effectNotePrefab")]
+    [InspectorName("Effect Note Prefab")]
     [SerializeField] private GameObject chartPreviewEffectNotePrefab;
     [FormerlySerializedAs("SpeedNotePrefab")]
     [FormerlySerializedAs("speedNotePrefab")]
+    [InspectorName("Speed Note Prefab")]
     [SerializeField] private GameObject chartPreviewSpeedNotePrefab;
     [FormerlySerializedAs("ActionNotePrefab")]
     [FormerlySerializedAs("actionNotePrefab")]
     [FormerlySerializedAs("cameraNotePrefab")]
+    [InspectorName("Camera Note Prefab")]
     [SerializeField] private GameObject chartPreviewCameraNotePrefab;
+    [InspectorName("Marker Note Prefab")]
     [SerializeField] private GameObject chartPreviewMarkerNotePrefab;
+    [InspectorName("Idle Note Prefab")]
     [SerializeField] private GameObject chartPreviewIdleNotePrefab;
 
-    [Header("Making Prefabs")]
+    [Header("Preview (Left) Note Prefabs")]
     // 기존 씬의 직렬화 연결을 유지하기 위해 chartPreview 필드 이름은 보존합니다.
+    [InspectorName("Tap Note Prefab")]
     [SerializeField] private GameObject chartPreviewTapNotePrefab;
+    [InspectorName("Long Tap Note Prefab")]
     [SerializeField] private GameObject chartPreviewLongTapNotePrefab;
+    [InspectorName("Scratch Note Prefab")]
     [SerializeField] private GameObject chartPreviewScratchNotePrefab;
+    [InspectorName("Long Scratch Note Prefab")]
     [SerializeField] private GameObject chartPreviewLongScratchNotePrefab;
+    [InspectorName("Air Note Prefab")]
     [SerializeField] private GameObject chartPreviewAirNotePrefab;
 
     [Header("Input Areas")]
@@ -127,6 +139,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     [FormerlySerializedAs("logHoverNormalizedPosition")]
     [SerializeField] private bool logPlacedPosition = true;
 
+    [InspectorName("Showing Placement Ghost")]
     [SerializeField] private bool isPreviewing;
     [SerializeField] private bool isHovering;
     private NoteType currentNoteType = NoteType.Unknown;
@@ -156,7 +169,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         get
         {
             ResolveChartCore();
-            return !chartCore || !chartCore.IsTestPlaying;
+            return !chartCore || (!chartCore.IsTestPlaying && !chartCore.IsManualTestPlaying);
         }
     }
 
@@ -216,7 +229,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         {
             Debug.LogError(
                 "ChartPlacementController requires an Input Router, all InGame " +
-                "and Making note prefabs, Preview Field, and all four Note Fields.",
+                "and Preview (Left) note prefabs, the Placement Ghost Field, and all four Note Fields.",
                 this);
             enabled = false;
             return;
@@ -2129,7 +2142,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
             return specialNoteObjects;
         }
 
-        // 편집 필드는 Making, 우측 인게임 미니보기는 InGame 프리팹을 사용합니다.
+        // Preview uses editing prefabs; In-Game uses gameplay prefabs.
         GameObject makingPrefab = GetMakingNotePrefab(noteType) ?? prefab;
         GameObject middleNote = Instantiate(
             makingPrefab, middleNoteField, false);
@@ -2794,10 +2807,11 @@ public sealed partial class ChartPlacementController : MonoBehaviour
             (PreviewReferenceY / PreviewMaxNormalizedY) /
             GetVerticalDisplayScale();
         float chartY = GuideGenerate.ReferenceY + localY;
-        float calculatedY = UseYClamp
-            ? ClampChartYToGuide(chartY)
-            : chartY;
-        float appliedY = calculatedY;
+        // At the judge line, keep its chart position even between guide rows.
+        float appliedY = normalizedPosition.y <= 0f
+            ? ChartHolder.AbsolutePositionToWorldY(Mathf.Max(0,
+                ChartHolder.WorldYToAbsolutePosition(chartY)))
+            : UseYClamp ? ClampChartYToGuide(chartY) : chartY;
 
         Vector3 ret = new Vector3(
             x,
@@ -2959,7 +2973,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         {
             NoteType.CenterTap => chartPreviewCenterTapNotePrefab,
             NoteType.CenterHold => chartPreviewCenterHoldNotePrefab,
-            NoteType.Knob => chartPreviewKnobNotePrefab,
+            NoteType.Knob => knobNotePrefab,
             NoteType.Tap => chartPreviewTapNotePrefab,
             NoteType.LongTap => chartPreviewLongTapNotePrefab,
             NoteType.Scratch => chartPreviewScratchNotePrefab,

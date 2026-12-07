@@ -430,6 +430,8 @@ public partial class ChartHolder
 
         airNoteValues[index] = value;
         airNoteObjectGroups[index] = noteObjects;
+        // CreateNoteObjects returns CM, hand CM, then the In-Game view.
+        if (noteObjects.Length > 2) AirNoteHeight.Apply(noteObjects[2], value);
         return true;
     }
 
@@ -1058,6 +1060,7 @@ public partial class ChartHolder
         }
 
         airNoteObjectGroups[index] = noteObjects;
+        if (noteObjects.Length > 2) AirNoteHeight.Apply(noteObjects[2], airNoteValues[index]);
         return true;
     }
 

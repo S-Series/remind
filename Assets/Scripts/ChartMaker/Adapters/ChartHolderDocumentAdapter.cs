@@ -273,7 +273,7 @@ public static partial class ChartHolderDocumentAdapter
                 (int)ChartLane.AirMain1 + airIndex,
                 position,
                 holder.airNoteObjectGroups[airIndex],
-                "air");
+                "air", airValue: holder.airNoteValues[airIndex]);
         }
     }
 
@@ -475,7 +475,8 @@ public static partial class ChartHolderDocumentAdapter
         int position,
         GameObject[] noteObjects,
         string idPrefix,
-        ScratchMotionData motion = null)
+        ScratchMotionData motion = null,
+        int airValue = 1)
     {
         string id = CreateNoteId(idPrefix, lane, position);
         var note = new ChartDocumentNote(
@@ -483,6 +484,7 @@ public static partial class ChartHolderDocumentAdapter
             kind,
             lane,
             position);
+        note.AirValue = airValue;
         if (motion != null)
         {
             note.Points.Clear();

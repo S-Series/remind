@@ -1,4 +1,22 @@
-# Box Note prototype
+# In-Game note prefabs
+
+The `_IG` prefabs in this folder are used by Game and ChartMaker's right-hand
+In-Game view. The left-hand Preview uses `_CM` prefabs from `Notes/Chart Maker`.
+
+## Long_IG
+
+`Long_IG.prefab` is the In-Game Hold note. `NoteLength` keeps the existing straight
+and curved ribbon path and 2D collider, then raises its top by 0.25 local units
+and adds narrow side/end faces. On the rotated Play Canvas, local -Z is upward.
+The separate `Long_IG.mat` controls the top, side, edge and glow colors. Its
+`_TopColor`, `_SideColor`, `_EdgeColor` and `_EdgeIntensity` properties are ready
+for a later judgement-state presenter; no state changes are wired yet.
+
+The Game scene uses this prefab for Hold markers and segments. Segments hide
+their duplicate start cap. The ChartMaker Long_CM keeps thickness at zero, and
+the legacy Long prefabs remain available.
+
+## Box Note prototype
 
 `BoxNote.prefab` is a separate visual prototype. The existing InGame/Preview Air
 prefabs, `AirNoteFourFaceView`, and atlas shader remain the legacy implementation;

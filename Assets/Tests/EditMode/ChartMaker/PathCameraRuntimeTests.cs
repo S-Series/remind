@@ -164,9 +164,15 @@ namespace REmind.ChartMaker.Tests
                 audio.clip = clip; Set(playback, "chartCore", clock);
                 Call(playback, "BindEvents");
                 clockRoot.SetActive(true);
+                KnobPathView[] InGamePaths() => line.GetComponentsInChildren<KnobPathView>(true)
+                    .Where(view => view.transform.parent.gameObject.activeSelf).ToArray();
+                floor.Rebuild();
+                Assert.That(InGamePaths(), Has.Length.EqualTo(2), "Static In-Game compiles the editable chart.");
                 clock.StartTestPlay(0d);
                 Assert.That(clock.IsTestPlaying, Is.True, clock.LastTestPlaybackError);
                 var snapshot = (PlayableChartSnapshot)Get(playback, "snapshot");
+                KnobPathView[] playRibbons = InGamePaths();
+                Assert.That(playRibbons, Has.Length.EqualTo(2));
                 Assert.That((float)Call(floor, "EvaluateCenterX", 39.99f, true), Is.Zero);
                 Assert.That((float)Call(floor, "EvaluateCenterX", 40f, true), Is.Zero);
                 Type gameType = Type.GetType("REmind.Gameplay.Demo.DemoPlayController, REmind.Gameplay", true);
@@ -176,30 +182,43 @@ namespace REmind.ChartMaker.Tests
                 object prepared = preparation.GetMethod("Prepare").Invoke(null, new object[] { package });
                 Set(game, "preparedChart", prepared);
                 Set(game, "legacyLinePath", gameType.GetMethod("BuildLegacyLinePath", Static).Invoke(null, new object[] { snapshot }));
+                var manual = root.AddComponent<ManualTestPlayScene>();
+                Set(manual, "chart", snapshot);
+                Set(manual, "legacyLinePath", Get(game, "legacyLinePath"));
+                var manualCamera = new GameObject("Manual camera motion").transform;
+                manualCamera.SetParent(root.transform, false);
+                Set(manual, "cameraMotion", manualCamera);
+                Set(manual, "originalCameraRotation", Quaternion.identity);
+                double Ramp(double seconds) => seconds <= 0d ? 0d :
+                    -10d * (seconds - 0.5d + (seconds + 0.5d) * Math.Exp(-4d * seconds));
+                double Step(double seconds) => seconds <= 0d ? 0d :
+                    1d - (1d + 4d * seconds) * Math.Exp(-4d * seconds);
                 foreach (double time in new[] { 499d, 500d, 999d, 1000d, 1250d, 1499.999d, 1500d, 1500.001d, 1600d, 1700d, 2000d, 2001d, 2025d, 2050d, 2075d, 2099d, 2100d, 3000d, 3100d, 3200d, 2025d, 1500d })
                 {
                     clock.SetTestMs(time);
+                    Assert.That(InGamePaths(), Is.EqualTo(playRibbons), "Seeking should keep the same ribbons.");
                     var maker = (PathCameraState)Get(scroll, "pathCameraState");
                     var actualGame = (PathCameraState)Call(game, "EvaluatePathCamera", time);
                     Assert.That(maker.X, Is.EqualTo(actualGame.X).Within(0.00001d), "X at " + time);
                     Assert.That(maker.TiltDegrees, Is.EqualTo(actualGame.TiltDegrees).Within(0.00001d), "tilt at " + time);
                     Assert.That(maker.YawDegrees, Is.EqualTo(actualGame.YawDegrees).Within(0.00001d));
-                    if (time == 1500d || time == 1600d || time == 1700d)
+                    Call(manual, "MoveCamera", time);
+                    Assert.That(manualCamera.localPosition.x, Is.EqualTo(maker.X).Within(0.00001d));
+                    var expectedRotation = Quaternion.Euler(0f, (float)maker.YawDegrees,
+                        (float)(maker.TiltDegrees + maker.SpinDegrees));
+                    Assert.That(Quaternion.Angle(manualCamera.localRotation, expectedRotation), Is.LessThan(0.001f));
+                    if (time >= 1000d)
                     {
-                        double expected = time == 1500d ? -2.5d : time == 1600d ? -1.25d : 0d;
-                        Assert.That(maker.TiltDegrees, Is.EqualTo(expected).Within(0.00001d));
-                        Assert.That(maker.YawDegrees, Is.EqualTo(-expected * 0.25d).Within(0.00001d));
-                    }
-                    if (time >= 2000d && time <= 2100d)
-                    {
-                        double progress = (time - 2000d) / 100d;
-                        double expected = 5d * (time - 2000d) / 1000d * progress * progress * (3d - 2d * progress);
+                        double seconds = time / 1000d;
+                        double expected = Ramp(seconds - 0.5d) - Ramp(seconds - 1.5d) + 10d * Step(seconds - 1.5d) -
+                            Ramp(seconds - 2d) + Ramp(seconds - 3d) - 10d * Step(seconds - 3d);
                         Assert.That(maker.TiltDegrees, Is.EqualTo(expected).Within(0.00001d));
                         Assert.That(maker.YawDegrees, Is.EqualTo(-expected * 0.25d).Within(0.00001d));
                     }
                 }
                 clock.EndTestPlay();
                 Assert.That(clock.IsTestPlaying, Is.False);
+                Assert.That(InGamePaths(), Has.Length.EqualTo(2), "Stopping returns to static In-Game ribbons.");
             }
             finally
             {

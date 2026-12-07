@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using REmind.Common;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,16 +10,8 @@ namespace REmind.Gameplay
     public sealed class LocalGameSettingsStore
     {
         public enum HitSoundStyle { Default, Soft, Sharp, None }
-        public const int LaneCount = 10;
+        public const int LaneCount = RhythmKeyboardBindings.LaneCount;
         public const double MaximumJudgementOffsetMs = 200d;
-
-        private static readonly string[] DefaultBindings =
-        {
-            "<Keyboard>/z", "<Keyboard>/x", "<Keyboard>/c",
-            "<Keyboard>/v", "<Keyboard>/m", "<Keyboard>/comma",
-            "<Keyboard>/period", "<Keyboard>/slash",
-            "<Keyboard>/leftShift", "<Keyboard>/rightShift"
-        };
 
         [Serializable]
         private sealed class SaveDocument
@@ -35,7 +28,7 @@ namespace REmind.Gameplay
             public bool keepAudioInBackground = true;
             public double judgementOffsetMs;
             public bool spaceTapEnabled;
-            public string[] laneBindings = (string[])DefaultBindings.Clone();
+            public string[] laneBindings = RhythmKeyboardBindings.CopyDefaults();
         }
 
         private readonly string path;
@@ -151,7 +144,7 @@ namespace REmind.Gameplay
         }
 
         public void ResetBindings() =>
-            document.laneBindings = (string[])DefaultBindings.Clone();
+            document.laneBindings = RhythmKeyboardBindings.CopyDefaults();
 
         public void Save()
         {
@@ -170,7 +163,7 @@ namespace REmind.Gameplay
         {
             if (lane < 0 || lane >= LaneCount)
                 throw new ArgumentOutOfRangeException(nameof(lane));
-            return DefaultBindings[lane];
+            return RhythmKeyboardBindings.GetDefault(lane);
         }
 
         private static bool IsValidBinding(string path)

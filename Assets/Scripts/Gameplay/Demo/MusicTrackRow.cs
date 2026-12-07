@@ -121,26 +121,26 @@ namespace REmind.Gameplay.Demo
             button.onClick.AddListener(() => action());
         }
 
-        public void Display(bool selected)
+        public void Display(MusicTrackRow track, bool selected)
         {
             if (slotImage) slotImage.color = selected ? Color.white : NormalPanel;
             if (jacketArtwork != null)
             {
-                jacketArtwork.sprite = Artwork;
-                jacketArtwork.enabled = Artwork != null;
+                jacketArtwork.sprite = track.Artwork;
+                jacketArtwork.enabled = track.Artwork != null;
             }
             if (titleLabel != null)
             {
-                titleLabel.text = Title;
+                titleLabel.text = track.Title;
                 titleLabel.color = selected ? SelectedText : NormalText;
             }
             if (artistLabel != null)
             {
-                artistLabel.text = Artist;
+                artistLabel.text = track.Artist;
                 artistLabel.color = selected ? SelectedSecondary : NormalSecondary;
             }
-            if (favoriteOffImage != null) favoriteOffImage.gameObject.SetActive(!Favorite);
-            if (favoriteOnImage != null) favoriteOnImage.gameObject.SetActive(Favorite);
+            if (favoriteOffImage != null) favoriteOffImage.gameObject.SetActive(!track.Favorite);
+            if (favoriteOnImage != null) favoriteOnImage.gameObject.SetActive(track.Favorite);
         }
 
         public void ToggleFavorite() => Favorite = !Favorite;

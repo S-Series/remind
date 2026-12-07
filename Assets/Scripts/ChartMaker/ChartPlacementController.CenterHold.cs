@@ -113,7 +113,7 @@ public sealed partial class ChartPlacementController
                     note, chartPreviewNoteField);
     }
 
-    private void SetCenterHoldPreviewTime(double timeMs)
+    internal void SetCenterHoldPreviewTime(double timeMs)
     {
         for (int i = 0; i < centerHoldPaths.Count; i++)
             if (centerHoldPaths[i] && centerHoldPathNotes[i] != null)

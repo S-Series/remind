@@ -43,6 +43,26 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
 
     public AudioSource AudioSource => audioSource;
     public bool IsTestPlaying => isTestPlaying;
+    public bool IsManualTestPlaying { get; internal set; }
+
+    internal bool DetachAudioForSceneTransfer()
+    {
+        bool owned = loadedAudioClip && loadedAudioClip == audioSource.clip;
+        loadedAudioClip = null;
+        return owned;
+    }
+
+    internal void RestoreTransferredAudio(AudioClip clip, string filePath, float volume, bool owned)
+    {
+        loadedAudioClip = owned ? clip : null;
+        CurrentAudioFilePath = filePath;
+        audioSource.clip = clip;
+        audioSource.volume = volume;
+        AudioClipChanged?.Invoke(clip);
+    }
+
+    internal void AcceptTransferredAudioOwnership(bool owned) =>
+        loadedAudioClip = owned ? audioSource.clip : null;
     public bool IsTestPlaybackStartInProgress => startInProgress;
     public long CurrentTestPlaybackAttemptId { get; private set; }
     public long ActiveTestPlaybackSessionId { get; private set; }
@@ -178,7 +198,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
             Debug.LogError("Audio volume must be between 0 and 1.", this);
             return false;
         }
-        if (!isActiveAndEnabled || audioSource == null || IsAudioLoading || IsTestPlaying ||
+        if (!isActiveAndEnabled || audioSource == null || IsAudioLoading || IsTestPlaying || IsManualTestPlaying ||
             startInProgress || stopInProgress)
         {
             return false;
@@ -211,6 +231,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     /// <summary>편집 및 테스트 재생에서 공유하는 현재 타임라인 시간을 설정합니다.</summary>
     public void SetTestMs(double value)
     {
+        if (IsManualTestPlaying) return;
         double normalizedValue = NormalizeTestMs(value);
 
         if (testMs.Equals(normalizedValue))
@@ -257,6 +278,12 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     /// <summary>지정한 음악 위치부터 DSP 예약 재생을 시작합니다.</summary>
     public void StartTestPlay(double startMs)
     {
+        if (IsManualTestPlaying)
+        {
+            RejectTestPlaybackStart("Close Manual Test Play first.");
+            return;
+        }
+
         if (startInProgress || stopInProgress ||
             playbackStateNotificationDepth > 0)
         {
@@ -269,7 +296,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
         if (IsTestPlaying)
         {
             RejectTestPlaybackStart(
-                "Test playback is already running. End it before starting a new preview session.");
+                "In-Game Test Play is already running. Stop it before starting again.");
             return;
         }
 
@@ -371,7 +398,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     /// <summary>채보 계산에 사용할 BPM을 설정합니다.</summary>
     public void SetBpm(double value)
     {
-        if (IsTestPlaying || startInProgress || stopInProgress)
+        if (IsTestPlaying || IsManualTestPlaying || startInProgress || stopInProgress)
         {
             Debug.LogWarning(
                 "Stop test playback before changing the chart BPM.",
@@ -408,7 +435,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     /// <summary>음악 시작점과 채보 시작점 사이의 밀리초 보정값을 설정합니다.</summary>
     public void SetStartCorrectionMs(double value)
     {
-        if (IsTestPlaying || startInProgress || stopInProgress)
+        if (IsTestPlaying || IsManualTestPlaying || startInProgress || stopInProgress)
         {
             Debug.LogWarning(
                 "Stop test playback before changing the music start correction.",

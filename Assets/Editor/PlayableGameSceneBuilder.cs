@@ -1,3 +1,4 @@
+using REmind.Common;
 using System;
 using REmind.Charting;
 using REmind.Gameplay;
@@ -56,8 +57,8 @@ public static class PlayableGameSceneBuilder
         presenterFields.FindProperty("playOnReady").boolValue = false;
         SetPrefab(presenterFields, "tapNotePrefab", "Ingame/Tap");
         SetPrefab(presenterFields, "scratchNotePrefab", "Legacy/InGame/Scratch");
-        SetPrefab(presenterFields, "longTapNotePrefab", "Legacy/InGame/Long Tap");
-        SetPrefab(presenterFields, "longScratchNotePrefab", "Legacy/InGame/Long Scratch");
+        SetPrefab(presenterFields, "longTapNotePrefab", "Ingame/Long_IG");
+        SetPrefab(presenterFields, "longScratchNotePrefab", "Ingame/FloorLong_IG");
         SetPrefab(presenterFields, "airNotePrefab", "Ingame/Air");
         SetPrefab(presenterFields, "centerTapNotePrefab", "Ingame/Floor");
         SetPrefab(presenterFields, "centerHoldNotePrefab", "Ingame/Floor");

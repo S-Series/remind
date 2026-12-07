@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 [RequireComponent(typeof(BoxCollider2D))]
 public sealed class ChartAction : MonoBehaviour,
@@ -24,8 +25,11 @@ public sealed class ChartAction : MonoBehaviour,
     [SerializeField] private Camera inputCamera;
     [SerializeField] private ChartScroll chartScroll;
     [SerializeField] private PositionCorrectionMode positionCorrectionMode;
+    [SerializeField, Min(0f)] private float inputPaddingBelowJudgeLine;
 
     private BoxCollider2D chartCollider;
+    private Vector2 placementMin;
+    private Vector2 placementMax;
 
     public Vector2 LastNormalizedPosition { get; private set; }
     public bool IsHovered { get; private set; }
@@ -49,6 +53,15 @@ public sealed class ChartAction : MonoBehaviour,
     private void Awake()
     {
         chartCollider = GetComponent<BoxCollider2D>();
+        Vector2 halfSize = chartCollider.size * 0.5f;
+        placementMin = chartCollider.offset - halfSize;
+        placementMax = chartCollider.offset + halfSize;
+        if (inputPaddingBelowJudgeLine > 0f && TryGetComponent(out Graphic graphic))
+        {
+            Vector4 padding = graphic.raycastPadding;
+            padding.y -= inputPaddingBelowJudgeLine;
+            graphic.raycastPadding = padding;
+        }
 
         if (!inputCamera)
         {
@@ -191,8 +204,14 @@ public sealed class ChartAction : MonoBehaviour,
 
     private bool TryUpdatePosition(
         Vector2 screenPosition,
-        bool requireColliderOverlap = true)
+        bool requireInsideInputArea = true)
     {
+        // Input modules can flush pointer events after cameras have been suspended or destroyed.
+        if (!isActiveAndEnabled || !inputCamera || !inputCamera.isActiveAndEnabled || !chartCollider)
+        {
+            return false;
+        }
+
         Ray ray = inputCamera.ScreenPointToRay(screenPosition);
         Plane colliderPlane = new Plane(transform.forward, transform.position);
 
@@ -201,21 +220,18 @@ public sealed class ChartAction : MonoBehaviour,
             return false;
         }
 
-        Vector3 worldPosition = ray.GetPoint(distance);
-        if (requireColliderOverlap &&
-            !chartCollider.OverlapPoint(worldPosition))
+        Vector3 localPosition = transform.InverseTransformPoint(ray.GetPoint(distance));
+        if (requireInsideInputArea && (!chartCollider.enabled ||
+            localPosition.x < placementMin.x || localPosition.x > placementMax.x ||
+            localPosition.y < placementMin.y - inputPaddingBelowJudgeLine || localPosition.y > placementMax.y))
         {
             return false;
         }
 
-        // 월드 좌표를 콜라이더 중심 기준으로 바꾼 뒤 각 축을 0~1로 정규화합니다.
-        Vector3 localPosition = transform.InverseTransformPoint(worldPosition);
-        Vector2 colliderPosition = (Vector2)localPosition - chartCollider.offset;
-        Vector2 halfSize = chartCollider.size * 0.5f;
-
+        // Normalize against the original chart area so the extra space maps to Y=0.
         LastNormalizedPosition = new Vector2(
-            Mathf.InverseLerp(-halfSize.x, halfSize.x, colliderPosition.x),
-            Mathf.InverseLerp(-halfSize.y, halfSize.y, colliderPosition.y));
+            Mathf.InverseLerp(placementMin.x, placementMax.x, localPosition.x),
+            Mathf.InverseLerp(placementMin.y, placementMax.y, localPosition.y));
         return true;
     }
 }

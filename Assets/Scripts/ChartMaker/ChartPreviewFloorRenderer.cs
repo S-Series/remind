@@ -11,10 +11,16 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
 {
     private const float DefaultHalfWidth = NoteFieldLayout.HalfWidth;
 
+    [Header("In-Game (Right) Fields")]
+    [InspectorName("Line Field")]
     [SerializeField] private RectTransform previewLineField;
+    [InspectorName("Note Field")]
     [SerializeField] private RectTransform previewNoteField;
     [SerializeField] private FourPointGraphic sourceGraphic;
     [SerializeField] private float halfWidth = DefaultHalfWidth;
+    [SerializeField] private Material knobPathMaterial;
+
+    private GameObject knobRibbons;
 
     private readonly List<FourPointGraphic> generatedGraphics =
         new List<FourPointGraphic>();
@@ -38,6 +44,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
     {
         ChartManager.ChartChanged += Rebuild;
         SubscribeToBpmChanges();
+        if (displaySnapshot != null) Rebuild();
     }
 
     private void Start()
@@ -48,8 +55,8 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         if (!previewLineField || !previewNoteField || !sourceGraphic)
         {
             Debug.LogError(
-                "ChartPreviewFloorRenderer requires the Preview LineField, " +
-                "Preview NoteField, and its source FourPointGraphic.",
+                "ChartPreviewFloorRenderer requires the In-Game Line Field, " +
+                "In-Game Note Field, and its source FourPointGraphic.",
                 this);
             enabled = false;
             return;
@@ -62,6 +69,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
     private void OnDisable()
     {
         ChartManager.ChartChanged -= Rebuild;
+        KnobPathView.ClearPlayableRibbons(ref knobRibbons);
         if (subscribedChartCore)
         {
             subscribedChartCore.BpmChanged -= HandleBpmChanged;
@@ -106,6 +114,9 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
         CollectMotionEffects();
         motionPath = new ScratchMotionPath(motionEffects);
         BuildKnobLineSpine();
+        KnobPathView.ClearPlayableRibbons(ref knobRibbons);
+        knobRibbons = KnobPathView.CreatePlayableRibbons(previewLineField, displaySnapshot,
+            halfWidth, 1f, knobPathMaterial, displayScale);
 
         float previewEndY = Mathf.Max(
             0f,
@@ -152,7 +163,7 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
             throw new ArgumentOutOfRangeException(
                 nameof(scale),
                 scale,
-                "Preview display scale must be finite and greater than zero.");
+                "In-Game display scale must be finite and greater than zero.");
         }
 
         if (Mathf.Approximately(displayScale, scale))
@@ -614,6 +625,11 @@ public sealed class ChartPreviewFloorRenderer : MonoBehaviour
                     pendingSegmentY,
                     GetDisplayY(holder));
             }
+
+            if (pointType == ScratchPointType.Mid && pendingSegmentObjects != null &&
+                pendingSegmentObjects.Length > 0 && pendingSegmentObjects[0] &&
+                pendingSegmentObjects[0].TryGetComponent(out NoteLength pendingBody) && pendingBody.IsBoxBody)
+                continue;
 
             if (pointType == ScratchPointType.Mid)
             {

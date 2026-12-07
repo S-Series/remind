@@ -239,7 +239,7 @@ public sealed class ChartDataPopup : PopupContext
         if (chartCore.IsTestPlaying ||
             chartCore.IsTestPlaybackStartInProgress)
         {
-            SetError("Stop Preview before changing BPM or music correction.");
+            SetError("Stop In-Game Test Play before changing BPM or music correction.");
             return false;
         }
 

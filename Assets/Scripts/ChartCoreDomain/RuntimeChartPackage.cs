@@ -110,7 +110,8 @@ namespace REmind.Charting
             {
                 var note = new NoteDto { Id = item.Id,
                     Kind = (int)item.Kind, Lane = item.Lane,
-                    Start = item.StartPosition, End = item.EndPosition };
+                    Start = item.StartPosition, End = item.EndPosition,
+                    AirValue = item.Kind == ChartNoteKind.Air ? (int?)item.AirValue : null };
                 foreach (ChartNotePoint point in item.Points)
                     note.Points.Add(new PointDto { Position = point.Position,
                         Kind = (int)point.Kind, Motion = (int)point.Motion,
@@ -222,6 +223,7 @@ namespace REmind.Charting
                     throw new FormatException("Version 1 cannot contain central notes.");
                 var note = new ChartDocumentNote(item.Id,
                     (ChartNoteKind)item.Kind, item.Lane, item.Start, item.End);
+                note.AirValue = item.AirValue ?? 1;
                 note.Points.Clear();
                 foreach (PointDto point in item.Points)
                 {
@@ -355,6 +357,7 @@ namespace REmind.Charting
             [DataMember] public int Lane;
             [DataMember] public int Start;
             [DataMember] public int? End;
+            [DataMember(EmitDefaultValue = false)] public int? AirValue;
             [DataMember] public List<PointDto> Points = new List<PointDto>();
         }
         [DataContract] private sealed class PointDto

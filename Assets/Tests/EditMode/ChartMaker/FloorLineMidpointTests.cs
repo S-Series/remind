@@ -7,6 +7,7 @@ using NUnit.Framework;
 using REmind.Charting;
 using REmind.Common.UI;
 using REmind.Data;
+using REmind.Presentation;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -75,7 +76,11 @@ namespace REmind.ChartMaker.Tests
             foreach (int lane in new[] { 8, 9 })
             foreach (float speed in new[] { 1f, 2.5f })
             {
-                using (var fixture = new Fixture(game, longNote, lane, speed)) fixture.Check(errors);
+                using (var fixture = new Fixture(game, longNote, lane, speed))
+                {
+                    fixture.Check(errors);
+                    if (game) fixture.CheckGameRibbonsClearedByNewChart();
+                }
                 yield return null;
             }
             Assert.That(errors, Is.Empty, string.Join("\n", errors));
@@ -87,6 +92,7 @@ namespace REmind.ChartMaker.Tests
             private readonly Transform line, notes;
             private readonly FourPointGraphic source;
             private readonly PlayableChartSnapshot chart;
+            private readonly Component gameController;
             private readonly int lane;
             private readonly bool game, longNote;
             private readonly float displayScale;
@@ -138,6 +144,7 @@ namespace REmind.ChartMaker.Tests
                 {
                     Type type = Type.GetType("REmind.Gameplay.Demo.DemoPlayController, REmind.Gameplay", true);
                     Component controller = root.AddComponent(type);
+                    gameController = controller;
                     Type judgement = Type.GetType("REmind.Gameplay.Input.Judgement.NoteJudgementSystem, REmind.Gameplay", true);
                     var judgementRoot = new GameObject("View registry"); judgementRoot.SetActive(false);
                     judgementRoot.transform.SetParent(root.transform, false);
@@ -151,6 +158,32 @@ namespace REmind.ChartMaker.Tests
                     ((Behaviour)controller).enabled = false;
                     root.SetActive(true);
                     Assert.That((bool)Call(controller, "BuildPreparedChartViews"), Is.True);
+                    Assert.That(notes.childCount, Is.EqualTo(chart.Notes.Count),
+                        "Gameplay must create views for playable notes only.");
+                    KnobPathView[] paths = line.GetComponentsInChildren<KnobPathView>();
+                    Assert.That(paths.Length, Is.EqualTo(2));
+                    // The second path starts at the first path's actual end and does not apply HiSpeed twice.
+                    for (int index = 0; index < paths.Length; index++)
+                    {
+                        var filter = paths[index].GetComponentInChildren<MeshFilter>();
+                        Vector3[] vertices = filter.sharedMesh.vertices;
+                        Vector3 start = (vertices[0] + vertices[1]) * 0.5f;
+                        Vector3 end = (vertices[vertices.Length - 2] + vertices[vertices.Length - 1]) * 0.5f;
+                        Assert.That(start.x, Is.EqualTo(index * 10f).Within(0.001f));
+                        Assert.That(end.x, Is.EqualTo((index + 1) * 10f).Within(0.001f));
+                        Assert.That(start.y, Is.EqualTo(chart.KnobPaths[index].Points.First().FloorPosition).Within(0.001f));
+                        Assert.That(end.y, Is.EqualTo(chart.KnobPaths[index].Points.Last().FloorPosition).Within(0.001f));
+                        Vector3 worldStart = filter.transform.TransformPoint(start);
+                        Vector3 worldEnd = filter.transform.TransformPoint(end);
+                        double travel = chart.KnobPaths[index].Points.Last().FloorPosition -
+                            chart.KnobPaths[index].Points.First().FloorPosition;
+                        Assert.That(worldEnd.z - worldStart.z, Is.EqualTo(travel * speed).Within(0.002f));
+                        float endWidth = Vector3.Distance(filter.transform.TransformPoint(vertices[vertices.Length - 2]),
+                            filter.transform.TransformPoint(vertices[vertices.Length - 1]));
+                        Assert.That(endWidth, Is.EqualTo(2.2f).Within(0.001f));
+                        Assert.That(paths[index].GetComponentInChildren<MeshRenderer>().sortingOrder, Is.EqualTo(short.MinValue));
+                    }
+                    Assert.That(paths.SelectMany(path => path.GetComponentsInChildren<SpriteRenderer>()), Is.Empty);
                     foreach (Transform note in notes)
                     {
                         if (!note.name.StartsWith(longNote ? "LongScratch " : "Scratch ")) continue;
@@ -187,6 +220,16 @@ namespace REmind.ChartMaker.Tests
                     root.SetActive(true);
                     if (longNote) ribbons.Add(markers[600].GetComponent<NoteLength>());
                 }
+            }
+
+            public void CheckGameRibbonsClearedByNewChart()
+            {
+                var document = new ChartDocument(4800, 4, 120d);
+                string json = RuntimeChartPackageCodec.Export(document, "song", "normal", "", "", 0d, 1d / 30d, null);
+                Type preparation = Type.GetType("REmind.Gameplay.Chart.GameplayChartPreparation, REmind.Gameplay", true);
+                Set(gameController, "preparedChart", preparation.GetMethod("Prepare").Invoke(null, new object[] { json }));
+                Assert.That((bool)Call(gameController, "BuildPreparedChartViews"), Is.True);
+                Assert.That(line.GetComponentsInChildren<KnobPathView>(), Is.Empty);
             }
 
             public void Check(List<string> errors)

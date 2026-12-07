@@ -6,7 +6,9 @@ using NUnit.Framework;
 using REmind.Charting;
 using REmind.Presentation;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -44,6 +46,10 @@ namespace REmind.ChartMaker.Tests
                 Assert.That(obj.GetComponentInChildren<MeshFilter>().sharedMesh, Is.SameAs(mesh));
                 Assert.That(mesh.vertexCount, Is.EqualTo(6));
                 Assert.That(mesh.uv[2].y, Is.GreaterThan(0).And.LessThan(1));
+                Assert.Throws<System.ArgumentException>(() => view.Configure(new[]
+                    { new KnobPathPoint(0f, 0f), new KnobPathPoint(0.0005f, 0f) }, 2, 0, 4, material));
+                Assert.That(obj.GetComponentInChildren<MeshFilter>().sharedMesh, Is.SameAs(mesh),
+                    "Invalid reconfiguration must leave the working ribbon intact.");
                 Object.DestroyImmediate(obj);
                 Assert.That((bool)material, Is.True, "Destroying a view must not destroy its assigned asset.");
                 Assert.That(material.mainTexture, Is.SameAs(texture));
@@ -60,7 +66,7 @@ namespace REmind.ChartMaker.Tests
         public void EditingPoint_IsOneByOneSpriteWithMatchingClickAreaAndScaleCompensation()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
+                "Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab");
             Assert.That(prefab, Is.Not.Null);
             GameObject point = Object.Instantiate(prefab);
             try
@@ -105,6 +111,51 @@ namespace REmind.ChartMaker.Tests
         }
 
         [Test]
+        public void EditingKnobVisualsBracketTheSceneNotePrefabs()
+        {
+            Scene scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/ChartMaker.unity");
+            var root = new GameObject("Knob sorting test");
+            root.SetActive(false);
+            try
+            {
+                var scenePlacement = scene.GetRootGameObjects()
+                    .SelectMany(obj => obj.GetComponentsInChildren<ChartPlacementController>(true)).Single();
+                var source = new SerializedObject(scenePlacement);
+                var knob = (GameObject)source.FindProperty("knobNotePrefab").objectReferenceValue;
+                var handle = knob.GetComponent<SpriteRenderer>();
+                var placement = root.AddComponent<ChartPlacementController>();
+                typeof(ChartPlacementController).GetField("middleNoteField", Hidden).SetValue(placement, root.transform);
+                typeof(ChartPlacementController).GetField("knobPathMaterial", Hidden).SetValue(placement,
+                    source.FindProperty("knobPathMaterial").objectReferenceValue);
+                typeof(ChartPlacementController).GetMethod("CreateEditingKnobPath", Hidden).Invoke(placement,
+                    new object[] { new List<KnobPathPoint> { new KnobPathPoint(0, 0), new KnobPathPoint(0, 10) } });
+                var ribbon = root.GetComponentInChildren<MeshRenderer>(true);
+                int notesLayer = SortingLayer.NameToID("Notes");
+                Assert.That(handle.sortingLayerID, Is.EqualTo(notesLayer));
+                Assert.That(ribbon.sortingLayerID, Is.EqualTo(notesLayer));
+                foreach (string name in new[] { "Tap", "LongTap", "Scratch", "LongScratch", "Air",
+                    "CenterTap", "CenterHold", "Effect", "Speed", "Camera", "Marker", "Idle" })
+                {
+                    var prefab = (GameObject)source.FindProperty("chartPreview" + name + "NotePrefab").objectReferenceValue;
+                    foreach (var renderer in prefab.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var group = renderer.GetComponentsInParent<SortingGroup>(true).LastOrDefault(item => item.enabled);
+                        int layer = group ? group.sortingLayerID : renderer.sortingLayerID;
+                        int order = group ? group.sortingOrder : renderer.sortingOrder;
+                        Assert.That(layer, Is.EqualTo(notesLayer), prefab.name);
+                        Assert.That(order, Is.GreaterThan(ribbon.sortingOrder).And.LessThan(handle.sortingOrder), prefab.name);
+
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        [Test]
         public void Path_FollowsDraggedSpritePointWithoutChangingAuthoredCoordinates()
         {
             var obj = new GameObject("Knob Point Connection Test");
@@ -115,7 +166,7 @@ namespace REmind.ChartMaker.Tests
                 var field = new GameObject("Editing Field");
                 field.transform.SetParent(obj.transform, false);
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                    "Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
+                    "Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab");
                 GameObject first = Object.Instantiate(prefab, field.transform);
                 GameObject second = Object.Instantiate(prefab, field.transform);
                 var start = new ChartHolder(0, 0) { hasKnobPoint = true,
@@ -129,7 +180,7 @@ namespace REmind.ChartMaker.Tests
                 void Set(string name, object value) => typeof(ChartPlacementController)
                     .GetField(name, Hidden).SetValue(placement, value);
                 Set("middleNoteField", field.transform);
-                Set("chartPreviewKnobNotePrefab", prefab);
+                Set("knobNotePrefab", prefab);
                 Set("isDraggingNote", true);
                 Set("draggedNoteType", REmind.Data.NoteType.Knob);
                 Set("dragAnchor", second);
@@ -137,6 +188,9 @@ namespace REmind.ChartMaker.Tests
                 typeof(ChartPlacementController).GetMethod("BuildKnobPaths", Hidden).Invoke(placement,
                     new object[] { new List<ChartHolder> { start, end }, new List<KnobPathPoint>() });
 
+                var ribbon = field.GetComponentInChildren<MeshRenderer>(true);
+                Assert.That(ribbon.sortingLayerID, Is.EqualTo(SortingLayer.NameToID("Notes")));
+                Assert.That(ribbon.sortingOrder, Is.EqualTo(short.MinValue));
                 Mesh mesh = field.GetComponentInChildren<MeshFilter>(true).sharedMesh;
                 Vector3[] vertices = mesh.vertices;
                 Vector3 firstPoint = (vertices[0] + vertices[1]) * 0.5f;
@@ -156,7 +210,7 @@ namespace REmind.ChartMaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator SecondPoint_PlacementEditingDeletionAndPreviewPreserveHorizontalOrder()
+        public IEnumerator SecondPoint_PlacementEditingAndDeletionPreserveHorizontalOrder()
         {
             Assert.That(EditorApplication.isPlaying, Is.False);
             Assert.That(SceneManager.GetActiveScene().path, Is.Empty,
@@ -186,14 +240,13 @@ namespace REmind.ChartMaker.Tests
                 var rightPreview = new GameObject("Right Preview");
                 rightPreview.transform.SetParent(obj.transform, false);
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                    "Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
+                    "Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab");
                 void Set(string name, object value) => typeof(ChartPlacementController)
                     .GetField(name, Hidden).SetValue(placement, value);
                 Set("middleNoteField", field.transform);
                 Set("chartPreviewNoteField", rightPreview.transform);
                 Set("previewField", field.transform);
                 Set("knobNotePrefab", prefab);
-                Set("chartPreviewKnobNotePrefab", prefab);
                 placement.SelectKnobPath();
                 void Place(int position, float x)
                 {
@@ -225,16 +278,10 @@ namespace REmind.ChartMaker.Tests
                 Assert.That(Center(1).y, Is.EqualTo(Center(2).y).Within(0.001));
                 Assert.That(Center(1).x, Is.EqualTo(-7.5).Within(0.001));
                 Assert.That(Center(2).x, Is.EqualTo(7.5).Within(0.001));
-                Mesh previewMesh = rightPreview.transform.Cast<Transform>()
-                    .Last(t => t.name == "Knob Path" && t.gameObject.activeSelf)
-                    .GetComponentInChildren<MeshFilter>(true).sharedMesh;
-                Assert.That(previewMesh.vertexCount, Is.EqualTo(mesh.vertexCount), "Preview must not add extension samples.");
-                for (int i = 0; i < mesh.vertexCount / 2; i++)
-                {
-                    Vector3 previewCenter = (previewMesh.vertices[i * 2] + previewMesh.vertices[i * 2 + 1]) * 0.5f;
-                    Assert.That(previewCenter.x, Is.EqualTo(Center(i).x / 15f * 20f).Within(0.001));
-                    Assert.That(previewCenter.y, Is.EqualTo(Center(i).y).Within(0.001));
-                }
+                Assert.That(rightPreview.transform.childCount, Is.Zero,
+                    "Test Play must not create Knob handles or ribbons in the gameplay field.");
+                Assert.That(pair.knobPointObjects, Has.Length.EqualTo(1));
+                Assert.That(second.knobPointObjects, Has.Length.EqualTo(1));
                 Assert.That(built.ViewBindings.Values.Single().Points.Count, Is.EqualTo(4));
                 GameObject secondIcon = second.knobPointObjects[0];
                 ChartHolder next = ChartManager.ChartHolders.Single(h => h.AbsoluteChartPosition == 2400);
@@ -311,6 +358,85 @@ namespace REmind.ChartMaker.Tests
         }
 
         [Test]
+        public void PlacingKnobAtPointerSkipsNearZeroPreviewAndTheNextMoveReusesAValidMesh()
+        {
+            const BindingFlags statics = BindingFlags.NonPublic | BindingFlags.Static;
+            var rows = (IList)typeof(ChartManager).GetField("ChartHolderList", statics).GetValue(null);
+            var changed = typeof(ChartManager).GetField("ChartChanged", statics);
+            var history = typeof(ChartManager).Assembly.GetType("ChartEditHistory", true);
+            var undo = (IList)history.GetField("UndoChanges", statics).GetValue(null);
+            var redo = (IList)history.GetField("RedoChanges", statics).GetValue(null);
+            var guideY = typeof(GuideGenerate).GetField("<ReferenceY>k__BackingField", statics);
+            object[] oldRows = rows.Cast<object>().ToArray();
+            object[] oldUndo = undo.Cast<object>().ToArray(), oldRedo = redo.Cast<object>().ToArray();
+            object oldListeners = changed.GetValue(null), oldGuideY = guideY.GetValue(null);
+            bool oldYClamp = ChartPlacementController.UseYClamp;
+            bool oldKnobSnap = ChartPlacementController.SnapKnobX;
+            var root = new GameObject("Knob hover at placed point");
+            root.SetActive(false);
+            var placement = root.AddComponent<ChartPlacementController>();
+            void Set(string name, object value) => typeof(ChartPlacementController).GetField(name, Hidden).SetValue(placement, value);
+            void Invoke(string name, params object[] args) => typeof(ChartPlacementController).GetMethod(name, Hidden).Invoke(placement, args);
+            KnobPathView HoverPath() => (KnobPathView)typeof(ChartPlacementController).GetField("knobPlacementPreview", Hidden).GetValue(placement);
+            void Move(Vector2 point) => Invoke("HandleNormalizedPositionChanged", null, point, null);
+            try
+            {
+                rows.Clear(); undo.Clear(); redo.Clear(); guideY.SetValue(null, 0f);
+                ChartPlacementController.UseYClamp = false;
+                if (oldKnobSnap) placement.ToggleKnobXSnap();
+                changed.SetValue(null, System.Delegate.CreateDelegate(typeof(System.Action), placement,
+                    typeof(ChartPlacementController).GetMethod("HandleCenterChartChanged", Hidden)));
+                Set("middleNoteField", root.transform);
+                Set("previewField", root.transform);
+                Set("knobNotePrefab", AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab"));
+                Set("isHovering", true);
+                placement.SelectKnobStart();
+
+                // The stored point rounds to row zero, and X has a non-exact storage round trip.
+                var clicked = new Vector2(0.367f, 0.0000025f);
+                var away = new Vector2(0.75f, 0f);
+                var errors = new List<string>();
+                void Record(System.Action action)
+                {
+                    try { action(); }
+                    catch (TargetInvocationException exception) { errors.Add(exception.InnerException.ToString()); }
+                }
+                Record(() => Invoke("HandlePositionClicked", null, clicked, null));
+                bool createdNearZeroView = HoverPath();
+                Record(() => Move(away));
+                Assert.That(errors, Is.Empty, string.Join("\n", errors));
+                Assert.That(createdNearZeroView, Is.False, "A near-zero segment should not create a view.");
+                Assert.That(undo.Count, Is.EqualTo(1), "The placed Start must be undoable.");
+                var row = ChartManager.ChartHolders.Single();
+                Assert.That(row.AbsoluteChartPosition, Is.Zero);
+                Assert.That(row.secondKnobPoint, Is.Null);
+
+                KnobPathView view = HoverPath();
+                var mesh = view.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                Assert.That(view.gameObject.activeSelf, Is.True);
+                Move(clicked);
+                Assert.That(view.gameObject.activeSelf, Is.False);
+                Move(away);
+                Assert.That(HoverPath(), Is.SameAs(view));
+                Assert.That(view.GetComponentInChildren<MeshFilter>(true).sharedMesh, Is.SameAs(mesh));
+                Assert.That(view.gameObject.activeSelf, Is.True);
+            }
+            finally
+            {
+                rows.Clear(); undo.Clear(); redo.Clear();
+                foreach (object row in oldRows) rows.Add(row);
+                foreach (object edit in oldUndo) undo.Add(edit);
+                foreach (object edit in oldRedo) redo.Add(edit);
+                changed.SetValue(null, oldListeners);
+                guideY.SetValue(null, oldGuideY);
+                ChartPlacementController.UseYClamp = oldYClamp;
+                if (oldKnobSnap != ChartPlacementController.SnapKnobX) placement.ToggleKnobXSnap();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void MakerHover_ConnectsLastPointSupportsVerticalAndStepAndHidesOnExit()
         {
             var statics = BindingFlags.NonPublic | BindingFlags.Static;
@@ -334,13 +460,13 @@ namespace REmind.ChartMaker.Tests
                 var field = new GameObject("Placement Field");
                 field.transform.SetParent(obj.transform, false);
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                    "Assets/Prefabs/Notes/Legacy/Preview/KnobPoint.prefab");
+                    "Assets/Prefabs/Notes/Chart Maker/KnobPoint.prefab");
                 void Set(string name, object value) => typeof(ChartPlacementController)
                     .GetField(name, Hidden).SetValue(placement, value);
                 void Invoke(string name, params object[] values) => typeof(ChartPlacementController)
                     .GetMethod(name, Hidden).Invoke(placement, values);
                 Set("previewField", field.transform);
-                Set("chartPreviewKnobNotePrefab", prefab);
+                Set("knobNotePrefab", prefab);
                 Set("isHovering", true);
                 var router = obj.AddComponent<ChartMakerInputRouter>();
                 router.ToolSelected += placement.SetCurrentTool;
@@ -369,6 +495,9 @@ namespace REmind.ChartMaker.Tests
                 var path = (KnobPathView)typeof(ChartPlacementController)
                     .GetField("knobPlacementPreview", Hidden).GetValue(placement);
                 Assert.That(path, Is.Not.Null);
+                Assert.That(path.GetComponentInChildren<MeshRenderer>(true).sortingOrder,
+                    Is.EqualTo(short.MinValue), "The hover path uses the committed path's sorting order.");
+                Assert.That(preview.GetComponent<SpriteRenderer>().sortingOrder, Is.EqualTo(short.MaxValue));
                 Mesh mesh = path.GetComponentInChildren<MeshFilter>(true).sharedMesh;
                 Vector3 Midpoint(int index) => (mesh.vertices[index * 2] + mesh.vertices[index * 2 + 1]) * 0.5f;
                 Assert.That(Midpoint(0).x, Is.EqualTo(-7.5f).Within(0.001));

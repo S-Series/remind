@@ -54,13 +54,15 @@ namespace REmind.Charting
             double startFloorPosition,
             double? endFloorPosition,
             PlayableNotePoint[] points,
-            JudgementTarget[] knobTargets = null)
+            JudgementTarget[] knobTargets = null,
+            int airValue = 1)
         {
             Id = id;
             Kind = kind;
             Lane = lane;
             StartPosition = startPosition;
             EndPosition = endPosition;
+            AirValue = airValue;
             StartTimeMs = startTimeMs;
             EndTimeMs = endTimeMs;
             StartFloorPosition = startFloorPosition;
@@ -74,6 +76,7 @@ namespace REmind.Charting
         public int Lane { get; }
         public int StartPosition { get; }
         public int? EndPosition { get; }
+        public int AirValue { get; }
         public double StartTimeMs { get; }
         public double? EndTimeMs { get; }
         public double StartFloorPosition { get; }
