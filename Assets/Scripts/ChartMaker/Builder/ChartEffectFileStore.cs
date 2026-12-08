@@ -178,7 +178,8 @@ public static class ChartEffectFileStore
             if (parameterTemp != null) WriteDurably(parameterTemp, parameterText);
 
             // Preserve the last matching pair, not an already torn current pair.
-            if (IsCurrentJsonFile(path) || IsCurrentJsonFile(path + ".bak"))
+            if (ChartFileCodec.IsCurrentJsonFile(path) ||
+                ChartFileCodec.IsCurrentJsonFile(path + ".bak"))
             {
                 ChartFile previous = LoadInternal(path, out _, out string previousChart, out string previousParameters);
                 ReplaceText(path + ".bak", previousChart);
@@ -303,23 +304,5 @@ public static class ChartEffectFileStore
             : StringComparison.Ordinal;
         return string.Equals(Path.GetFullPath(first), Path.GetFullPath(second),
             comparison);
-    }
-
-    private static bool IsCurrentJsonFile(string path)
-    {
-        if (!File.Exists(path)) return false;
-        try
-        {
-            return ChartFileCodec.IsCurrentJsonDocument(
-                File.ReadAllText(path, Encoding.UTF8));
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 }

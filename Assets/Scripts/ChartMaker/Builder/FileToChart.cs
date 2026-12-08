@@ -206,7 +206,7 @@ public sealed class FileToChart : MonoBehaviour
     /// <summary>텍스트를 검증하고 현재 ChartManager와 노트 뷰에 적용합니다.</summary>
     public ChartFile LoadText(string text)
     {
-        ChartFile chartFile = ParseSupportedChart(text);
+        ChartFile chartFile = ChartFileCodec.Parse(text);
         if (chartFile.HasEffectParameterFile)
             throw new FormatException("This older chart needs its paired Effect JSON. Open the .rd file by path.");
         return ApplyLoadedChart(chartFile);
@@ -231,206 +231,6 @@ public sealed class FileToChart : MonoBehaviour
         }
 
         return chartFile;
-    }
-
-    private static ChartFile ParseSupportedChart(string text)
-    {
-        if (ChartFileCodec.IsCurrentJsonDocument(text))
-        {
-            return ChartFileCodec.Parse(text);
-        }
-
-        return TryParseLegacyJson(text, out ChartFile legacyChart)
-            ? legacyChart
-            : ChartFileCodec.ParseLegacyText(text);
-    }
-
-    /// <summary>구버전 JSON 병렬 배열을 현재 편집기 채보 데이터로 변환합니다.</summary>
-    private static bool TryParseLegacyJson(
-        string text,
-        out ChartFile chartFile)
-    {
-        chartFile = null;
-
-        if (!StartsWithJsonObject(text))
-        {
-            return false;
-        }
-
-        LegacyChartJson legacy;
-
-        try
-        {
-            legacy = JsonUtility.FromJson<LegacyChartJson>(text);
-        }
-        catch (Exception exception)
-        {
-            throw new FormatException(
-                $"Invalid legacy chart JSON: {exception.Message}",
-                exception);
-        }
-
-        if (legacy == null || legacy.NotePos == null || legacy.NoteLine == null)
-        {
-            throw new FormatException(
-                "Legacy chart JSON requires NotePos and NoteLine arrays.");
-        }
-
-        if (!IsFinite(legacy.bpm) || legacy.bpm <= 0d)
-        {
-            throw new FormatException(
-                $"Legacy chart BPM must be greater than zero: {legacy.bpm}");
-        }
-
-        int noteCount = legacy.NotePos.Length;
-
-        if (legacy.NoteLine.Length != noteCount)
-        {
-            throw new FormatException(
-                "Legacy chart NotePos and NoteLine arrays must have the same length.");
-        }
-
-        if (legacy.NotePowered != null &&
-            legacy.NotePowered.Length != noteCount)
-        {
-            throw new FormatException(
-                "Legacy chart NotePowered must match the note array length.");
-        }
-
-        SortedDictionary<int, ChartHolder> holdersByPosition =
-            new SortedDictionary<int, ChartHolder>();
-
-        for (int noteIndex = 0; noteIndex < noteCount; noteIndex++)
-        {
-            int absolutePosition = ParseLegacyPosition(
-                legacy.NotePos[noteIndex],
-                noteIndex);
-            int storageIndex = ParseLegacyLine(
-                legacy.NoteLine[noteIndex],
-                noteIndex);
-
-            if (!holdersByPosition.TryGetValue(
-                    absolutePosition,
-                    out ChartHolder holder))
-            {
-                holder = new ChartHolder(
-                    absolutePosition / ChartHolder.PositionUnitsPerMeasure,
-                    absolutePosition % ChartHolder.PositionUnitsPerMeasure);
-                holdersByPosition.Add(absolutePosition, holder);
-            }
-
-            if (holder.noteTypes[storageIndex] != NoteType.Unknown)
-            {
-                throw new FormatException(
-                    $"Legacy chart contains duplicate notes at index {noteIndex}.");
-            }
-
-            bool isPowered = legacy.NotePowered != null &&
-                legacy.NotePowered[noteIndex];
-
-            if (storageIndex < ChartHolder.MainLineCount)
-            {
-                holder.noteTypes[storageIndex] = NoteType.Tap;
-                holder.isPoweredNotes[storageIndex] = false;
-                holder.noteHandles[storageIndex] =
-                    storageIndex < ChartHolder.MainLineCount / 2
-                        ? NoteHandleType.Left
-                        : NoteHandleType.Right;
-            }
-            else
-            {
-                holder.noteTypes[storageIndex] = NoteType.Scratch;
-                holder.isPoweredNotes[storageIndex] = isPowered;
-                int scratchIndex =
-                    storageIndex - ChartHolder.MainLineCount;
-                holder.scratchPointTypes[scratchIndex] =
-                    ScratchPointType.Tap;
-                holder.scratchMotions[scratchIndex] =
-                    new ScratchMotionData(
-                        0,
-                        isPowered
-                            ? ScratchMotionType.Instant
-                            : ScratchMotionType.None);
-            }
-        }
-
-        ChartHolder[] holders = new ChartHolder[holdersByPosition.Count];
-        holdersByPosition.Values.CopyTo(holders, 0);
-        chartFile = new ChartFile
-        {
-            FormatVersion = 0,
-            HasBaseBpm = true,
-            BaseBpm = legacy.bpm,
-            HasMusicStartCorrectionMs = true,
-            MusicStartCorrectionMs = -legacy.startDelayMs,
-            chartDatas = holders
-        };
-        return true;
-    }
-
-    private static bool StartsWithJsonObject(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return false;
-        }
-
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (!char.IsWhiteSpace(text[i]))
-            {
-                return text[i] == '{';
-            }
-        }
-
-        return false;
-    }
-
-    private static int ParseLegacyPosition(double value, int noteIndex)
-    {
-        if (!IsFinite(value) || value < 0d || value > int.MaxValue)
-        {
-            throw new FormatException(
-                $"Legacy note {noteIndex} has an invalid position: {value}");
-        }
-
-        int legacyAbsolutePosition = checked((int)Math.Round(
-            value,
-            MidpointRounding.AwayFromZero));
-        int absolutePosition = ChartHolder.ConvertAbsolutePosition(
-            legacyAbsolutePosition,
-            ChartFileCodec.LegacyPositionUnitsPerMeasure);
-        int chartNumber = absolutePosition /
-            ChartHolder.PositionUnitsPerMeasure;
-
-        if (chartNumber > ChartHolder.MaximumMeasureNumber)
-        {
-            throw new FormatException(
-                $"Legacy note {noteIndex} is beyond measure 999: {value}");
-        }
-
-        return absolutePosition;
-    }
-
-    private static int ParseLegacyLine(int line, int noteIndex)
-    {
-        if (line >= 1 && line <= ChartHolder.MainLineCount)
-        {
-            return line - 1;
-        }
-
-        if (line == 5 || line == 6)
-        {
-            return ChartHolder.MainLineCount + line - 5;
-        }
-
-        throw new FormatException(
-            $"Legacy note {noteIndex} has an unsupported line: {line}");
-    }
-
-    private static bool IsFinite(double value)
-    {
-        return !double.IsNaN(value) && !double.IsInfinity(value);
     }
 
     /// <summary>파일에 존재하는 편집용 BPM과 음악 시작 보정값을 ChartCore에 복원합니다.</summary>
@@ -504,42 +304,18 @@ public sealed class FileToChart : MonoBehaviour
             : null;
         bool isCurrentJson = currentExists &&
             ChartFileCodec.IsCurrentJsonDocument(text);
-        bool backupIsCurrentJson = IsCurrentJsonFile(fullPath + ".bak");
-        bool loadedFromPairedStore = false;
+        bool backupIsCurrentJson = ChartFileCodec.IsCurrentJsonFile(fullPath + ".bak");
         bool recovered = false;
         ChartFile chartFile;
-        if (isCurrentJson || (!currentExists && backupIsCurrentJson))
+        // 현재 JSON .rd만 엽니다. 본 파일이 깨졌으면 저장소가 .bak으로 복구합니다.
+        if (isCurrentJson || backupIsCurrentJson)
         {
             chartFile = ChartEffectFileStore.Load(fullPath, out recovered, out _);
-            loadedFromPairedStore = true;
         }
         else if (currentExists)
         {
-            try
-            {
-                chartFile = ParseSupportedChart(text);
-                if (chartFile.HasEffectParameterFile)
-                    throw new FormatException(
-                        "This older chart needs its paired Effect JSON. Open the .rd file by path.");
-            }
-            catch (Exception currentException)
-            {
-                if (!backupIsCurrentJson) throw;
-                try
-                {
-                    chartFile = ChartEffectFileStore.Load(fullPath,
-                        out recovered, out _);
-                    loadedFromPairedStore = true;
-                }
-                catch (Exception recoveryException)
-                {
-                    throw new IOException(
-                        "The current chart is invalid and its paired backup could " +
-                        "not be recovered.",
-                        new AggregateException(currentException,
-                            recoveryException));
-                }
-            }
+            throw new FormatException(
+                "Only current .rd JSON charts can be opened.");
         }
         else
         {
@@ -554,35 +330,15 @@ public sealed class FileToChart : MonoBehaviour
 
         if (chartToFile)
         {
-            // 현재 JSON 문서만 같은 .rd 경로에 다시 저장할 수 있습니다.
-            // 이전 포맷을 담은 .rd는 새 저장 경로를 요구합니다.
-            chartToFile.SetSavePath(loadedFromPairedStore ? fullPath : null);
+            chartToFile.SetSavePath(fullPath);
             chartToFile.MarkCurrentStateAsSaved();
-            if (loadedFromPairedStore && recovered)
+            if (recovered)
                 chartToFile.MarkRecoveredStateRequiresSave();
         }
 
         ChartMakerRecentFiles.RememberChartPath(fullPath);
 
         return chartFile;
-    }
-
-    private static bool IsCurrentJsonFile(string path)
-    {
-        if (!File.Exists(path)) return false;
-        try
-        {
-            return ChartFileCodec.IsCurrentJsonDocument(
-                File.ReadAllText(path, Encoding.UTF8));
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     public bool TryReloadEffectParameters(out string error)
@@ -661,15 +417,5 @@ public sealed class FileToChart : MonoBehaviour
             error = exception.Message;
             return false;
         }
-    }
-
-    [Serializable]
-    private sealed class LegacyChartJson
-    {
-        public double bpm = 0d;
-        public int startDelayMs = 0;
-        public double[] NotePos = null;
-        public int[] NoteLine = null;
-        public bool[] NotePowered = null;
     }
 }

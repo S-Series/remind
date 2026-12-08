@@ -8,10 +8,9 @@ namespace REmind.Effects.Tests
     // Unity's EditMode runner is sequential; the isolated history check also guards live editor state.
     public sealed class EffectBaselineTests
     {
-        [TestCase("LegacyV7_AllNoteFamilies")]
+        [TestCase("NoteRows_AllNoteFamilies")]
         [TestCase("ChartJacket_RoundTripAndRejectsNested")]
         [TestCase("LongScratchAdapter_PreservesIntermediatePoint")]
-        [TestCase("LegacyEffect_RemainsUnresolved")]
         [TestCase("UnclosedLongSave_DoesNotMutateSource")]
         [TestCase("EffectPair_RoundTripAndBackupRecovery")]
         [TestCase("EffectPair_ProtectsBackupOnlyOwnership")]

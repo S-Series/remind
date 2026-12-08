@@ -14,11 +14,9 @@ public static partial class ChartFileCodec
     public const int CenterFormatVersion = 2;
     public const int PathFormatVersion = 3;
     private const int PreviousEffectJsonFormatVersion = 8;
-    private const int CompactJsonFormatVersion = 7;
     internal const int LegacyPositionUnitsPerMeasure = 1600;
 
     private const string JsonFormatName = "REmindChart";
-    private const int ObjectJsonFormatVersion = 6;
     private const int LegacyNativeFormatVersion = 6;
     private const string FormatHeader = "#REmindChart";
     private const string BpmHeader = "#BPM";
@@ -437,6 +435,24 @@ public static partial class ChartFileCodec
         }
     }
 
+    /// <summary>파일이 현재 JSON 채보 문서인지 확인합니다. 읽을 수 없으면 false입니다.</summary>
+    internal static bool IsCurrentJsonFile(string path)
+    {
+        if (!File.Exists(path)) return false;
+        try
+        {
+            return IsCurrentJsonDocument(File.ReadAllText(path, Encoding.UTF8));
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static string SerializeJson(ChartFile chartFile)
     {
         ChartHolder[] holders = chartFile.chartDatas ??
@@ -536,16 +552,10 @@ public static partial class ChartFileCodec
                 $"Chart JSON requires format '{JsonFormatName}'.");
         }
 
-        if (header.formatVersion == PathFormatVersion ||
-            header.formatVersion == CenterFormatVersion ||
-            header.formatVersion == CurrentFormatVersion ||
-            header.formatVersion == PreviousEffectJsonFormatVersion ||
-            header.formatVersion == CompactJsonFormatVersion)
-        {
-            return ParseCompactJson(text);
-        }
-
-        if (header.formatVersion != ObjectJsonFormatVersion)
+        if (header.formatVersion != PathFormatVersion &&
+            header.formatVersion != CenterFormatVersion &&
+            header.formatVersion != CurrentFormatVersion &&
+            header.formatVersion != PreviousEffectJsonFormatVersion)
         {
             throw new FormatException(
                 $"Unsupported JSON chart format version " +
@@ -553,116 +563,7 @@ public static partial class ChartFileCodec
                 $"{CurrentFormatVersion}.");
         }
 
-        JsonChartDocument document;
-
-        try
-        {
-            document = JsonUtility.FromJson<JsonChartDocument>(text);
-        }
-        catch (ArgumentException exception)
-        {
-            throw new FormatException(
-                $"Invalid chart JSON: {exception.Message}",
-                exception);
-        }
-
-        if (document == null ||
-            !string.Equals(
-                document.format,
-                JsonFormatName,
-                StringComparison.Ordinal))
-        {
-            throw new FormatException(
-                $"Chart JSON requires format '{JsonFormatName}'.");
-        }
-
-        if (document.formatVersion != ObjectJsonFormatVersion)
-        {
-            throw new FormatException(
-                $"Unsupported JSON chart format version " +
-                $"'{document.formatVersion}'. Expected " +
-                $"{ObjectJsonFormatVersion}.");
-        }
-
-        ValidateBaseBpm(document.baseBpm);
-        ValidateFinite(
-            document.musicStartCorrectionMs,
-            nameof(document.musicStartCorrectionMs));
-        JsonChartEvent[] sourceEvents = document.events ??
-            Array.Empty<JsonChartEvent>();
-        ChartHolder[] holders = new ChartHolder[sourceEvents.Length];
-        bool[] openLongTaps = new bool[ChartHolder.MainLineCount];
-        bool[] openLongScratches =
-            new bool[ChartHolder.ScratchLineCount];
-        int previousPosition = -1;
-
-        for (int eventIndex = 0;
-             eventIndex < sourceEvents.Length;
-             eventIndex++)
-        {
-            JsonChartEvent source = sourceEvents[eventIndex];
-
-            if (source == null)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    "Event cannot be null.");
-            }
-
-            if (source.measure < 0 ||
-                source.measure > ChartHolder.MaximumMeasureNumber ||
-                source.position < 0 ||
-                source.position >= ChartHolder.PositionUnitsPerMeasure)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Position must be measure 0-{ChartHolder.MaximumMeasureNumber} " +
-                    $"and position 0-{ChartHolder.PositionUnitsPerMeasure - 1}.");
-            }
-
-            int absolutePosition = checked(
-                source.measure * ChartHolder.PositionUnitsPerMeasure +
-                source.position);
-
-            if (absolutePosition <= previousPosition)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    "Events must be ordered by position without duplicates.");
-            }
-
-            ChartHolder holder = new ChartHolder(
-                source.measure,
-                source.position);
-            ParseJsonMainNotes(
-                source.mainNotes,
-                holder,
-                openLongTaps,
-                eventIndex);
-            ParseJsonScratchNotes(
-                source.scratchNotes,
-                holder,
-                openLongScratches,
-                eventIndex);
-            ParseJsonAirNotes(source.airNotes, holder, eventIndex);
-            ParseJsonEvents(source, holder, eventIndex);
-            holders[eventIndex] = holder;
-            previousPosition = absolutePosition;
-        }
-
-        EnsureNoOpenLongTaps(openLongTaps, "End of JSON chart");
-        EnsureNoOpenLongScratches(
-            openLongScratches,
-            "End of JSON chart");
-        return new ChartFile
-        {
-            FormatVersion = document.formatVersion,
-            HasBaseBpm = true,
-            BaseBpm = document.baseBpm,
-            HasMusicStartCorrectionMs = true,
-            MusicStartCorrectionMs = document.musicStartCorrectionMs,
-            chartDatas = holders
-        };
+        return ParseCompactJson(text);
     }
 
     private static ChartFile ParseCompactJson(string text)
@@ -688,8 +589,7 @@ public static partial class ChartFileCodec
             (document.formatVersion != PathFormatVersion &&
              document.formatVersion != CenterFormatVersion &&
              document.formatVersion != CurrentFormatVersion &&
-             document.formatVersion != PreviousEffectJsonFormatVersion &&
-             document.formatVersion != CompactJsonFormatVersion))
+             document.formatVersion != PreviousEffectJsonFormatVersion))
         {
             throw new FormatException(
                 $"Unsupported compact chart JSON format or version. " +
@@ -850,369 +750,7 @@ public static partial class ChartFileCodec
             throw new FormatException("An Effect row has no matching definition. Restore the matching chart revision.");
     }
 
-    private static void ParseJsonMainNotes(
-        JsonMainNote[] notes,
-        ChartHolder holder,
-        bool[] openLongTaps,
-        int eventIndex)
-    {
-        notes ??= Array.Empty<JsonMainNote>();
-
-        for (int noteIndex = 0; noteIndex < notes.Length; noteIndex++)
-        {
-            JsonMainNote note = notes[noteIndex];
-
-            if (note == null ||
-                note.line < 1 ||
-                note.line > ChartHolder.MainLineCount)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Main note {noteIndex} requires line 1-4.");
-            }
-
-            int storageIndex = note.line - 1;
-
-            if (holder.noteTypes[storageIndex] != NoteType.Unknown)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Main line {note.line} contains duplicate notes.");
-            }
-
-            if (!TryParseDefinedEnum(note.type, out NoteType noteType) ||
-                (noteType != NoteType.Tap &&
-                 noteType != NoteType.LongTap))
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Main note {noteIndex} has invalid type '{note.type}'.");
-            }
-
-            if (!TryParseDefinedEnum(
-                    note.hand,
-                    out NoteHandleType handleType) ||
-                handleType == NoteHandleType.Unknown)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Main note {noteIndex} has invalid hand '{note.hand}'.");
-            }
-
-            if (noteType == NoteType.Tap)
-            {
-                if (!string.Equals(
-                        note.point,
-                        ScratchPointType.Tap.ToString(),
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    throw CreateJsonFormatException(
-                        eventIndex,
-                        $"Tap note {noteIndex} requires point 'Tap'.");
-                }
-            }
-            else if (string.Equals(
-                         note.point,
-                         ScratchPointType.Start.ToString(),
-                         StringComparison.OrdinalIgnoreCase))
-            {
-                if (openLongTaps[storageIndex])
-                {
-                    throw CreateJsonFormatException(
-                        eventIndex,
-                        $"Long Tap line {note.line} is already open.");
-                }
-
-                openLongTaps[storageIndex] = true;
-            }
-            else if (string.Equals(
-                         note.point,
-                         ScratchPointType.End.ToString(),
-                         StringComparison.OrdinalIgnoreCase))
-            {
-                if (!openLongTaps[storageIndex])
-                {
-                    throw CreateJsonFormatException(
-                        eventIndex,
-                        $"Long Tap line {note.line} has no Start.");
-                }
-
-                openLongTaps[storageIndex] = false;
-            }
-            else
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Long Tap note {noteIndex} requires Start or End.");
-            }
-
-            holder.noteTypes[storageIndex] = noteType;
-            holder.noteHandles[storageIndex] = handleType;
-            holder.isPoweredNotes[storageIndex] = false;
-        }
-    }
-
-    private static void ParseJsonScratchNotes(
-        JsonScratchNote[] notes,
-        ChartHolder holder,
-        bool[] openLongScratches,
-        int eventIndex)
-    {
-        notes ??= Array.Empty<JsonScratchNote>();
-
-        for (int noteIndex = 0; noteIndex < notes.Length; noteIndex++)
-        {
-            JsonScratchNote note = notes[noteIndex];
-
-            if (note == null)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Scratch note {noteIndex} cannot be null.");
-            }
-
-            int scratchIndex = string.Equals(
-                note.side,
-                "Left",
-                StringComparison.OrdinalIgnoreCase)
-                    ? 0
-                    : string.Equals(
-                        note.side,
-                        "Right",
-                        StringComparison.OrdinalIgnoreCase)
-                            ? 1
-                            : -1;
-
-            if (scratchIndex < 0)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Scratch note {noteIndex} has invalid side '{note.side}'.");
-            }
-
-            int storageIndex =
-                ChartHolder.MainLineCount + scratchIndex;
-
-            if (holder.noteTypes[storageIndex] != NoteType.Unknown)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Scratch side {note.side} contains duplicate notes.");
-            }
-
-            if (!TryParseDefinedEnum(note.type, out NoteType noteType) ||
-                !noteType.IsScratch() ||
-                !TryParseDefinedEnum(
-                    note.point,
-                    out ScratchPointType pointType) ||
-                !TryParseDefinedEnum(
-                    note.motion,
-                    out ScratchMotionType motionType))
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Scratch note {noteIndex} has an invalid type, point, " +
-                    "or motion.");
-            }
-
-            if (noteType == NoteType.Scratch)
-            {
-                if (pointType != ScratchPointType.Tap)
-                {
-                    throw CreateJsonFormatException(
-                        eventIndex,
-                        "Single Scratch requires point 'Tap'.");
-                }
-            }
-            else
-            {
-                ValidateJsonLongScratchPoint(
-                    pointType,
-                    openLongScratches,
-                    scratchIndex,
-                    eventIndex,
-                    note.side);
-            }
-
-            if (motionType == ScratchMotionType.Release &&
-                !ScratchMotionRules.IsReleaseAllowed(noteType, pointType))
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Scratch note {noteIndex}: Release is only valid on " +
-                    "Long Scratch Mid or End points.");
-            }
-
-            ScratchMotionData motion;
-
-            try
-            {
-                motion = ScratchMotionRules.NormalizeMotion(
-                    noteType,
-                    pointType,
-                    new ScratchMotionData(note.amount, motionType));
-            }
-            catch (ArgumentOutOfRangeException exception)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Scratch note {noteIndex}: {exception.Message}");
-            }
-
-            holder.noteTypes[storageIndex] = noteType;
-            holder.scratchPointTypes[scratchIndex] = pointType;
-            holder.scratchMotions[scratchIndex] = motion;
-            holder.isPoweredNotes[storageIndex] =
-                motion.MotionType != ScratchMotionType.None;
-        }
-    }
-
-    private static void ValidateJsonLongScratchPoint(
-        ScratchPointType pointType,
-        bool[] openLongScratches,
-        int scratchIndex,
-        int eventIndex,
-        string side)
-    {
-        switch (pointType)
-        {
-            case ScratchPointType.Start:
-                if (openLongScratches[scratchIndex])
-                {
-                    throw CreateJsonFormatException(
-                        eventIndex,
-                        $"Long Scratch {side} is already open.");
-                }
-
-                openLongScratches[scratchIndex] = true;
-                break;
-            case ScratchPointType.Mid:
-                if (!openLongScratches[scratchIndex])
-                {
-                    throw CreateJsonFormatException(
-                        eventIndex,
-                        $"Long Scratch {side} Mid has no Start.");
-                }
-
-                break;
-            case ScratchPointType.End:
-                if (!openLongScratches[scratchIndex])
-                {
-                    throw CreateJsonFormatException(
-                        eventIndex,
-                        $"Long Scratch {side} End has no Start.");
-                }
-
-                openLongScratches[scratchIndex] = false;
-                break;
-            default:
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Long Scratch {side} requires Start, Mid, or End.");
-        }
-    }
-
-    private static void ParseJsonAirNotes(
-        JsonAirNote[] notes,
-        ChartHolder holder,
-        int eventIndex)
-    {
-        notes ??= Array.Empty<JsonAirNote>();
-
-        for (int noteIndex = 0; noteIndex < notes.Length; noteIndex++)
-        {
-            JsonAirNote note = notes[noteIndex];
-
-            if (note == null ||
-                note.line < 1 ||
-                note.line > ChartHolder.AirNoteCount ||
-                note.value < 1 ||
-                note.value > 99)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Air note {noteIndex} requires line 1-4 and value 1-99.");
-            }
-
-            int airIndex = note.line - 1;
-
-            if (holder.airNoteValues[airIndex] != 0)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Air line {note.line} contains duplicate notes.");
-            }
-
-            holder.airNoteValues[airIndex] = note.value;
-        }
-    }
-
-    private static void ParseJsonEvents(
-        JsonChartEvent source,
-        ChartHolder holder,
-        int eventIndex)
-    {
-        if (source.bpmChange != null && source.bpmChange.enabled)
-        {
-            double bpm = source.bpmChange.bpm;
-
-            if (!IsFinite(bpm) ||
-                bpm <= 0d ||
-                bpm > float.MaxValue)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"BPM must be positive and finite: {bpm}.");
-            }
-
-            holder.targetBpm = (float)bpm;
-        }
-
-        if (source.lineSpeedChange != null &&
-            source.lineSpeedChange.enabled)
-        {
-            double multiplier = source.lineSpeedChange.multiplier;
-
-            if (!IsFinite(multiplier) ||
-                multiplier <= 0d ||
-                multiplier > float.MaxValue)
-            {
-                throw CreateJsonFormatException(
-                    eventIndex,
-                    $"Line Speed must be positive and finite: " +
-                    $"{multiplier}.");
-            }
-
-            holder.hasLineSpeedChange = true;
-            holder.targetLineSpeed = (float)multiplier;
-        }
-
-        holder.isEffect = source.effect;
-
-        if (source.camera == null || !source.camera.enabled)
-        {
-            return;
-        }
-
-        if (!IsFinite(source.camera.offsetX) ||
-            source.camera.offsetX < -float.MaxValue ||
-            source.camera.offsetX > float.MaxValue ||
-            !TryParseDefinedEnum(
-                source.camera.spin,
-                out ChartCameraSpinDirection spinDirection))
-        {
-            throw CreateJsonFormatException(
-                eventIndex,
-                "Camera requires a finite offsetX and spin None, Left, or Right.");
-        }
-
-        holder.isCameraMove = true;
-        holder.cameraIsLegacyReference = true;
-        holder.cameraOffsetX = (float)source.camera.offsetX;
-        holder.cameraSpinDirection = spinDirection;
-    }
-
-    private static bool StartsWithJsonObject(string text)
+    internal static bool StartsWithJsonObject(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -1228,56 +766,6 @@ public static partial class ChartFileCodec
         }
 
         return false;
-    }
-
-    private static bool TryParseDefinedEnum<T>(
-        string text,
-        out T value)
-        where T : struct, Enum
-    {
-        value = default;
-
-        if (string.IsNullOrWhiteSpace(text) ||
-            !Enum.TryParse(text, true, out value) ||
-            !Enum.IsDefined(typeof(T), value))
-        {
-            return false;
-        }
-
-        string definedName = Enum.GetName(typeof(T), value);
-        return string.Equals(
-            text,
-            definedName,
-            StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static void EnsureNoOpenLongTaps(
-        bool[] openLongTaps,
-        string context)
-    {
-        for (int index = 0; index < openLongTaps.Length; index++)
-        {
-            if (openLongTaps[index])
-            {
-                throw new FormatException(
-                    $"{context}: Long Tap in line {index + 1} has no End.");
-            }
-        }
-    }
-
-    private static void EnsureNoOpenLongScratches(
-        bool[] openLongScratches,
-        string context)
-    {
-        for (int index = 0; index < openLongScratches.Length; index++)
-        {
-            if (openLongScratches[index])
-            {
-                string side = index == 0 ? "Left" : "Right";
-                throw new FormatException(
-                    $"{context}: Long Scratch {side} has no End.");
-            }
-        }
     }
 
     private static FormatException CreateJsonFormatException(
@@ -2057,7 +1545,7 @@ public static partial class ChartFileCodec
             return "-1";
         }
 
-        if (!IsFinite(bpm) || bpm <= 0f)
+        if (!double.IsFinite(bpm) || bpm <= 0f)
         {
             throw new InvalidOperationException(
                 $"BPM must be -1 or greater than zero: {bpm}");
@@ -2073,7 +1561,7 @@ public static partial class ChartFileCodec
                 NumberStyles.Float,
                 Invariant,
                 out float bpm) ||
-            !IsFinite(bpm) ||
+            !double.IsFinite(bpm) ||
             (bpm != -1f && bpm <= 0f))
         {
             throw CreateFormatException(
@@ -2091,7 +1579,7 @@ public static partial class ChartFileCodec
             return "-";
         }
 
-        if (!IsFinite(holder.targetLineSpeed) ||
+        if (!double.IsFinite(holder.targetLineSpeed) ||
             holder.targetLineSpeed <= 0f)
         {
             throw new InvalidOperationException(
@@ -2120,7 +1608,7 @@ public static partial class ChartFileCodec
                 NumberStyles.Float,
                 Invariant,
                 out lineSpeed) ||
-            !IsFinite(lineSpeed) ||
+            !double.IsFinite(lineSpeed) ||
             lineSpeed <= 0f)
         {
             throw CreateFormatException(
@@ -2139,7 +1627,7 @@ public static partial class ChartFileCodec
             return "-";
         }
 
-        if (!IsFinite(holder.cameraOffsetX))
+        if (!double.IsFinite(holder.cameraOffsetX))
         {
             throw new InvalidOperationException(
                 $"Camera offset X must be finite: {holder.cameraOffsetX}");
@@ -2180,7 +1668,7 @@ public static partial class ChartFileCodec
                 NumberStyles.Float,
                 Invariant,
                 out float offsetX) ||
-            !IsFinite(offsetX))
+            !double.IsFinite(offsetX))
         {
             throw CreateFormatException(
                 lineNumber,
@@ -2227,7 +1715,7 @@ public static partial class ChartFileCodec
                 NumberStyles.Float,
                 Invariant,
                 out double result) ||
-            !IsFinite(result))
+            !double.IsFinite(result))
         {
             throw CreateFormatException(
                 lineNumber,
@@ -2331,7 +1819,7 @@ public static partial class ChartFileCodec
 
     private static void ValidateFinite(double value, string parameterName)
     {
-        if (!IsFinite(value))
+        if (!double.IsFinite(value))
         {
             throw new ArgumentOutOfRangeException(
                 parameterName,
@@ -2339,15 +1827,6 @@ public static partial class ChartFileCodec
         }
     }
 
-    private static bool IsFinite(float value)
-    {
-        return !float.IsNaN(value) && !float.IsInfinity(value);
-    }
-
-    private static bool IsFinite(double value)
-    {
-        return !double.IsNaN(value) && !double.IsInfinity(value);
-    }
 
     [Serializable]
     private sealed class JsonChartHeader
@@ -2356,17 +1835,7 @@ public static partial class ChartFileCodec
         public int formatVersion = 0;
     }
 
-    [Serializable]
-    #pragma warning disable CS0649 // JsonUtility populates legacy v6 DTO fields.
-    private sealed class JsonChartDocument
-    {
-        public string format;
-        public int formatVersion;
-        public double baseBpm;
-        public double musicStartCorrectionMs;
-        public JsonChartEvent[] events;
-    }
-
+    #pragma warning disable CS0649 // JsonUtility populates DTO fields.
     [Serializable]
     private sealed class JsonCurrentChartDocument
     {
@@ -2417,66 +1886,5 @@ public static partial class ChartFileCodec
         public int order;
     }
 
-    [Serializable]
-    private sealed class JsonChartEvent
-    {
-        public int measure;
-        public int position;
-        public JsonMainNote[] mainNotes;
-        public JsonScratchNote[] scratchNotes;
-        public JsonAirNote[] airNotes;
-        public JsonBpmChange bpmChange;
-        public JsonLineSpeedChange lineSpeedChange;
-        public bool effect;
-        public JsonCameraEvent camera;
-    }
-
-    [Serializable]
-    private sealed class JsonMainNote
-    {
-        public int line;
-        public string type;
-        public string hand;
-        public string point;
-    }
-
-    [Serializable]
-    private sealed class JsonScratchNote
-    {
-        public string side;
-        public string type;
-        public string point;
-        public string motion;
-        public int amount;
-    }
-
-    [Serializable]
-    private sealed class JsonAirNote
-    {
-        public int line;
-        public int value;
-    }
-
-    [Serializable]
-    private sealed class JsonBpmChange
-    {
-        public bool enabled;
-        public double bpm;
-    }
-
-    [Serializable]
-    private sealed class JsonLineSpeedChange
-    {
-        public bool enabled;
-        public double multiplier;
-    }
-
-    [Serializable]
-    private sealed class JsonCameraEvent
-    {
-        public bool enabled;
-        public double offsetX;
-        public string spin;
-    }
     #pragma warning restore CS0649
 }

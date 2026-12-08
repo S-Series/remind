@@ -47,25 +47,26 @@ public static class REmindBaselineChecks
         Invoke(typeof(REmindBaselineChecks).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static), null);
     }
 
-    private static void LegacyV7_AllNoteFamilies()
+    private static void NoteRows_AllNoteFamilies()
     {
         const string json = @"{
-            ""format"":""REmindChart"", ""formatVersion"":7,
+            ""format"":""REmindChart"", ""formatVersion"":1,
             ""baseBpm"":120, ""musicStartCorrectionMs"":-100,
-            ""events"":[
+            ""eventDictionary"":[],
+            ""notes"":[
                 ""000|0000|LS------|NS10----|10000000|-1|-|F|-*"",
                 ""001|0000|LE------|RE10----|00000000|240|0.5|F|-"",
                 ""002|0000|--RF----|----IT10|00000000|-1|-|F|-""]}";
         ChartFile file = ChartFileCodec.Parse(json);
-        Require(file.chartDatas.Length == 3 && file.chartDatas[0].isMarker, "Legacy rows/Marker were lost.");
-        Require(file.MusicStartCorrectionMs == -100, "Offset changed during legacy load.");
+        Require(file.chartDatas.Length == 3 && file.chartDatas[0].isMarker, "Note rows/Marker were lost.");
+        Require(file.MusicStartCorrectionMs == -100, "Offset changed during load.");
         var build = ChartHolderDocumentAdapter.Build(file.chartDatas, file.BaseBpm, 4);
-        Require(build.Succeeded, "Legacy document conversion failed.");
+        Require(build.Succeeded, "Note row document conversion failed.");
         var compiled = ChartCompiler.Compile(build.Document);
-        Require(compiled.Succeeded, "Legacy chart no longer compiles.");
+        Require(compiled.Succeeded, "Note row chart no longer compiles.");
         Require(compiled.Snapshot.Notes.Count == 5, "Expected Hold, LongScratch, Air, Tap and Scratch.");
         Require(compiled.Snapshot.JudgementTargets.Count == 7, "Hold/Scratch start/end targets changed.");
-        Require(compiled.Snapshot.EffectEvents.Count == 0, "Ordinary legacy chart acquired executable effects.");
+        Require(compiled.Snapshot.EffectEvents.Count == 0, "Ordinary chart acquired executable effects.");
     }
 
     private static void ChartJacket_RoundTripAndRejectsNested()
@@ -142,17 +143,6 @@ public static class REmindBaselineChecks
                 note.Points[1].MoveAmount == 7 &&
                 Math.Abs(note.Points[1].TimeMs - 1000d) < 0.000001d,
             "Long Scratch Mid motion or chart time was lost.");
-    }
-
-    private static void LegacyEffect_RemainsUnresolved()
-    {
-        const string json = @"{""format"":""REmindChart"",""formatVersion"":7,""baseBpm"":120,
-            ""musicStartCorrectionMs"":0,""events"":[""000|0000|--------|--------|00000000|-1|-|T|-""]}";
-        ChartFile file = ChartFileCodec.Parse(json);
-        Require(file.chartDatas[0].isEffect && !string.IsNullOrEmpty(file.chartDatas[0].effectId), "Legacy Effect identity was not assigned.");
-        Require(string.IsNullOrEmpty(file.chartDatas[0].effectTypeId), "Legacy Effect was guessed into an executable effect.");
-        var build = ChartHolderDocumentAdapter.Build(file.chartDatas, file.BaseBpm, 4);
-        Require(!ChartCompiler.Compile(build.Document).Succeeded, "Unresolved legacy Effect must not play.");
     }
 
     private static void UnclosedLongSave_DoesNotMutateSource()
