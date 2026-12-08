@@ -25,6 +25,8 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
         new List<ChartNoteSelectable>();
     private readonly List<SelectionCandidate> clickCandidates =
         new List<SelectionCandidate>();
+    private SpriteRenderer selectionBox;
+    private Sprite selectionBoxSprite;
 
     public IReadOnlyList<GameObject> SelectedNoteObjects => selectedNoteObjects;
     public event Action<IReadOnlyList<GameObject>> SelectionChanged;
@@ -148,6 +150,43 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
             return false;
         }
 
+        ChartNoteSelectable selectedCandidate = FindCandidateAt(
+            normalizedPosition, positionCorrection, useSpecialField, preserveSelection);
+
+        if (selectedCandidate)
+        {
+            Select(selectedCandidate);
+            return true;
+        }
+
+        ClearSelection();
+        return false;
+    }
+
+    /// <summary>Returns the already-selected note under the pointer without changing the selection.</summary>
+    internal ChartNoteSelectable FindSelectedNoteAt(Vector2 normalizedPosition,
+        bool? positionCorrection, bool useSpecialField)
+    {
+        if (!enabled || !CanEditChart)
+        {
+            return null;
+        }
+
+        ChartNoteSelectable candidate = FindCandidateAt(
+            normalizedPosition, positionCorrection, useSpecialField, true);
+        return candidate && candidate.IsSelected ? candidate : null;
+    }
+
+    /// <summary>True when any selectable note collider lies under the pointer.</summary>
+    internal bool HasNoteAt(Vector2 normalizedPosition, bool? positionCorrection, bool useSpecialField)
+    {
+        return enabled && CanEditChart &&
+            FindCandidateAt(normalizedPosition, positionCorrection, useSpecialField, true);
+    }
+
+    private ChartNoteSelectable FindCandidateAt(Vector2 normalizedPosition,
+        bool? positionCorrection, bool useSpecialField, bool preserveSelection)
+    {
         Transform noteField = useSpecialField
             ? specialNoteField
             : GetNoteField(positionCorrection);
@@ -191,15 +230,7 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
                 if (candidate.Target.IsSelected) { selectedCandidate = candidate.Target; break; }
         if (!selectedCandidate) selectedCandidate = GetBestCandidate();
         clickCandidates.Clear();
-
-        if (selectedCandidate)
-        {
-            Select(selectedCandidate);
-            return true;
-        }
-
-        ClearSelection();
-        return false;
+        return selectedCandidate;
     }
 
     private void AddOrUpdateCandidate(
@@ -515,6 +546,13 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
             return;
         }
 
+        List<GameObject> groupNotes = GetSelectedNoteAnchors();
+        if (groupNotes.Count > 1)
+        {
+            MoveSelectedGroup(groupNotes, direction, moveByPage);
+            return;
+        }
+
         GameObject selectedObject = selectedNoteObjects[0];
 
         if (!ChartManager.TryGetNoteData(
@@ -638,6 +676,27 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Up/Down shifts every selected note by the step of the first one;
+    /// Left/Right shifts only main-line notes (Tap, Long Tap, Air) by one line.
+    /// </summary>
+    private void MoveSelectedGroup(List<GameObject> notes, Vector2Int direction, bool moveByPage)
+    {
+        int positionDelta = 0;
+        if (direction.y != 0)
+        {
+            if (!ChartManager.TryGetNotePosition(notes[0], out int anchorPosition)) return;
+            positionDelta = GetMovedAbsolutePosition(anchorPosition, direction.y, moveByPage) -
+                anchorPosition;
+            if (positionDelta == 0) return;
+        }
+
+        if (!placementController.TryMoveNotes(notes, positionDelta, direction.x, out string error))
+        {
+            Debug.LogWarning(error, this);
+        }
+    }
+
     private static bool TryGetAdjacentLine(
         NoteType noteType,
         int sourceLine,
@@ -731,6 +790,14 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
             return;
         }
 
+        List<GameObject> groupNotes = GetSelectedNoteAnchors();
+        if (groupNotes.Count > 1 && placementController)
+        {
+            placementController.TryDeleteNotes(groupNotes);
+            ClearSelection();
+            return;
+        }
+
         GameObject selectedObject = selectedNoteObjects[0];
 
         if (!selectedObject)
@@ -786,7 +853,97 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
     private void Select(ChartNoteSelectable clickedTarget)
     {
         ClearSelectionVisuals();
+        AddTarget(clickedTarget);
+        SelectionChanged?.Invoke(selectedNoteObjects);
+    }
 
+    /// <summary>
+    /// Replaces the selection with every note whose anchor lies inside the
+    /// rectangle, given in the local space of the field the drag started in.
+    /// </summary>
+    internal void SelectInFieldRect(Vector2 cornerA, Vector2 cornerB,
+        bool? positionCorrection, bool useSpecialField)
+    {
+        if (!enabled || !CanEditChart) return;
+
+        Transform field = useSpecialField ? specialNoteField : GetNoteField(positionCorrection);
+        Rect area = Rect.MinMaxRect(Mathf.Min(cornerA.x, cornerB.x), Mathf.Min(cornerA.y, cornerB.y),
+            Mathf.Max(cornerA.x, cornerB.x), Mathf.Max(cornerA.y, cornerB.y));
+        ClearSelectionVisuals();
+        foreach (ChartNoteSelectable target in field.GetComponentsInChildren<ChartNoteSelectable>())
+        {
+            // Views pending destruction or not attached to chart data are not notes.
+            if (GetSelectionRank(target.NoteType) < 0 ||
+                !ChartManager.TryGetNotePosition(target.gameObject, out _)) continue;
+            if (area.Contains((Vector2)field.InverseTransformPoint(target.transform.position)))
+                AddTarget(target);
+        }
+        SelectionChanged?.Invoke(selectedNoteObjects);
+    }
+
+    /// <summary>One view per distinct chart note, so linked copies count once.</summary>
+    internal List<GameObject> GetSelectedNoteAnchors()
+    {
+        var anchors = new List<GameObject>();
+        var keys = new List<(ChartHolder Holder, int Line, NoteType Type)>();
+        foreach (GameObject view in selectedNoteObjects)
+        {
+            if (!view || !ChartManager.TryGetNoteData(view, out ChartHolder holder, out int line,
+                    out NoteType type, out _, out _)) continue;
+            var key = (holder, type.IsChartEvent() || type.IsCenter() ? 0 : line, type);
+            if (keys.Contains(key)) continue;
+            keys.Add(key);
+            anchors.Add(view);
+        }
+        return anchors;
+    }
+
+    internal void ShowSelectionBox(Vector2 cornerA, Vector2 cornerB,
+        bool? positionCorrection, bool useSpecialField)
+    {
+        Transform field = useSpecialField ? specialNoteField : GetNoteField(positionCorrection);
+        if (!selectionBox)
+        {
+            var texture = Texture2D.whiteTexture;
+            selectionBoxSprite = Sprite.Create(texture,
+                new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), texture.width);
+            selectionBox = new GameObject("Selection Box").AddComponent<SpriteRenderer>();
+            selectionBox.sprite = selectionBoxSprite;
+            selectionBox.color = new Color(1f, 0.72f, 0.12f, 0.25f);
+            selectionBox.sortingOrder = short.MaxValue;
+        }
+
+        if (selectionBox.transform.parent != field)
+        {
+            selectionBox.transform.SetParent(field, false);
+            selectionBox.gameObject.layer = field.gameObject.layer;
+        }
+        selectionBox.transform.localPosition = (Vector3)((cornerA + cornerB) * 0.5f);
+        selectionBox.transform.localRotation = Quaternion.identity;
+        selectionBox.transform.localScale = new Vector3(
+            Mathf.Abs(cornerB.x - cornerA.x), Mathf.Abs(cornerB.y - cornerA.y), 1f);
+        selectionBox.gameObject.SetActive(true);
+    }
+
+    internal void HideSelectionBox()
+    {
+        if (selectionBox) selectionBox.gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (selectionBox) DestroyOwned(selectionBox.gameObject);
+        if (selectionBoxSprite) DestroyOwned(selectionBoxSprite);
+    }
+
+    private static void DestroyOwned(UnityEngine.Object target)
+    {
+        if (Application.isPlaying) Destroy(target);
+        else DestroyImmediate(target);
+    }
+
+    private void AddTarget(ChartNoteSelectable clickedTarget)
+    {
         GameObject[] linkedObjects = clickedTarget.LinkedNoteObjects;
         if (linkedObjects == null || linkedObjects.Length == 0)
         {
@@ -801,8 +958,6 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
                 AddSelectedObject(linkedObjects[i]);
             }
         }
-
-        SelectionChanged?.Invoke(selectedNoteObjects);
     }
 
     /// <summary>새로 생성된 노트 뷰를 현재 선택으로 교체합니다.</summary>

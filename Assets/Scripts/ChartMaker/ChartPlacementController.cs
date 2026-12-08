@@ -180,6 +180,8 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         ChartManager.ChartChanged -= HandleCenterChartChanged;
         ClearKnobPaths();
         CancelNoteDrag();
+        CancelGroupDrag();
+        CancelBoxSelection();
         SetInputRouterSubscription(false);
         SetActionSubscriptions(false);
         GuideGenerate.ReferenceYChanged -= HandleScrollReferenceYChanged;
@@ -281,7 +283,9 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         Vector2 normalizedPosition,
         bool? positionCorrection)
     {
-        if (!CanEditChart)
+        // The input module sends the release click before EndDrag; a box or
+        // group drag finishes there and must not be replaced by this click.
+        if (!CanEditChart || isBoxSelecting || isGroupDragging)
         {
             return;
         }
@@ -336,6 +340,13 @@ public sealed partial class ChartPlacementController : MonoBehaviour
 
         NormalizedPosition = normalizedPosition;
         PositionCorrection = positionCorrection;
+        CancelGroupDrag();
+        CancelBoxSelection();
+
+        if (TryBeginMultiDrag(source, normalizedPosition, positionCorrection))
+        {
+            return;
+        }
 
         if (!selectionController ||
             !selectionController.TrySelectForDragAt(
@@ -421,6 +432,18 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         Vector2 normalizedPosition,
         bool? positionCorrection)
     {
+        if (isBoxSelecting)
+        {
+            UpdateBoxSelection(normalizedPosition);
+            return;
+        }
+
+        if (isGroupDragging)
+        {
+            UpdateGroupDrag(normalizedPosition, positionCorrection);
+            return;
+        }
+
         if (!isDraggingNote)
         {
             return;
@@ -434,6 +457,19 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         Vector2 normalizedPosition,
         bool? positionCorrection)
     {
+        if (isBoxSelecting)
+        {
+            FinishBoxSelection(normalizedPosition);
+            return;
+        }
+
+        if (isGroupDragging)
+        {
+            UpdateGroupDrag(normalizedPosition, positionCorrection);
+            CommitGroupDrag();
+            return;
+        }
+
         if (!isDraggingNote)
         {
             return;

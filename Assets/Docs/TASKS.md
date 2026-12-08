@@ -42,6 +42,7 @@
 | 12-07 | `Remind > Music Folder` 곡 폴더 생성 메뉴(`MusicFolderCreator`) | 반영 | 미검증 | MusicContent.md에 사용법 기록 |
 | 12-07 | MusicSelect 곡 목록 위·아래 순환 스크롤과 반복 행 | 반영 | 미검증 | `MusicSelectScrollTests` 추가. 실행 기록 없음 |
 | 12-07 | 기타: `InputSystem_Actions`, `QualitySettings`, Note 프리팹 이름 `_IG` 정리 | 반영 | 미검증 | W1 빌드·스모크에서 함께 확인 |
+| 12-08 | ChartMaker 박스 다중 선택: 빈 곳 드래그=박스 선택, 선택된 노트 드래그=묶음 시간 이동, 방향키 묶음 이동(좌우는 Tap·Long Tap·Air만), Delete 묶음 삭제. 각각 Undo 1단계, 하나라도 못 옮기면 전부 원복 (`ChartPlacementController.Group.cs`) | 반영 | 부분 검증 | EditMode 567 중 562 통과(알려진 실패 5개 동일), `ChartMakerMultiSelectionTests` 2개 추가. 실제 화면의 박스 표시·마우스 조작은 미확인. 같은 시각 Knob 2점 묶음 이동은 거부됨 |
 
 ### 발견한 문서·데이터 불일치
 

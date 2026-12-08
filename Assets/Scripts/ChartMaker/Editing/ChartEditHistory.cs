@@ -65,6 +65,29 @@ internal static class ChartEditHistory
         RedoChanges.Clear();
     }
 
+    /// <summary>
+    /// Puts every captured position back to its before state without touching
+    /// the Undo/Redo stacks. Used when a multi-step edit fails partway.
+    /// </summary>
+    public static void RevertChange(
+        ChartEditTransaction transaction,
+        ChartPlacementController placementController)
+    {
+        if (!transaction.IsValid)
+        {
+            return;
+        }
+
+        ChartEffectDocumentState.RestoreEditable(transaction.BeforeMetadata);
+        foreach (ChartEditState state in transaction.BeforeStates)
+        {
+            ChartManager.RestoreHolder(state.AbsolutePosition, state.Holder?.CloneData());
+        }
+
+        ChartManager.NotifyChartChanged();
+        if (placementController) placementController.RebuildChartViews();
+    }
+
     public static bool Undo(ChartPlacementController placementController)
     {
         return RestoreFrom(
