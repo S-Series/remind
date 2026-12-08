@@ -87,18 +87,25 @@ deltaMs = inputChartTimeMs - userOffsetMs - targetChartTimeMs
 
 ## 5. 판정 창과 후보 선택
 
-기본 Game 설정은 `JudgeWindows(50, 50, 100, 100)`이다.
+기본 판정 창은 `JudgeWindows(40, 80, 130, 175)`이다(2026-12-08 마스터 확정).
+코드 기본값 `JudgeWindows.Default`(`Assets/Scripts/Common`)와
+`Assets/GameRules/JudgementWindows/*.asset`의 노트 종류별 값이 모두 이 수치이며,
+Game과 ChartMaker Manual Test Play가 같은 에셋을 사용한다.
 
 | 대상 | 입력 허용 창 | 결과 |
 | --- | --- | --- |
-| 일반 단일 노트, Hold 지점, Long Scratch Start | 절대 오차 ≤50ms | Perfect |
-| 같은 대상 | 50ms < 절대 오차 ≤100ms | Good |
+| 일반 단일 노트, Hold 지점, Long Scratch Start | 절대 오차 ≤40ms | Perfect+ |
+| 같은 대상 | 40ms < 절대 오차 ≤80ms | Perfect |
+| 같은 대상 | 80ms < 절대 오차 ≤130ms | Great |
+| 같은 대상 | 130ms < 절대 오차 ≤175ms | Miss (입력이 지점을 소비) |
 | Long Scratch Mid의 합류 입력 | 절대 오차 ≤100ms | Perfect |
 | Long Scratch End의 release | 절대 오차 ≤75ms | Perfect |
 
-Great는 결과 enum과 규칙 확장에 남아 있지만 기본 창에서 Perfect와 경계가 같아
-독립 구간이 없다. Bad 등급은 현행 enum에 없다. 기본 창 밖의 입력은 해당 지점을
-소비하지 않는다. 여기서 “간접 판정”은 같은 레인의 50ms 밖~100ms Good 입력을 뜻한다.
+Long Scratch Mid/End는 위 4단계 창이 아니라 `NoteJudgeWindowProfile`의
+`longScratchMidPerfectMs`/`longScratchEndPerfectMs`만 사용하며 창 밖은 판정 없음이다.
+Good·Bad 등급은 현행 enum(`None, PerfectPlus, Perfect, Great, Miss`)에 없다.
+175ms 밖의 입력은 해당 지점을 소비하지 않는다. 여기서 “간접 판정”은 같은 레인의
+80ms 밖~175ms 입력(Great 또는 Miss)을 뜻한다. 등급별 점수·체력 변화는 `GameRule`이 정한다.
 
 단일 노트 미입력은 target + userOffset + MissWindow를 **넘은** 시각에 Miss다.
 기존 Hold/LongScratch 마지막 End 미입력도 해당 End 창을 넘으면 Miss다. 코드에서는 strictly outside를
@@ -126,7 +133,7 @@ Long Scratch는 0개 이상의 Mid를 포함한다.
 - 마지막 End는 유효 창 안의 release로 끝낸다. 범위 밖 release는 유지 상태를 끊는다.
 - 구간 결과는 다음 지점에서 발생한다. Start를 별도 점수 한 번으로 중복 집계하지 않는다.
   마지막 구간은 합류 등급과 End 등급 중 낮은 결과를 사용한다.
-- Long Scratch Mid/End의 입력 등급이 Perfect여도 첫 구간에 Start의 Good이
+- Long Scratch Mid/End의 입력 등급이 Perfect여도 첫 구간에 Start의 Great가
   이어질 수 있다. 입력 등급과 최종 구간 결과를 구분한다.
 - Auto Play는 같은 구간 경계를 자동 처리한다. Game은 Auto Play 결과를 진행 저장에서 제외한다.
 

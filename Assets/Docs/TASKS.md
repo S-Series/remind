@@ -43,14 +43,16 @@
 | 12-07 | MusicSelect 곡 목록 위·아래 순환 스크롤과 반복 행 | 반영 | 미검증 | `MusicSelectScrollTests` 추가. 실행 기록 없음 |
 | 12-07 | 기타: `InputSystem_Actions`, `QualitySettings`, Note 프리팹 이름 `_IG` 정리 | 반영 | 미검증 | W1 빌드·스모크에서 함께 확인 |
 
-### 발견한 문서·데이터 불일치 (이번 PR은 수정하지 않음)
+### 발견한 문서·데이터 불일치
 
-- **판정 창 수치:** 코드와 에셋의 기본값은 `JudgeWindows(40, 80, 130, 175)`이고
-  이는 12/7 이동 전에도 같았다. `RhythmSystem.md` §5와 이 문서 이전 절은
-  `JudgeWindows(50, 50, 100, 100)`·Perfect ±50ms/Good ±100ms로 적혀 있다.
-  어느 쪽이 의도인지 마스터 확인 후 RhythmSystem.md 또는 에셋을 맞춘다.
+- **판정 창 수치 — 해결(2026-12-08):** 마스터가 코드·에셋 값 `JudgeWindows(40, 80, 130, 175)`를
+  기준으로 확정했다. `RhythmSystem.md` §5를 이 값으로 고쳤다. 이 문서 이전 절의
+  ±50ms/±100ms 표기는 당시 기록이다.
 - **백업 파일 커밋:** `super_ambulance/Extra.rd.bak`(+`.meta`)과 `i/hard.rd.bak`(+`.meta`)이
-  저장소에 있다. `Extra.rd.bak`은 현재 `Extra.rd`와 내용이 다르다(12행부터 차이).
+  저장소에 있다. ChartMaker 저장(`ChartEffectFileStore`)이 덮어쓰기 직전 버전을
+  `<채보>.rd.bak`으로 남기는 복구용 파일이며, 불러오기 실패 시 `FileToChart`가 읽는다.
+  `super_ambulance/Extra.rd.bak`은 마지막 저장 직전 판이다(revision과 27마디의 4줄만 다름).
+  `i/hard.rd.bak`은 9/29 커밋된 옛 판이다(revision, `level`·`author` 없음, `difficultyId` 있음).
 - **난이도 파일명 대소문자:** MusicContent.md는 `Hard.rd`로 고정하지만
   `designant/hard.rd`, `designant/rmp/hard.rmp.json`, `i/hard.rd`, `i/rmp/hard.rmp.json`은 소문자다.
   Windows는 대소문자를 구분하지 않아 동작하지만 Git·다른 OS·도구에서는 위험하다.
