@@ -388,3 +388,66 @@ Unity Editor에서 직접 실행하지 못했다면 실행 성공을 가정하�
 - 필요한 문서가 갱신됨
 - 남은 위험이나 미검증 사항이 명확히 보고됨
 
+
+---
+
+## 13. Multi-Agent Collaboration
+
+Claude, Codex, Gemini가 같은 저장소에서 일한다. 이 `AGENTS.md`가 유일한 규칙 원문이다. `CLAUDE.md`와 `GEMINI.md`는 이 파일을 가리키기만 하며, 규칙을 거기에 따로 적지 않는다. 긴 참고 자료(어셈블리, 씬, 검증 명령, 문서 지도)는 [`docs/SPEC.md`](docs/SPEC.md)에 있다.
+
+### 13.1 Stack
+
+| 영역 | 내용 |
+| --- | --- |
+| 엔진 | Unity (`ProjectSettings/ProjectVersion.txt`), C#, URP |
+| 제품 | Game (`Play` Build Profile), ChartMaker (`Chart` Build Profile) |
+| 테스트 | Unity Test Framework EditMode (`Assets/Tests/EditMode`) |
+| 실행 가능 위치 | Unity 컴파일·테스트·빌드는 마스터 PC에서만 가능. 클라우드 에이전트는 Unity를 실행할 수 없으므로 "미실행"으로 보고한다 |
+
+### 13.2 Build / Test
+
+| 영역 | 방법 (마스터 PC, PowerShell) |
+| --- | --- |
+| EditMode 전체 | `.\Tools\Run-EffectBaseline.ps1` (Unity Editor가 닫혀 있어야 함) |
+| ChartCore만 | `.\Tools\Run-EffectBaseline.ps1 -CoreOnly` |
+| Game / ChartMaker 빌드 | Unity Build Profiles에서 `Play` / `Chart` |
+| 수동 Test Play 스모크 | `docs/SPEC.md` 4절 |
+
+### 13.3 Branch / Commit
+
+- 기준 브랜치는 `main`. `main`에 직접 커밋하지 않는 것이 원칙이며, 브랜치는 `main`에서 딴다.
+- 커밋과 push는 마스터가 직접 한다(10절의 자동 commit / 자동 push 금지와 같다). 에이전트는 변경을 작업 트리에 남기고, 필요하면 커밋 단위별 파일 목록과 메시지를 추천한다.
+- 커밋 메시지는 영어 Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`). 문서 본문은 한국어.
+- force-push, 다른 사람 브랜치의 히스토리 재작성, 공유 `git stash` 사용은 금지.
+
+### 13.4 Handoff Protocol
+
+- 작업 하나에 파일 하나: `handoff/<slug>.md`. 하나의 공유 보드 파일은 만들지 않는다.
+- 새 작업은 `handoff/_TEMPLATE.md`를 복사한다. front-matter: `owner`(claude | codex | gemini | human), `status`, `branch`, `updated`.
+- 상태 흐름: `todo -> in-progress -> blocked / review -> done`. 자세한 뜻은 `handoff/README.md`.
+- 작업을 시작하기 전에 `handoff/`를 읽는다. **다른 에이전트가 `in-progress`로 잡은 작업의 파일과 브랜치는 건드리지 않는다.** 필요하면 마스터에게 묻는다.
+- 손을 뗄 때 Done / Next / Blockers를 채운다. 검증하지 않은 것은 Blockers나 Next에 "미검증"으로 적는다.
+- `done`은 마스터가 확인하고 커밋한 뒤에만 쓴다.
+
+### 13.5 Concurrent Work (git worktree)
+
+여러 에이전트가 동시에 작업하면 각자 별도 worktree를 쓴다. 같은 작업 폴더를 둘이 동시에 고치지 않는다.
+
+```powershell
+# 저장소 루트에서. 마스터 PC는 git이 PATH에 없으므로 GitHub Desktop의 git 또는 Git Bash 사용
+git worktree add -b agent/<owner>-<slug> .worktrees/<slug> main
+# 끝나고 마스터가 병합한 뒤
+git worktree remove .worktrees/<slug>
+```
+
+- `.worktrees/`는 `.gitignore`에 있다.
+- Unity 주의: worktree마다 `Library`를 새로 임포트하므로 첫 실행이 오래 걸린다. 같은 프로젝트 폴더를 Unity Editor 두 개가 동시에 열 수 없다. 원본 폴더의 `Library`를 복사하지 않는다.
+- worktree의 브랜치 이름을 handoff 파일의 `branch`에 적는다.
+
+### 13.6 Forbidden (Multi-Agent)
+
+- 다른 에이전트의 `in-progress` 작업 수정
+- 마스터 허락 없는 commit / push / force-push
+- 공유 `git stash`
+- 마스터의 미커밋 변경을 되돌리거나 다른 브랜치로 옮기기
+- 열려 있는 Unity Editor 강제 종료
