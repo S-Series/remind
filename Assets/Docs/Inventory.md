@@ -29,6 +29,9 @@ Legacy results without a start snapshot keep their existing behavior and have
 no receipt. Auto Play remains excluded. No UI consumes items yet. Other reward
 amounts, ability multipliers, rounding, world progress, and spending UI remain
 separate work.
+`TryPurchaseSong` spends a caller-chosen item price and sets song ownership in
+one write. An owned song is never charged again; a failed write changes nothing.
+Price, currency choice, and shop UI are not decided yet.
 The lower-level `RecordResult` method only changes chart records;
 `RecordAndSaveResult` is the first-clear award and persistence boundary.
 
