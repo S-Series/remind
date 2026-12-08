@@ -6,7 +6,6 @@ using REmind.Gameplay.Demo;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.TestTools;
 
 namespace REmind.Gameplay.Tests
 {
@@ -47,33 +46,32 @@ namespace REmind.Gameplay.Tests
                 changed.SetPersistentListenerState(0, UnityEventCallState.EditorAndRuntime);
                 PropertyInfo isOn = toggle.GetType().GetProperty("isOn");
                 controller.SetSpaceTapEnabled(false);
-                isOn.SetValue(toggle, true);
+                string savedBeforeEnable = File.ReadAllText(path);
 
+                // Space Tap has no notes since central notes moved to the Floor lanes,
+                // so the menu refuses to turn it on and restores the toggle.
+                isOn.SetValue(toggle, true);
+                Assert.IsFalse((bool)isOn.GetValue(toggle), "A refused change must restore the toggle.");
+                Assert.AreEqual(savedBeforeEnable, File.ReadAllText(path));
                 LocalGameSettingsStore reloaded = LocalGameSettingsStore.Load(path);
-                Assert.IsTrue(reloaded.SpaceTapEnabled);
+                Assert.IsFalse(reloaded.SpaceTapEnabled);
                 Assert.AreEqual("<Keyboard>/a", reloaded.GetLaneBinding(0));
                 Assert.AreEqual(0.4f, reloaded.MusicVolume);
                 Assert.AreEqual(25d, reloaded.JudgementOffsetMs);
-                settings.SetMusicVolume(0.7f);
-                settings.Save();
-                Assert.IsTrue(LocalGameSettingsStore.Load(path).SpaceTapEnabled);
 
+                // An older save that still has it on can be turned off without losing other settings.
+                reloaded.SetSpaceTapEnabled(true);
+                reloaded.SetMusicVolume(0.7f);
+                reloaded.Save();
                 settingsField.SetValue(controller, reloaded);
                 typeof(SettingsMenuController).GetMethod("Refresh",
                     BindingFlags.Instance | BindingFlags.NonPublic).Invoke(controller, null);
                 Assert.IsTrue((bool)isOn.GetValue(toggle));
                 isOn.SetValue(toggle, false);
-                Assert.IsFalse(LocalGameSettingsStore.Load(path).SpaceTapEnabled);
-                Assert.AreEqual("<Keyboard>/a", LocalGameSettingsStore.Load(path).GetLaneBinding(0));
-
-                reloaded.SetLaneBinding(0, "<Keyboard>/space");
-                reloaded.Save();
-                LogAssert.Expect(LogType.Error, "Could not save Game settings: " +
-                    "Space is assigned to a lane. Change that key before enabling Space Tap.");
-                isOn.SetValue(toggle, true);
-                Assert.IsFalse((bool)isOn.GetValue(toggle), "A rejected change must restore the toggle.");
-                Assert.IsFalse(LocalGameSettingsStore.Load(path).SpaceTapEnabled);
-                Assert.AreEqual("<Keyboard>/space", LocalGameSettingsStore.Load(path).GetLaneBinding(0));
+                LocalGameSettingsStore afterOff = LocalGameSettingsStore.Load(path);
+                Assert.IsFalse(afterOff.SpaceTapEnabled);
+                Assert.AreEqual("<Keyboard>/a", afterOff.GetLaneBinding(0));
+                Assert.AreEqual(0.7f, afterOff.MusicVolume);
 
                 SerializedObject scope = new(controllerData.FindProperty("scope").objectReferenceValue);
                 SerializedProperty nodes = scope.FindProperty("nodes");

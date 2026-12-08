@@ -1,8 +1,9 @@
-using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using REmind.Charting;
 using REmind.Gameplay.Demo;
+using REmind.Presentation;
 
 namespace REmind.Gameplay.Tests
 {
@@ -22,7 +23,7 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
-        public void GameplayKnobEndpointsReachTheLineEdgesWithoutChangingNormalizedData()
+        public void GameplayKnobPathScalesItsContinuedShapeWithoutChangingNormalizedData()
         {
             var document = new ChartDocument(4800, 4, 120d);
             var note = new ChartDocumentNote("knob", ChartNoteKind.Knob, 10, 0, 2400);
@@ -31,13 +32,16 @@ namespace REmind.Gameplay.Tests
             document.Notes.Add(note);
             ChartCompileResult result = ChartCompiler.Compile(document, 1d / 30d);
             Assert.IsTrue(result.Succeeded);
-            var points = (IList)typeof(DemoPlayController).GetMethod("BuildKnobPathPoints", Hidden)
-                .Invoke(null, new object[] { result.Snapshot.Notes[0], result.Snapshot });
-            float X(int index) => (float)points[index].GetType().GetProperty("X").GetValue(points[index]);
-            Assert.That(X(0), Is.EqualTo(-20f));
-            Assert.That(X(points.Count - 1), Is.EqualTo(20f));
-            Assert.That(result.Snapshot.Notes[0].Points[0].KnobX, Is.EqualTo(-1d));
-            Assert.That(result.Snapshot.Notes[0].Points[1].KnobX, Is.EqualTo(1d));
+            // A Knob note compiles into a Knob path. A path keeps its local shape and
+            // starts where the previous one ended (0 for the first), scaled by HalfWidth.
+            Assert.That(result.Snapshot.KnobPaths.Count, Is.EqualTo(1));
+            PlayableKnobPath path = result.Snapshot.KnobPaths[0];
+            List<KnobPathPoint> points = KnobPathView.BuildPlayablePoints(path,
+                result.Snapshot, NoteFieldLayout.HalfWidth);
+            Assert.That(points[0].X, Is.EqualTo(0f));
+            Assert.That(points[points.Count - 1].X, Is.EqualTo(2f * NoteFieldLayout.HalfWidth));
+            Assert.That(path.Points[0].X, Is.EqualTo(-1d));
+            Assert.That(path.Points[path.Points.Count - 1].X, Is.EqualTo(1d));
         }
     }
 }

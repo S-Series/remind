@@ -23,7 +23,7 @@
 
 | ID | 작업 (트리 대응) | 완료 기준 | 선행 조건 | 실행 위치 | 상태 |
 | --- | --- | --- | --- | --- | --- |
-| W1 | 최신 커밋 기준선 재확정 (A1~A3) | `d51cbef` EditMode 전체 실패 0, 두 곡 smoke·`ManualTestPlaySmoke` 통과, `Play`·`Chart` Windows 빌드 성공, 상대 제품 DLL 미포함, 결과 보고서 커밋 | 없음 | 마스터 PC | **진행 중** — 12-08 컴파일·smoke 2종·두 빌드 통과, EditMode 기존 실패 11개 남음 ([W1Baseline](W1Baseline.md)) |
+| W1 | 최신 커밋 기준선 재확정 (A1~A3) | `d51cbef` EditMode 전체 실패 0, 두 곡 smoke·`ManualTestPlaySmoke` 통과, `Play`·`Chart` Windows 빌드 성공, 상대 제품 DLL 미포함, 결과 보고서 커밋 | 없음 | 마스터 PC | **진행 중** — 12-08 컴파일·smoke 2종·두 빌드 통과, EditMode 560/565, 남은 5개는 알려진 실패 ([W1Baseline](W1Baseline.md)) |
 | W2 | 작업 문서 현행화 | 11월 작업의 완료/미검증 구분, Next를 이 표와 일치, `.rd.bak`·파일명 정리 제안 | 없음 (W1 결과는 나중에 반영) | 클라우드, 문서만 | 이번 갱신 |
 | W3 | Game 실제 사용 검수 (B1~B3) | 체크리스트를 마스터가 수행, 결함마다 재현 절차 | W1 | 마스터 직접 플레이 | 대기 |
 | W4 | ChartMaker 제작 검수 (C1~C2) | 복사 채보로 노트·메타데이터·Effect 보존, Preview와 Game 시간·순서 일치, Manual Test Play 왕복 | W1 | 마스터 직접 조작 | 대기 |

@@ -53,6 +53,25 @@
 | 순서 의존 (1) | `GameRuleSessionConfigTests.CompletedRetry…` | 단독(관련 묶음) 실행 시 통과. 전체 실행에서만 실패. 다른 테스트가 남긴 상태로 추정, 미확정. |
 | 원인 미확정 (1) | `ColliderNotePickingTests.DragStartUsesThePressedCollider…` | 단독 실행에서도 실패. 드래그 임계 이후 눌린 Collider를 잃는다. 조사 안 함. |
 
+## 후속 정리 (2026-12-08, 마스터 결정 반영)
+
+EditMode **565개 중 560 통과, 5 실패**. 테스트만 바꿨고 제품 코드는 그대로다.
+
+- 갱신 6개: Space는 더 이상 판정에 쓰지 않는다(마스터 확정). 중앙 Hold는 컴파일 시 왼쪽
+  Floor Long(lane 8)으로 바뀌므로 `CenterTapInputRouterTests` 4개는 "Space로는 판정되지 않고
+  Shift→Space 교대도 Hold를 유지하지 않는다"로, `SettingsSpaceTapTests`는 "켜기는 거부되고
+  예전 저장값은 끌 수 있다"로 바꿨다. `NoteFieldPlacementTests`는 삭제된
+  `DemoPlayController.BuildKnobPathPoints` 대신 공용 `KnobPathView.BuildPlayablePoints`로
+  경로 좌표를 검사한다(Gameplay 테스트 asmdef에 `REmind.Presentation` 참조 추가).
+- 남긴 실패 5개:
+  - `GameScene_WiresFullSongAndFlow`: **의도된 알려진 실패.** 빈 채보는 없어져야 하므로 검사를 완화하지 않는다.
+  - `GameRuleSessionConfigTests`, `MusicSelectScrollTests`, `HomeMenuActionsTests`(연쇄):
+    테스트마다 쓰는 환경(PlayMode 진입, 전역 상태)이 달라 생기는 간섭. 환경 통일 때 함께 정리한다.
+  - `ColliderNotePickingTests.DragStart…`: 노트를 눌러 끌기 시작할 때 그 노트를 집는지 보는 검사.
+    원인 미확정. 참고로 ChartMaker 코드에는 드래그로 여러 노트를 고르는 박스 선택 기능이 없다.
+    선택은 항상 한 개이고, 빈 곳 드래그는 배치 쪽에서 아무 일도 하지 않으며, 채보 영역의
+    `ScrollRect`(세로 스크롤, 관성 켬)가 드래그를 받으면 스크롤된다.
+
 ## 기타 관찰
 
 - `com.coplaydev.unity-mcp` 패키지가 git URL이라 PATH에 git이 없으면 임포트가 실패한다.

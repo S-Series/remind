@@ -63,9 +63,12 @@ namespace REmind.Gameplay.Tests
             }
         }
 
-        [TestCase(false, ChartJudgementGrade.Miss)]
-        [TestCase(true, ChartJudgementGrade.PerfectPlus)]
-        public void SpaceOptionAlsoGatesCentralHoldButNeverMovesKnob(bool enabled, ChartJudgementGrade grade)
+        // Legacy Center Holds compile to the left Floor Long (LongScratch, lane 8) and
+        // Knob notes to Knob paths. Space routes to the Center lane, so it never
+        // judges that Floor Long, whatever the Space Tap option says.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SpaceNeverJudgesMigratedFloorLongOrMovesKnob(bool enabled)
         {
             using (var fixture = new Fixture())
             {
@@ -76,18 +79,20 @@ namespace REmind.Gameplay.Tests
                 fixture.Router.InputPerformed += input => session.Input(input.Lane, 0d, input.Pressed);
                 fixture.Router.InputReleased += input => session.Input(input.Lane, 0d, input.Pressed);
                 fixture.Keys(Key.Space);
-                session.ProcessAutomatic(1000d, false);
-                Assert.That(results.Find(r => r.Note.Kind == ChartNoteKind.CenterHold).Grade, Is.EqualTo(grade));
+                session.ProcessAutomatic(AfterHoldMissWindowMs, false);
+                ChartJudgementResolution hold = results.Find(r => r.Note != null && r.Note.Id == "hold");
+                Assert.That(hold.Note, Is.Not.Null, "The migrated Floor Long was never resolved.");
+                Assert.That(hold.Note.Kind, Is.EqualTo(ChartNoteKind.LongScratch));
+                Assert.That(hold.Grade, Is.EqualTo(ChartJudgementGrade.Miss));
                 Assert.That(session.PlayerKnobX, Is.Zero);
-                Assert.That(results.Exists(r => r.Note.Kind == ChartNoteKind.Knob &&
-                    r.Grade == ChartJudgementGrade.Miss), Is.True);
             }
         }
 
-        [TestCase(false, ChartJudgementGrade.Miss)]
-        [TestCase(true, ChartJudgementGrade.PerfectPlus)]
-        public void ShiftToSpaceSwapUsesActualRoutedDownAndUp(bool enabled, ChartJudgementGrade grade)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ShiftToSpaceSwapDoesNotKeepMigratedFloorLongHeld(bool enabled)
         {
+            const ChartJudgementGrade grade = ChartJudgementGrade.Miss;
             using (var fixture = new Fixture())
             {
                 fixture.Settings.SetSpaceTapEnabled(enabled);
@@ -101,10 +106,15 @@ namespace REmind.Gameplay.Tests
                 session.ProcessAutomatic(0d, false);
                 time = 500d;
                 fixture.Keys(Key.Space);
-                session.ProcessAutomatic(1000d, false);
-                Assert.That(results.Find(r => r.Note.Kind == ChartNoteKind.CenterHold).Grade, Is.EqualTo(grade));
+                session.ProcessAutomatic(AfterHoldMissWindowMs, false);
+                ChartJudgementResolution hold = results.Find(r => r.Note != null && r.Note.Id == "hold");
+                Assert.That(hold.Note, Is.Not.Null, "The migrated Floor Long was never resolved.");
+                Assert.That(hold.Grade, Is.EqualTo(grade));
             }
         }
+
+        // The hold ends at 1000 ms; a non-central Long resolves after its 175 ms miss window.
+        private const double AfterHoldMissWindowMs = 1200d;
 
         private static PlayableJudgementSession HoldSession(List<ChartJudgementResolution> results)
         {
