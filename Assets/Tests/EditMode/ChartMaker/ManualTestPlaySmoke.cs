@@ -649,6 +649,11 @@ namespace REmind.ChartMaker.Tests
                 expectedRestoreFailureObserved = true;
                 return;
             }
+            // Unity Search's own startup indexing can throw in a fresh batch-mode
+            // editor (6000.3); it is editor-internal and unrelated to ChartMaker.
+            if (type == LogType.Exception &&
+                stack.Contains("UnityEditor.Search.SearchInit.IndexationOnStartup"))
+                return;
             runtimeError ??= message;
             SessionState.SetString(ErrorKey, runtimeError);
         }

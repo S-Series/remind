@@ -220,9 +220,16 @@ namespace REmind.Gameplay.Tests
         private static GameResultSnapshot AttemptResult(Guid attemptId,
             string unlockTarget)
         {
+            // An unlock attempt is only valid under the Special Hard gauge.
             GameRuleConfig rule = ScriptableObject.CreateInstance<GameRuleConfig>();
             CharacterGaugeRuleSnapshot gauge;
-            try { gauge = CharacterGaugeRuleSnapshot.Capture(rule); }
+            try
+            {
+                SetField(rule, "gaugeType", HealthGaugeType.Hard);
+                SetField(rule, "useSpecialHardGauge", true);
+                SetField(rule, "specialHardGauge", new SpecialHardGaugeSettings());
+                gauge = CharacterGaugeRuleSnapshot.Capture(rule);
+            }
             finally { UnityEngine.Object.DestroyImmediate(rule); }
             var start = new GameAttemptStartSnapshot(attemptId,
                 "lament_rain", "hard", false, gauge, null, unlockTarget);

@@ -60,6 +60,7 @@ public static class PlayableGameSmokeRunner
     private static bool checkedSettingsSceneChange;
     private static bool checkingTemporaryScreen;
     private static bool checkedCharacterOverlay;
+    private static bool checkedMaskedAccess;
     private static int characterOverlayStage;
     private static string characterPreviewSnapshot;
     private static int settingsOverlayStage;
@@ -139,6 +140,7 @@ public static class PlayableGameSmokeRunner
         checkedSettingsSceneChange = false;
         checkingTemporaryScreen = false;
         checkedCharacterOverlay = false;
+        checkedMaskedAccess = false;
         characterOverlayStage = 0;
         characterPreviewSnapshot = null;
         settingsOverlayStage = 0;
@@ -884,7 +886,13 @@ public static class PlayableGameSmokeRunner
                     MusicSelectController).GetField("tracks",
                     BindingFlags.Instance | BindingFlags.NonPublic)
                     .GetValue(selection);
-                if (songIndex == 0) AssertMaskedSongBlocked(selection, rows);
+                if (songIndex == 0 && !checkedMaskedAccess)
+                {
+                    AssertMaskedSongBlocked(selection, rows);
+                    checkedMaskedAccess = true;
+                    // The dismissed notice still blocks input until the next frame.
+                    return;
+                }
                 int trackIndex = Array.FindIndex(rows,
                     row => row.MusicId == SongIds[songIndex]);
                 if (trackIndex < 0)
@@ -1222,18 +1230,19 @@ public static class PlayableGameSmokeRunner
             preview.isPlaying || previewVolume != 0f)
             throw new InvalidOperationException("The Masked song played preview audio.");
 
-        bool loggedHint = false;
-        Application.LogCallback captureHint = (message, stackTrace, type) =>
-        {
-            if (type == LogType.Log && message == "이용 안내: 아직 해금되지 않은 난이도입니다.")
-                loggedHint = true;
-        };
-        Application.logMessageReceived += captureHint;
-        try { selection.PlaySelectedSong(); }
-        finally { Application.logMessageReceived -= captureHint; }
+        // The locked-difficulty notice is a scene popup, not a log line.
+        var popup = (GameNoticePopupController)typeof(MusicSelectController)
+            .GetField("noticePopup", hidden).GetValue(selection);
+        if (!popup)
+            throw new InvalidOperationException("Music Select has no notice popup.");
+        selection.PlaySelectedSong();
+        string NoticeText(string field) => ((TMP_Text)typeof(GameNoticePopupController)
+            .GetField(field, hidden).GetValue(popup)).text;
+        bool shownHint = popup.IsOpen && NoticeText("titleText") == "이용 안내" &&
+            NoticeText("bodyText") == "아직 해금되지 않은 난이도입니다.";
         bool hasSelection = AppRoot.Current.TryGetSelectedSong(
             out AppRoot.SongSelection currentSelection);
-        if (!loggedHint || preview.clip || preview.isPlaying || AppRoot.Current.IsTransitioning ||
+        if (!shownHint || preview.clip || preview.isPlaying || AppRoot.Current.IsTransitioning ||
             SceneManager.GetActiveScene().name != "MusicSelect" ||
             hasSelection != hadSelection || hadSelection &&
             (currentSelection.MusicId != previousSelection.MusicId ||
@@ -1241,6 +1250,7 @@ public static class PlayableGameSmokeRunner
             File.ReadAllText(path) != savedPlayer)
             throw new InvalidOperationException(
                 "The Masked play action did not block entry without changing selection or save.");
+        popup.gameObject.SetActive(false);
         Debug.Log("GAME_MASKED_ACCESS_SMOKE_PASSED " + MaskedSongId);
     }
 
