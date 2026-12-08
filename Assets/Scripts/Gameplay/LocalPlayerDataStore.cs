@@ -260,6 +260,38 @@ namespace REmind.Gameplay
             SetSongAccess(musicId, OwnsSong(musicId), unlocked,
                 clearPartialUnlocks: !unlocked);
 
+        /// <summary>
+        /// Spends the price and grants ownership in one write. Prices and the
+        /// currency item are caller policy; an owned song is never charged again.
+        /// </summary>
+        public bool TryPurchaseSong(ItemCatalog catalog, string musicId,
+            string currencyItemId, long price)
+        {
+            if (string.IsNullOrWhiteSpace(musicId))
+                throw new ArgumentException("A music ID is required.", nameof(musicId));
+            RequireItem(catalog, currencyItemId);
+            if (price <= 0)
+                throw new ArgumentOutOfRangeException(nameof(price));
+            if (OwnsSong(musicId) || GetItemQuantity(currencyItemId) < price)
+                return false;
+
+            SaveDocument candidate = CloneDocument();
+            ItemRecord currency = FindItem(candidate, currencyItemId);
+            currency.quantity -= price;
+            if (currency.quantity == 0) candidate.inventory.Remove(currency);
+            SongAccessRecord access = candidate.songAccess.Find(item =>
+                string.Equals(item.musicId, musicId, StringComparison.Ordinal));
+            if (access == null)
+            {
+                access = new SongAccessRecord { musicId = musicId };
+                candidate.songAccess.Add(access);
+            }
+            access.isOwned = true;
+            Persist(candidate);
+            document = candidate;
+            return true;
+        }
+
         private SongAccessRecord FindSongAccess(string musicId) =>
             document.songAccess.Find(record =>
                 string.Equals(record.musicId, musicId, StringComparison.Ordinal));
