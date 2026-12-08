@@ -30,32 +30,12 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     };
 
     private static readonly Dictionary<NoteType, float[]> XClampValues =
-        new Dictionary<NoteType, float[]>
-        {
-            { NoteType.Unknown, SingleClampValues },
-            //======================================//
-            { NoteType.Tap, TapXClampValues },
-            { NoteType.LongTap, TapXClampValues },
-            { NoteType.Air, TapXClampValues },
-            //======================================//
-            { NoteType.Scratch, ScratchClampValues },
-            { NoteType.LongScratch, ScratchClampValues },
-            //======================================//
-            { NoteType.Speed, SingleClampValues },
-            { NoteType.Effect, SingleClampValues },
-            { NoteType.Camera, SingleClampValues },
-            { NoteType.Marker, SingleClampValues }
-        };
+        new Dictionary<NoteType, float[]>();
 
-    public static bool UseYClamp { get; set; } = true;
-    public static int YGuideCount { get; private set; } = 4;
+    static ChartPlacementController() => ResetXClampValues();
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStaticSettings()
+    private static void ResetXClampValues()
     {
-        UseYClamp = true;
-        SnapKnobX = true;
-        YGuideCount = 4;
         XClampValues.Clear();
         XClampValues.Add(NoteType.Unknown, SingleClampValues);
         XClampValues.Add(NoteType.Tap, TapXClampValues);
@@ -67,6 +47,18 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         XClampValues.Add(NoteType.Effect, SingleClampValues);
         XClampValues.Add(NoteType.Camera, SingleClampValues);
         XClampValues.Add(NoteType.Marker, SingleClampValues);
+    }
+
+    public static bool UseYClamp { get; set; } = true;
+    public static int YGuideCount { get; private set; } = 4;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticSettings()
+    {
+        UseYClamp = true;
+        SnapKnobX = true;
+        YGuideCount = 4;
+        ResetXClampValues();
     }
 
     [Header("Preview (Left) Fields")]
@@ -832,56 +824,26 @@ public sealed partial class ChartPlacementController : MonoBehaviour
 
         if (placementNoteType == NoteType.Speed)
         {
-            if (holder.hasLineSpeedChange)
+            if (!holder.hasLineSpeedChange &&
+                TryPlaceEventNote(holder, prefab, notePosition, NoteType.Speed,
+                    objects => holder.AddSpeedNote(objects),
+                    out GameObject[] speedObjects))
             {
-                return;
+                SelectPlacedEventNote(speedObjects[0]);
             }
-
-            ChartEditHistory.ChartEditTransaction speedTransaction =
-                ChartEditHistory.BeginChange(holder.AbsoluteChartPosition);
-            GameObject[] speedObjects = CreateNoteObjects(
-                prefab, notePosition, NoteHandleType.Left, NoteType.Speed);
-            if (!holder.AddSpeedNote(speedObjects))
-            {
-                DestroyNoteObjects(speedObjects);
-                return;
-            }
-
-            ChartManager.NotifyChartChanged();
-            ChartEditHistory.CommitChange(speedTransaction);
-            SetCurrentTool(ChartToolType.None);
-            selectionController?.SelectNoteObject(speedObjects[0]);
             return;
         }
 
         if (placementNoteType == NoteType.Effect)
         {
-            if (holder.isEffect)
+            // A new Effect has no type yet, so open it for editing right away.
+            if (!holder.isEffect &&
+                TryPlaceEventNote(holder, prefab, notePosition, NoteType.Effect,
+                    holder.AddEffectNote,
+                    out GameObject[] effectObjects))
             {
-                return;
+                SelectPlacedEventNote(effectObjects[0]);
             }
-
-            ChartEditHistory.ChartEditTransaction effectTransaction =
-                ChartEditHistory.BeginChange(holder.AbsoluteChartPosition);
-            GameObject[] effectObjects = CreateNoteObjects(
-                prefab, notePosition, NoteHandleType.Left, NoteType.Effect);
-            if (!holder.AddEffectNote(effectObjects))
-            {
-                DestroyNoteObjects(effectObjects);
-                return;
-            }
-
-            // A visible new note starts unresolved until its user-selected type is applied.
-            // Legacy flags are never guessed into an executable effect.
-            holder.EnsureEffectIdentity();
-            ChartManager.NotifyChartChanged();
-            ChartEditHistory.CommitChange(effectTransaction);
-            // An Effect is intentionally unresolved when first placed. Move
-            // directly into selection/edit mode so the required type and
-            // settings are visible instead of requiring an undocumented Esc
-            // and second click sequence.
-            SetCurrentTool(ChartToolType.None);
-            selectionController?.SelectNoteObject(effectObjects[0]);
             return;
         }
 
@@ -893,27 +855,11 @@ public sealed partial class ChartPlacementController : MonoBehaviour
 
         if (placementNoteType == NoteType.Marker)
         {
-            if (holder.isMarker)
+            if (!holder.isMarker)
             {
-                return;
+                TryPlaceEventNote(holder, prefab, notePosition, NoteType.Marker,
+                    holder.AddMarkerNote, out _);
             }
-
-            ChartEditHistory.ChartEditTransaction markerTransaction =
-                ChartEditHistory.BeginChange(holder.AbsoluteChartPosition);
-            GameObject[] markerObjects = CreateNoteObjects(
-                prefab,
-                notePosition,
-                NoteHandleType.Left,
-                NoteType.Marker);
-
-            if (!holder.AddMarkerNote(markerObjects))
-            {
-                DestroyNoteObjects(markerObjects);
-                return;
-            }
-
-            ChartManager.NotifyChartChanged();
-            ChartEditHistory.CommitChange(markerTransaction);
             return;
         }
 
@@ -963,6 +909,36 @@ public sealed partial class ChartPlacementController : MonoBehaviour
 
         ChartManager.NotifyChartChanged();
         ChartEditHistory.CommitChange(editTransaction);
+    }
+
+    private bool TryPlaceEventNote(
+        ChartHolder holder,
+        GameObject prefab,
+        Vector3 notePosition,
+        NoteType noteType,
+        System.Func<GameObject[], bool> addNote,
+        out GameObject[] noteObjects)
+    {
+        ChartEditHistory.ChartEditTransaction transaction =
+            ChartEditHistory.BeginChange(holder.AbsoluteChartPosition);
+        noteObjects = CreateNoteObjects(
+            prefab, notePosition, NoteHandleType.Left, noteType);
+        if (!addNote(noteObjects))
+        {
+            DestroyNoteObjects(noteObjects);
+            noteObjects = null;
+            return false;
+        }
+
+        ChartManager.NotifyChartChanged();
+        ChartEditHistory.CommitChange(transaction);
+        return true;
+    }
+
+    private void SelectPlacedEventNote(GameObject noteObject)
+    {
+        SetCurrentTool(ChartToolType.None);
+        selectionController?.SelectNoteObject(noteObject);
     }
 
     /// <summary>Tap/Long Tap의 위치, 라인과 손 방향을 수정합니다.</summary>
@@ -2007,101 +1983,22 @@ public sealed partial class ChartPlacementController : MonoBehaviour
                 }
             }
 
-            if (holder.hasLineSpeedChange &&
-                (!holder.TryGetSpeedNote(out GameObject[] existingSpeedObjects) ||
-                 existingSpeedObjects == null))
-            {
-                GameObject speedPrefab = GetNotePrefab(NoteType.Speed);
-                if (speedPrefab)
-                {
-                    GameObject[] speedObjects = CreateNoteObjects(
-                        speedPrefab, new Vector3(0f, holder.WorldY, 0f),
-                        NoteHandleType.Left, NoteType.Speed);
-                    if (!holder.AttachSpeedNoteObjects(speedObjects))
-                    {
-                        DestroyNoteObjects(speedObjects);
-                    }
-                }
-            }
-
-            if (holder.isEffect &&
-                (!holder.TryGetEffectNote(out GameObject[] existingEffectObjects) ||
-                 existingEffectObjects == null))
-            {
-                GameObject effectPrefab = GetNotePrefab(NoteType.Effect);
-                if (effectPrefab)
-                {
-                    GameObject[] effectObjects = CreateNoteObjects(
-                        effectPrefab, new Vector3(0f, holder.WorldY, 0f),
-                        NoteHandleType.Left, NoteType.Effect);
-                    if (!holder.AttachEffectNoteObjects(effectObjects))
-                    {
-                        DestroyNoteObjects(effectObjects);
-                    }
-                }
-            }
-
-            if (holder.isCameraMove &&
-                (!holder.TryGetCameraNote(
-                    out GameObject[] existingCameraObjects) ||
-                 existingCameraObjects == null))
-            {
-                GameObject cameraPrefab = GetNotePrefab(NoteType.Camera);
-
-                if (!cameraPrefab)
-                {
-                    Debug.LogWarning(
-                        "Cannot rebuild Camera Note: prefab is missing.",
-                        this);
-                    continue;
-                }
-
-                Vector3 cameraPosition = new Vector3(
-                    0f,
-                    holder.WorldY,
-                    0f);
-                GameObject[] cameraObjects = CreateNoteObjects(
-                    cameraPrefab,
-                    cameraPosition,
-                    NoteHandleType.Left,
-                    NoteType.Camera);
-
-                if (!holder.AttachCameraNoteObjects(cameraObjects))
-                {
-                    DestroyNoteObjects(cameraObjects);
-                }
-            }
-
-            if (holder.isMarker &&
-                (!holder.TryGetMarkerNote(
-                    out GameObject[] existingMarkerObjects) ||
-                 existingMarkerObjects == null))
-            {
-                GameObject markerPrefab = GetNotePrefab(NoteType.Marker);
-
-                if (!markerPrefab)
-                {
-                    Debug.LogWarning(
-                        "Cannot rebuild Marker: prefab is missing.",
-                        this);
-                    continue;
-                }
-
-                Vector3 markerPosition = new Vector3(
-                    0f,
-                    holder.WorldY,
-                    0f);
-                GameObject[] markerObjects = CreateNoteObjects(
-                    markerPrefab,
-                    markerPosition,
-                    NoteHandleType.Left,
-                    NoteType.Marker);
-
-                if (!holder.AttachMarkerNoteObjects(markerObjects))
-                {
-                    DestroyNoteObjects(markerObjects);
-                }
-            }
+            RebuildEventView(holder, NoteType.Speed,
+                holder.TryGetSpeedNote(out GameObject[] speedObjects) &&
+                speedObjects == null,
+                holder.AttachSpeedNoteObjects);
+            RebuildEventView(holder, NoteType.Effect,
+                holder.TryGetEffectNote(out GameObject[] effectObjects) &&
+                effectObjects == null,
+                holder.AttachEffectNoteObjects);
+            RebuildEventView(holder, NoteType.Camera,
+                holder.TryGetCameraNote(out GameObject[] cameraObjects) &&
+                cameraObjects == null,
+                holder.AttachCameraNoteObjects);
+            RebuildEventView(holder, NoteType.Marker,
+                holder.TryGetMarkerNote(out GameObject[] markerObjects) &&
+                markerObjects == null,
+                holder.AttachMarkerNoteObjects);
         }
 
         for (int line = 1; line <= ChartHolder.MainLineCount; line++)
@@ -2115,6 +2012,37 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         ChartManager.NotifyChartChanged();
     }
 
+    private void RebuildEventView(
+        ChartHolder holder,
+        NoteType noteType,
+        bool needsView,
+        System.Func<GameObject[], bool> attachNoteObjects)
+    {
+        if (!needsView)
+        {
+            return;
+        }
+
+        GameObject prefab = GetNotePrefab(noteType);
+        if (!prefab)
+        {
+            Debug.LogWarning(
+                $"Cannot rebuild {noteType}: prefab is missing.",
+                this);
+            return;
+        }
+
+        GameObject[] noteObjects = CreateNoteObjects(
+            prefab,
+            new Vector3(0f, holder.WorldY, 0f),
+            NoteHandleType.Left,
+            noteType);
+        if (!attachNoteObjects(noteObjects))
+        {
+            DestroyNoteObjects(noteObjects);
+        }
+    }
+
     private GameObject[] CreateNoteObjects(
         GameObject prefab,
         Vector3 notePosition,
@@ -2124,10 +2052,10 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         if (noteType.IsCenter()) return CreateCenterObjects(prefab, notePosition, noteType);
         if (noteType.IsChartEvent())
         {
-            GameObject specialPrefab =
-                GetMakingNotePrefab(noteType) ??
-                chartPreviewIdleNotePrefab ??
-                prefab;
+            // Unity Object는 ??로 "연결 끊긴 참조"를 거르지 못하므로 bool 검사로 고릅니다.
+            GameObject specialPrefab = GetMakingNotePrefab(noteType);
+            if (!specialPrefab) specialPrefab = chartPreviewIdleNotePrefab;
+            if (!specialPrefab) specialPrefab = prefab;
             GameObject specialNote = Instantiate(
                 specialPrefab,
                 specialNoteField,
@@ -2143,7 +2071,8 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         }
 
         // Preview uses editing prefabs; In-Game uses gameplay prefabs.
-        GameObject makingPrefab = GetMakingNotePrefab(noteType) ?? prefab;
+        GameObject makingPrefab = GetMakingNotePrefab(noteType);
+        if (!makingPrefab) makingPrefab = prefab;
         GameObject middleNote = Instantiate(
             makingPrefab, middleNoteField, false);
         middleNote.transform.localPosition = notePosition;
