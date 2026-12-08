@@ -3,6 +3,72 @@
 > 상태: Working Document  
 > 현재 작업과 바로 다음 작업만 기록한다.
 
+## 현황 — 2026-12-08 (기준 `d51cbef`)
+
+> 이 절이 현재 작업 기준이다. 아래 날짜별 절은 당시 기록으로 보존한다.
+> 작업 단위 W1~W10은 [ROADMAP.md의 작업 단위](ROADMAP.md#작업-단위-w1w10--2026-12-08)와 같다.
+
+**제작→출력→Game 플레이→결과 저장 흐름은 코드와 자동 검사 기준으로 이어져 있다.
+지금 막는 것은 기능이 아니라 최신 커밋의 검증 공백, 실제 PC 수동 검수, 기획 결정이다.**
+
+- 최신 커밋 `d51cbef`(2026-12-07, 메시지 `.`)는 179개 파일, +9,622/−1,370줄이다.
+  이 상태 전체에 대한 EditMode 전체 실행·두 제품 빌드 기록은 없다. 마지막 전체 통과는
+  2026-10-11의 EditMode **355/355**다. 그 뒤 테스트가 추가되어 현재 테스트 속성은
+  정적 집계로 491개다.
+- 본문이 가리키는 `Logs/...` 검증 보고서는 저장소에 커밋되지 않았고 마스터 PC의
+  `C:\Projects\remind`에도 없다. 아래 "부분 검증"의 숫자는 MIGRATION.md 기록이며
+  원본 산출물로 다시 확인할 수 없다.
+- Unity 실행(EditMode·PlayMode·빌드·수동 검수)은 마스터 PC에서만 가능하다.
+  **W1(최신 기준선 재확정)은 그 PC에 Unity가 준비될 때까지 보류 중이며 미검증이다.**
+
+### 2026-11-05 ~ 2026-12-07 작업 상태
+
+상태 구분: **부분 검증** = 해당 묶음의 집중 검사만 통과(기록상), **미검증** = 자동·수동
+검사 기록 없음. 어느 항목도 `d51cbef` 전체 기준의 EditMode 전체·제품 빌드·Player
+수동 검수를 거치지 않았으므로 W1 전까지 "완료"로 계산하지 않는다.
+
+| 날짜 | 작업 | 구현 | 검증 상태 | 근거·남은 확인 |
+| --- | --- | --- | --- | --- |
+| 11-05 | InGame Hold의 박스형 `Long_CM` | 반영 후 11-23 Long Box로 대체 | 미검증 | MIGRATION 이전 기록. 판정 상태별 표시 미연결 |
+| 11-13 → 11-17 | Knob 리본: 11-13 편집 필드 한정 → 11-17 In-Game·Game에 공용 `KnobPathView`로 복원 | 반영 | 미검증 | 리본 렌더 순서·Game 화면 외관 확인 필요 |
+| 11-16 | ChartMaker 화면 명칭(Preview=왼쪽 편집, In-Game=오른쪽) | 문서·직렬화 이름 정리 | 해당 없음 | MIGRATION 기록 |
+| 11-17 → 11-22 | ChartMaker Manual Test Play: 추가 로딩 → `TestPlay.unity` 단독 씬 왕복, `ChartMakerTestPlayTransfer`로 편집 상태 보관·복원 | 반영, `Chart` 프로필에 TestPlay 씬 추가 | 부분 검증 | `ManualTestPlaySmoke`(카메라 이미지 비교) 존재. 원본 실행 기록 없음. 실제 키 입력·청음·복귀 후 편집 보존은 W4 |
+| 11-22 | Test Play 복귀 UI 입력 오류(3D TMP raycast, 파괴된 카메라 포인터) 수정 | 반영 | 미검증 | `ChartActionLifetimeTests` 추가. 실행 기록 없음 |
+| 11-23 | Air Value → IG Body 높이(`AirNoteHeight`), Runtime Package `AirValue` 전달 | 반영 | 부분 검증 | 집중 48/48, IG 전용 정정 후 15/15. 기존 패키지는 재Export 전까지 기본값 1 |
+| 11-23 | 좌우 Floor Long 입체 Box(`FloorLong_IG`/`_CM`) | 반영 | 부분 검증 | 관련 EditMode 97/97, Floor Long·Manual 왕복 smoke. 원본 Unity 조작·Player 재빌드 안 함 |
+| 11-23 | 일반 Long Tap 연결 Box 몸체(`Long_IG`/`_CM`, `BoxNote.shader`) | 반영 | 미검증 | `LongCMRibbonTests` 추가. 실행 기록 없음 |
+| 12-07 | 판정 창 `JudgeWindows`·`NoteJudgeWindowProfile`·`JudgeResult`·`HitSoundClip`을 Gameplay → Common으로 이동 | 반영. `JudgementWindows/*.asset` 수치 변화 없음(클래스 식별자만 변경) | 미검증 | Game·Manual Test Play가 같은 에셋 공유. 컴파일·에셋 직렬화 확인은 W1 |
+| 12-07 | 신규 곡 `super_ambulance`(`test`, NotHidden) 카탈로그 등록 | 반영 | 미검증 | Extra만 실제 채보. Easy·Normal·Hard·Chaos는 노트 0개인데 곡이 `test`라 노출될 수 있음(미확인) |
+| 12-07 | `Remind > Music Folder` 곡 폴더 생성 메뉴(`MusicFolderCreator`) | 반영 | 미검증 | MusicContent.md에 사용법 기록 |
+| 12-07 | MusicSelect 곡 목록 위·아래 순환 스크롤과 반복 행 | 반영 | 미검증 | `MusicSelectScrollTests` 추가. 실행 기록 없음 |
+| 12-07 | 기타: `InputSystem_Actions`, `QualitySettings`, Note 프리팹 이름 `_IG` 정리 | 반영 | 미검증 | W1 빌드·스모크에서 함께 확인 |
+
+### 발견한 문서·데이터 불일치
+
+- **판정 창 수치 — 해결(2026-12-08):** 마스터가 코드·에셋 값 `JudgeWindows(40, 80, 130, 175)`를
+  기준으로 확정했다. `RhythmSystem.md` §5를 이 값으로 고쳤다. 이 문서 이전 절의
+  ±50ms/±100ms 표기는 당시 기록이다.
+- **백업 파일 커밋:** `super_ambulance/Extra.rd.bak`(+`.meta`)과 `i/hard.rd.bak`(+`.meta`)이
+  저장소에 있다. ChartMaker 저장(`ChartEffectFileStore`)이 덮어쓰기 직전 버전을
+  `<채보>.rd.bak`으로 남기는 복구용 파일이며, 불러오기 실패 시 `FileToChart`가 읽는다.
+  `super_ambulance/Extra.rd.bak`은 마지막 저장 직전 판이다(revision과 27마디의 4줄만 다름).
+  `i/hard.rd.bak`은 9/29 커밋된 옛 판이다(revision, `level`·`author` 없음, `difficultyId` 있음).
+- **난이도 파일명 대소문자:** MusicContent.md는 `Hard.rd`로 고정하지만
+  `designant/hard.rd`, `designant/rmp/hard.rmp.json`, `i/hard.rd`, `i/rmp/hard.rmp.json`은 소문자다.
+  Windows는 대소문자를 구분하지 않아 동작하지만 Git·다른 OS·도구에서는 위험하다.
+
+### 정리 제안 (마스터 결정 후 별도 작업, 이번 PR은 파일을 건드리지 않음)
+
+1. `.rd.bak` 처리: `Extra.rd`와의 차이를 마스터가 확인한 뒤 필요 없으면 두 `.bak`과
+   `.meta`를 삭제하고 `.gitignore`에 `*.rd.bak`, `*.rd.bak.meta`를 추가한다.
+   `.bak`은 ChartMaker 저장 실패 복구용이므로 로컬에는 남아도 되지만 커밋 대상은 아니다.
+2. 파일명 통일: `hard.rd`/`hard.rmp.json`을 `Hard.rd`/`Hard.rmp.json`으로 바꾼다.
+   Windows에서는 `git mv hard.rd tmp.rd && git mv tmp.rd Hard.rd`처럼 두 단계로 바꾸고
+   `.meta` GUID를 유지한다. 카탈로그·채보 내부 `difficultyId`·테스트의 `i/Hard` 경로를
+   함께 확인하고 W1 기준선 안에서 재검증한다.
+3. `super_ambulance` 빈 난이도 4개: 결정 2(출시 곡·난이도)에 따라 삭제하거나
+   채보 완성 전까지 제외한다. 처리는 W5에서 한다.
+
 ## Game 안내 팝업 — 2026-11-04
 
 - 공용 안내 팝업과 MusicSelect의 Puzzle 조건·잠금·소유권 부족·시작 오류 연결을
@@ -651,35 +717,37 @@ DemoPlay의 테스트 fixture 이동, 이에 따른 프로필·회귀 검사·�
 - 정식 화면 아트와 곡 레벨·채보 제작자 메타데이터가 준비되면 임시 표시를
   교체하고 Game/ChartMaker 빌드에서 화면·입력을 직접 다시 확인한다.
 
-## Next — 작업 순서
+## Next — 작업 순서 (2026-12-08 갱신)
 
-1. **사용자 UI 최종 편집 동결 후 화면과 v2 입문 채보를 검수한다.** 기존 격리본의
-   자동 흐름·binder 통과를 이후 편집된 Result 씬 전체의 검증으로 간주하지 않는다.
-   최종 화면·Player 실행·실입력·청음·첫 사용자 플레이를 확인하고, 모두 v1인 출하
-   패키지 12개와 별개로 중앙 Floor/Knob 입문 채보를 제작·검증한다.
-2. **실제 보상·월드·기억 조각 소비처 한 경로를 완성한다.** 소비처 선택은 사용자 응답을
-   기다린다. 지급 횟수·종료 자격·반올림·상한·월드 대상과 초과량 정책은 미정이다.
-   현재 결과·첫 클리어 조각·해금의 `AttemptId` 중복 방지는 receipt v6로 완료됐다.
-   후속 완료 기준은 경제 정책을 포함한 hash 확장, 기록+보상+월드+해금의 원자 저장,
-   구매 차감+획득의 원자 저장과 저장 실패 복구다. 일반 반복 보상·월드·소비처는 미연결이다.
-3. **조건부 스킬 하나를 검증한다.** 후보는 저체력 시 1회 회복이며 아직 확정되지 않았다.
-   NON은 무능력으로 유지한다. 발동 체력 기준·회복량·Hard에서의 생존 처리는 사용자
-   결정을 기다린다. 재시도·중단과 일반/롱/자동 Miss/Knob 판정에서 발동·소모·정리를
-   검증한다. `GameFlowController`의 시작 트랜잭션·시도 수명은 필요한 분리 경계만
-   검토하며, 책임 추출을 실행한 상태로 기록하지 않는다.
-4. **입문 경험과 대표 히든 연속 도전을 연결한다.** 위 정산·스킬 경계가 안정된 뒤
-   중앙 노트 입문 경험과 A곡 기믹 달성→B곡 전환→해금 저장 한 경로를 연결한다.
-   A/B 게이지·스킬 이월, 재시도 출발점, 기록 인정과 해금 조건을 먼저 정하고,
-   실패·중단·제약 충돌과 저장 복구를 검증한다.
-5. **Player 측정 기기·예산·격리 저장 경로를 확정한다.** v2 순수 Core의 입력·trace
-   기준 기록은 확보했으나 Player 프레임/GC 기준선은 아직 없다. 2026-09-30의
-   2,000노트 전체 재생 66~69ms는 현행 성능 기준이나 개선율로 쓰지 않는다.
-   최신 Player 측정과 탐색 개선 전후 판정·GameRule 결과 동등성을 확인한 뒤
-   계정·업데이트와 출시 수용 검수를 진행한다.
+ID와 완료 기준은 [ROADMAP.md의 작업 단위 W1~W10](ROADMAP.md#작업-단위-w1w10--2026-12-08)을 따른다.
+결정 번호는 같은 절의 기획 결정 표다.
 
-이후의 기능·콘텐츠·레거시 정리·배포 작업은 ROADMAP의 D2~F에서 관리한다.
-구형 `ChartLoader`/`NoteData` 경로는 참조 확인 뒤 정리했다. 남은 `TempLoader`는
-별도 사용 조사 대상이다. 위 계획 작성은 구현·배포·commit/push 실행을 뜻하지 않는다.
+1. **W1 최신 커밋 기준선 재확정 — 보류(마스터 PC에 Unity 준비 대기), 미검증.**
+   `d51cbef` 전체의 EditMode 실패 0, 기존 두 곡 smoke와 `ManualTestPlaySmoke` 통과,
+   `Play`·`Chart` Windows 빌드 성공과 상대 제품 DLL 미포함을 확인하고 결과 보고서를
+   저장소에 커밋한다. 위 표의 "부분 검증/미검증" 항목은 이 결과로 다시 판정한다.
+2. **W2 작업 문서 현행화 — 이 갱신.** W1 결과가 나오면 위 표와 이 목록에 반영한다.
+3. **W9 레거시·전역 상태 조사(코드 변경 없음).** `TempLoader`, `Gameplay/Demo`(실제 곡 선택·흐름 코드 포함),
+   `Test.cs`, static `ChartManager`, `Find` 계열 호출의 사용처와 정리 순서를 보고한다. 정리 실행은 W3·W4 이후.
+4. **W3 Game 실제 사용 검수(B1~B3), W4 ChartMaker 제작 검수(C1~C2) — W1 뒤.**
+   마스터가 체크리스트대로 직접 조작하고, 결함마다 재현 절차를 남긴다. 결함은 하나씩 작은 수정으로 나눈다.
+   이전 Next 1번(최종 화면·Player 실행·실입력·청음·첫 사용자 플레이)을 이어받는다.
+5. **W5 출시 콘텐츠 정리(D3) — 결정 2, W1 뒤.** `super_ambulance` 빈 난이도 4개 처리,
+   제작자 `Unknown` 교체, 출시 채보 전부 검증·출력·Game 재생 통과, v2 중앙 Floor/Knob 입문 채보 1개 이상.
+   위 정리 제안(`.rd.bak`, 파일명 대소문자)도 이 단계 전에 결정한다.
+6. **W6 정산·기억 조각 소비처 한 경로(D2c) — 결정 3·4, W1 뒤.** 이전 Next 2번을 이어받는다.
+   receipt v6의 `AttemptId` 중복 방지는 완료됐다. 재전달·재시도·저장 실패에서 중복 지급과
+   부분 반영 0, 새 저장 버전 이행·복구 회귀가 완료 기준이다.
+7. **W7 조건부 스킬 하나(D2b) — 결정 5, W6 뒤.** 이전 Next 3번을 이어받는다. 후보는
+   저체력 1회 회복이며 수치는 미정이다. W6과 같은 `GameFlowController`를 수정하므로 순서대로 진행한다.
+8. **W8 Player 성능 기준선(E2a) — 결정 6, W1 뒤.** 이전 Next 5번을 이어받는다.
+   2,000노트 순수 Core 66~69ms는 Player 프레임 기준이 아니다.
+9. **W10 연속 도전·히든곡 한 경로 — 결정 7에서 첫 출시에 넣기로 한 경우만, W6·W7 뒤.**
+   이전 Next 4번을 이어받는다.
+
+이전 Next(2026-11-04 이전 작성)의 1~5번은 위 W3·W4, W6, W7, W10, W8로 옮겼다.
+계정·업데이트·출시 수용 검수는 ROADMAP의 E3·F에서 관리한다.
+남은 `TempLoader`는 W9 조사 대상이다. 위 계획 작성은 구현·배포·commit/push 실행을 뜻하지 않는다.
 
 ## Notes
 
