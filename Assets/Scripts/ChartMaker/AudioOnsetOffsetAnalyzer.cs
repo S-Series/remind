@@ -457,7 +457,7 @@ public static class AudioOnsetOffsetAnalyzer
     {
         List<double> result = new List<double>();
 
-        if (chartHolders == null || !IsFinite(bpm) || bpm <= 0d)
+        if (chartHolders == null || !double.IsFinite(bpm) || bpm <= 0d)
         {
             return result;
         }
@@ -829,10 +829,5 @@ public static class AudioOnsetOffsetAnalyzer
         }
 
         return Median(deviations);
-    }
-
-    private static bool IsFinite(double value)
-    {
-        return !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }

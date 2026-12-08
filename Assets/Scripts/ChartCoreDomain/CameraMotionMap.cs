@@ -78,16 +78,16 @@ namespace REmind.Charting
                 CameraMotionPoint point = sourcePoints[i];
 
                 if (point.Position < 0 ||
-                    !IsFinite(point.TimeMs) ||
-                    !IsFinite(point.FloorPosition) ||
-                    !IsFinite(point.OffsetX) ||
+                    !double.IsFinite(point.TimeMs) ||
+                    !double.IsFinite(point.FloorPosition) ||
+                    !double.IsFinite(point.OffsetX) ||
                     !Enum.IsDefined(
                         typeof(ChartCameraSpinDirection),
                         point.SpinDirection) ||
-                    !IsFinite(point.SpinDurationMs) ||
+                    !double.IsFinite(point.SpinDurationMs) ||
                     point.SpinDurationMs <= 0d ||
                     point.EndPosition.HasValue != point.EndTimeMs.HasValue ||
-                    (point.EndTimeMs.HasValue && (!IsFinite(point.EndTimeMs.Value) ||
+                    (point.EndTimeMs.HasValue && (!double.IsFinite(point.EndTimeMs.Value) ||
                         point.EndTimeMs.Value <= point.TimeMs || point.EndPosition.Value <= point.Position)) ||
                     (i > 0 && point.TimeMs <= points[i - 1].TimeMs))
                 {
@@ -106,7 +106,7 @@ namespace REmind.Charting
 
         public CameraMotionState EvaluateAtTime(double chartTimeMs)
         {
-            if (!IsFinite(chartTimeMs))
+            if (!double.IsFinite(chartTimeMs))
             {
                 throw new ArgumentOutOfRangeException(nameof(chartTimeMs));
             }
@@ -178,11 +178,6 @@ namespace REmind.Charting
             }
 
             return low - 1;
-        }
-
-        private static bool IsFinite(double value)
-        {
-            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
     }
 
@@ -280,10 +275,10 @@ namespace REmind.Charting
                 ScratchCameraTiltPoint point = sourcePoints[i];
 
                 if (point.Position < 0 ||
-                    !IsFinite(point.TimeMs) ||
-                    !IsFinite(point.TargetDegrees) ||
+                    !double.IsFinite(point.TimeMs) ||
+                    !double.IsFinite(point.TargetDegrees) ||
                     Math.Abs(point.TargetDegrees) > PeakTiltDegrees ||
-                    !IsFinite(point.DurationMs) ||
+                    !double.IsFinite(point.DurationMs) ||
                     point.DurationMs <= 0d ||
                     (i > 0 && point.TimeMs < points[i - 1].TimeMs))
                 {
@@ -306,14 +301,14 @@ namespace REmind.Charting
 
                 if (point.StartPosition < 0 ||
                     point.EndPosition <= point.StartPosition ||
-                    !IsFinite(point.StartTimeMs) ||
-                    !IsFinite(point.EndTimeMs) ||
+                    !double.IsFinite(point.StartTimeMs) ||
+                    !double.IsFinite(point.EndTimeMs) ||
                     point.EndTimeMs <= point.StartTimeMs ||
-                    !IsFinite(point.TargetDegrees) ||
+                    !double.IsFinite(point.TargetDegrees) ||
                     Math.Abs(point.TargetDegrees) > PeakTiltDegrees ||
-                    !IsFinite(point.AttackDurationMs) ||
+                    !double.IsFinite(point.AttackDurationMs) ||
                     point.AttackDurationMs <= 0d ||
-                    !IsFinite(point.ReleaseDurationMs) ||
+                    !double.IsFinite(point.ReleaseDurationMs) ||
                     point.ReleaseDurationMs <= 0d ||
                     (i > 0 && point.StartTimeMs <
                         holdPoints[i - 1].StartTimeMs))
@@ -337,7 +332,7 @@ namespace REmind.Charting
 
         public double EvaluateAtTime(double chartTimeMs)
         {
-            if (!IsFinite(chartTimeMs))
+            if (!double.IsFinite(chartTimeMs))
             {
                 throw new ArgumentOutOfRangeException(nameof(chartTimeMs));
             }
@@ -440,11 +435,6 @@ namespace REmind.Charting
         {
             return point.SmoothAttack ? ChartEasing.SmoothStep01(progress)
                 : Math.Max(0d, Math.Min(1d, progress));
-        }
-
-        private static bool IsFinite(double value)
-        {
-            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
     }
 

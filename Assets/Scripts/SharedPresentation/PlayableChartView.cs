@@ -58,7 +58,7 @@ namespace REmind.Presentation
                             noteObject.transform, false);
                         marker.name = point.Kind.ToString();
                         marker.transform.localPosition = new Vector3(
-                            LaneX(note.Lane) + LineOffset(point.TimeMs), (float)point.FloorPosition,
+                            NoteFieldLayout.LaneX(note.Lane) + LineOffset(point.TimeMs), (float)point.FloorPosition,
                             note.Lane >= 4 && note.Lane < 8 ? -2f : 0f);
                         Vector3 markerScale = marker.transform.localScale;
                         markerScale.y /= (float)speedMultiplier;
@@ -74,7 +74,7 @@ namespace REmind.Presentation
                             noteObject.transform, false);
                         ribbon.name = $"Segment {segmentIndex + 1}";
                         ribbon.transform.localPosition = new Vector3(
-                            LaneX(note.Lane),
+                            NoteFieldLayout.LaneX(note.Lane),
                             (float)((start.FloorPosition +
                                 end.FloorPosition) * 0.5d),
                             note.Lane >= 4 && note.Lane < 8 ? -2f : 0f);
@@ -173,7 +173,7 @@ namespace REmind.Presentation
         {
             if (chart.KnobPaths.Count == 0 || !ribbon.TryGetComponent(out NoteLength length)) return false;
             float startX = LineOffset(start.TimeMs);
-            ribbon.transform.localPosition = new Vector3(LaneX(lane) + startX, (float)start.FloorPosition,
+            ribbon.transform.localPosition = new Vector3(NoteFieldLayout.LaneX(lane) + startX, (float)start.FloorPosition,
                 ribbon.transform.localPosition.z);
             SpriteRenderer sprite = ribbon.GetComponentInChildren<SpriteRenderer>();
             float halfWidth = sprite ? sprite.size.x * 0.5f : length.DefaultHalfWidth;
@@ -202,7 +202,7 @@ namespace REmind.Presentation
             if (BendLongRibbon(ribbon, start, end, lane)) return true;
 
             ribbon.transform.localPosition = new Vector3(
-                LaneX(lane), (float)start.FloorPosition,
+                NoteFieldLayout.LaneX(lane), (float)start.FloorPosition,
                 ribbon.transform.localPosition.z);
             length.SetStraightLength(
                 (float)Math.Abs(end.FloorPosition - start.FloorPosition));
@@ -254,7 +254,5 @@ namespace REmind.Presentation
             foreach (var source in hiddenLineSources) if (source.Key) source.Key.enabled = source.Value;
             hiddenLineSources.Clear();
         }
-
-        private static float LaneX(int lane) => NoteFieldLayout.LaneX(lane);
     }
 }

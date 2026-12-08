@@ -518,7 +518,7 @@ namespace REmind.Charting
                 if (cameraEvent.EndPosition.HasValue && cameraEvent.IsLegacyReference)
                     issues.Add(new CompileIssue("CAMERA_EVENT_LEGACY_RANGE", "Legacy Camera reference cannot also have an explicit end."));
 
-                if (!IsFinite(cameraEvent.OffsetX))
+                if (!double.IsFinite(cameraEvent.OffsetX))
                 {
                     issues.Add(new CompileIssue(
                         "CAMERA_EVENT_OFFSET",
@@ -1063,35 +1063,7 @@ namespace REmind.Charting
             {
                 for (int pointIndex = 0; pointIndex < note.Points.Count; pointIndex++)
                 {
-                    ChartNotePoint point = note.Points[pointIndex];
-                    bool isLast = pointIndex == note.Points.Count - 1;
-                    if (point == null ||
-                        point.Position < note.StartPosition ||
-                        (pointIndex > 0 && (point.Position < note.Points[pointIndex - 1].Position ||
-                            (point.Position == note.Points[pointIndex - 1].Position &&
-                             (note.Kind != ChartNoteKind.Knob ||
-                              point.KnobInterpolation != ChartKnobInterpolation.Step ||
-                              point.KnobX == note.Points[pointIndex - 1].KnobX ||
-                              (pointIndex > 1 && point.Position == note.Points[pointIndex - 2].Position))))) ||
-                        (isLong && (isLast
-                            ? point.Kind != ChartNotePointKind.End ||
-                              point.Position != note.EndPosition
-                            : pointIndex > 0 && point.Kind != ChartNotePointKind.Mid)) ||
-                        !Enum.IsDefined(typeof(ChartScratchMotionKind), point.Motion) ||
-                        point.MoveAmount < 0 ||
-                        point.MoveAmount > ChartScratchMotionLimits.MaximumMoveAmount ||
-                        (note.Kind != ChartNoteKind.Scratch &&
-                         note.Kind != ChartNoteKind.LongScratch &&
-                         (point.Motion != ChartScratchMotionKind.None ||
-                          point.MoveAmount != 0)) ||
-                        double.IsNaN(point.KnobX) || double.IsInfinity(point.KnobX) ||
-                        point.KnobX < -1d || point.KnobX > 1d ||
-                        !Enum.IsDefined(typeof(ChartKnobDirection), point.KnobDirection) ||
-                        !Enum.IsDefined(typeof(ChartKnobInterpolation), point.KnobInterpolation) ||
-                        (pointIndex == 0 && point.KnobInterpolation != ChartKnobInterpolation.Linear) ||
-                        (note.Kind != ChartNoteKind.Knob &&
-                         (point.KnobX != 0d || point.KnobDirection != ChartKnobDirection.None ||
-                          point.KnobInterpolation != ChartKnobInterpolation.Linear)))
+                    if (!IsValidPoint(note, pointIndex, isLong))
                     {
                         issues.Add(new CompileIssue("NOTE_POINTS",
                             $"Note '{note.Id}' has an invalid point at index {pointIndex}."));
@@ -1124,6 +1096,61 @@ namespace REmind.Charting
             }
 
             return valid;
+        }
+
+        private static bool IsValidPoint(ChartDocumentNote note, int pointIndex, bool isLong)
+        {
+            ChartNotePoint point = note.Points[pointIndex];
+            if (point == null || point.Position < note.StartPosition)
+                return false;
+            if (pointIndex > 0 && !IsValidPointOrder(note, pointIndex))
+                return false;
+
+            // Long notes end with an End point at EndPosition; points in between are Mid.
+            bool isLast = pointIndex == note.Points.Count - 1;
+            if (isLong && (isLast
+                    ? point.Kind != ChartNotePointKind.End ||
+                      point.Position != note.EndPosition
+                    : pointIndex > 0 && point.Kind != ChartNotePointKind.Mid))
+                return false;
+
+            // Scratch motion is only allowed on scratch notes.
+            bool isScratch = note.Kind == ChartNoteKind.Scratch ||
+                note.Kind == ChartNoteKind.LongScratch;
+            if (!Enum.IsDefined(typeof(ChartScratchMotionKind), point.Motion) ||
+                point.MoveAmount < 0 ||
+                point.MoveAmount > ChartScratchMotionLimits.MaximumMoveAmount ||
+                (!isScratch && (point.Motion != ChartScratchMotionKind.None ||
+                                point.MoveAmount != 0)))
+                return false;
+
+            // Knob fields must be in range, and stay at defaults on non-Knob notes.
+            if (!double.IsFinite(point.KnobX) ||
+                point.KnobX < -1d || point.KnobX > 1d ||
+                !Enum.IsDefined(typeof(ChartKnobDirection), point.KnobDirection) ||
+                !Enum.IsDefined(typeof(ChartKnobInterpolation), point.KnobInterpolation) ||
+                (pointIndex == 0 && point.KnobInterpolation != ChartKnobInterpolation.Linear))
+                return false;
+            return note.Kind == ChartNoteKind.Knob ||
+                (point.KnobX == 0d &&
+                 point.KnobDirection == ChartKnobDirection.None &&
+                 point.KnobInterpolation == ChartKnobInterpolation.Linear);
+        }
+
+        // Positions never go backwards. A repeated position is allowed only once,
+        // as a Knob Step jump to a different X.
+        private static bool IsValidPointOrder(ChartDocumentNote note, int pointIndex)
+        {
+            ChartNotePoint point = note.Points[pointIndex];
+            ChartNotePoint previous = note.Points[pointIndex - 1];
+            if (point.Position < previous.Position)
+                return false;
+            if (point.Position != previous.Position)
+                return true;
+            return note.Kind == ChartNoteKind.Knob &&
+                point.KnobInterpolation == ChartKnobInterpolation.Step &&
+                point.KnobX != previous.KnobX &&
+                !(pointIndex > 1 && point.Position == note.Points[pointIndex - 2].Position);
         }
 
         private static bool IsLong(ChartNoteKind kind)
@@ -1197,11 +1224,6 @@ namespace REmind.Charting
             return !double.IsNaN(value) &&
                 !double.IsInfinity(value) &&
                 value > 0d;
-        }
-
-        private static bool IsFinite(double value)
-        {
-            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
     }
 }

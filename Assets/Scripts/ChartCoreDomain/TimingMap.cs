@@ -46,7 +46,7 @@ namespace REmind.Charting
                     nameof(sourcePoints));
             }
 
-            if (!IsFinite(positionUnitsPerBeat) || positionUnitsPerBeat <= 0d)
+            if (!double.IsFinite(positionUnitsPerBeat) || positionUnitsPerBeat <= 0d)
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(positionUnitsPerBeat));
@@ -59,9 +59,9 @@ namespace REmind.Charting
             {
                 TimingPoint point = sourcePoints[i];
 
-                if (!IsFinite(point.StartTimeMs) ||
-                    !IsFinite(point.StartPosition) ||
-                    !IsFinite(point.Bpm) ||
+                if (!double.IsFinite(point.StartTimeMs) ||
+                    !double.IsFinite(point.StartPosition) ||
+                    !double.IsFinite(point.Bpm) ||
                     point.Bpm <= 0d ||
                     (i > 0 &&
                      (point.StartTimeMs <= points[i - 1].StartTimeMs ||
@@ -83,7 +83,7 @@ namespace REmind.Charting
 
         public double TimeAtPosition(double position)
         {
-            if (!IsFinite(position))
+            if (!double.IsFinite(position))
             {
                 throw new ArgumentOutOfRangeException(nameof(position));
             }
@@ -98,7 +98,7 @@ namespace REmind.Charting
 
         public double PositionAtTime(double chartTimeMs)
         {
-            if (!IsFinite(chartTimeMs))
+            if (!double.IsFinite(chartTimeMs))
             {
                 throw new ArgumentOutOfRangeException(nameof(chartTimeMs));
             }
@@ -113,7 +113,7 @@ namespace REmind.Charting
 
         public TimingPoint GetPointAtTime(double chartTimeMs)
         {
-            if (!IsFinite(chartTimeMs))
+            if (!double.IsFinite(chartTimeMs))
             {
                 throw new ArgumentOutOfRangeException(nameof(chartTimeMs));
             }
@@ -123,7 +123,7 @@ namespace REmind.Charting
 
         public TimingPoint GetPointAtPosition(double position)
         {
-            if (!IsFinite(position))
+            if (!double.IsFinite(position))
             {
                 throw new ArgumentOutOfRangeException(nameof(position));
             }
@@ -200,26 +200,21 @@ namespace REmind.Charting
             double bpm,
             double positionUnitsPerBeat)
         {
-            if (!IsFinite(value))
+            if (!double.IsFinite(value))
             {
                 throw new ArgumentOutOfRangeException(nameof(value));
             }
 
-            if (!IsFinite(bpm) || bpm <= 0d)
+            if (!double.IsFinite(bpm) || bpm <= 0d)
             {
                 throw new ArgumentOutOfRangeException(nameof(bpm));
             }
 
-            if (!IsFinite(positionUnitsPerBeat) || positionUnitsPerBeat <= 0d)
+            if (!double.IsFinite(positionUnitsPerBeat) || positionUnitsPerBeat <= 0d)
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(positionUnitsPerBeat));
             }
-        }
-
-        private static bool IsFinite(double value)
-        {
-            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
     }
 
@@ -275,12 +270,12 @@ namespace REmind.Charting
             {
                 ScrollPoint point = sourcePoints[i];
 
-                if (!IsFinite(point.StartTimeMs) ||
-                    !IsFinite(point.StartFloorPosition) ||
-                    !IsFinite(point.Bpm) ||
+                if (!double.IsFinite(point.StartTimeMs) ||
+                    !double.IsFinite(point.StartFloorPosition) ||
+                    !double.IsFinite(point.Bpm) ||
                     point.Bpm <= 0d ||
-                    !IsFinite(point.LineSpeed) ||
-                    !IsFinite(point.FloorUnitsPerMillisecond) ||
+                    !double.IsFinite(point.LineSpeed) ||
+                    !double.IsFinite(point.FloorUnitsPerMillisecond) ||
                     (i > 0 &&
                      point.StartTimeMs <= points[i - 1].StartTimeMs))
                 {
@@ -300,7 +295,7 @@ namespace REmind.Charting
 
         public double FloorPositionAtTime(double chartTimeMs)
         {
-            if (!IsFinite(chartTimeMs))
+            if (!double.IsFinite(chartTimeMs))
             {
                 throw new ArgumentOutOfRangeException(nameof(chartTimeMs));
             }
@@ -319,7 +314,7 @@ namespace REmind.Charting
 
         public ScrollPoint GetPointAtTime(double chartTimeMs)
         {
-            if (!IsFinite(chartTimeMs))
+            if (!double.IsFinite(chartTimeMs))
             {
                 throw new ArgumentOutOfRangeException(nameof(chartTimeMs));
             }
@@ -347,11 +342,6 @@ namespace REmind.Charting
             }
 
             return Math.Max(0, low - 1);
-        }
-
-        private static bool IsFinite(double value)
-        {
-            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
     }
 }

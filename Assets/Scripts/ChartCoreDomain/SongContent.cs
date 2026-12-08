@@ -127,15 +127,15 @@ namespace REmind.Charting
             RequireText(source.Title, "title");
             RequireText(source.Artist, "artist");
             double musicVolumeMultiplier = source.MusicVolumeMultiplier ?? 1d;
-            if (!IsFinite(musicVolumeMultiplier) ||
+            if (!double.IsFinite(musicVolumeMultiplier) ||
                 musicVolumeMultiplier < 0d || musicVolumeMultiplier > 2d)
                 throw new FormatException("musicVolumeMultiplier must be between 0 and 2.");
             if (source.SongSeason < 0)
                 throw new FormatException("songSeason cannot be negative.");
             ValidateFileName(source.AudioFile ?? DefaultAudioFile, "audioFile");
             ValidateFileName(source.JacketFile ?? DefaultJacketFile, "jacketFile");
-            if (!IsFinite(source.PreviewStartMs) || source.PreviewStartMs < 0 ||
-                !IsFinite(source.PreviewDurationMs) || source.PreviewDurationMs <= 0)
+            if (!double.IsFinite(source.PreviewStartMs) || source.PreviewStartMs < 0 ||
+                !double.IsFinite(source.PreviewDurationMs) || source.PreviewDurationMs <= 0)
                 throw new FormatException("Preview start and duration must be valid milliseconds.");
             if (source.Charts != null)
                 throw new FormatException("charts belongs in the fixed .rd files, not data.json.");
@@ -197,8 +197,6 @@ namespace REmind.Charting
             if (string.IsNullOrWhiteSpace(value))
                 throw new FormatException(name + " is required.");
         }
-
-        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
     }
 
     [DataContract]

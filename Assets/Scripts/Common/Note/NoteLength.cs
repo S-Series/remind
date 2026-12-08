@@ -203,8 +203,8 @@ public sealed class NoteLength : MonoBehaviour
         float startY = ribbonPoints[0].y;
         float endY = ribbonPoints[ribbonPoints.Length - 1].y;
 
-        if (!IsFinite(startY) ||
-            !IsFinite(endY) ||
+        if (!float.IsFinite(startY) ||
+            !float.IsFinite(endY) ||
             Mathf.Abs(endY - startY) <= Mathf.Epsilon)
         {
             return false;
@@ -214,9 +214,9 @@ public sealed class NoteLength : MonoBehaviour
         {
             RibbonPoint point = ribbonPoints[i];
 
-            if (!IsFinite(point.x1) ||
-                !IsFinite(point.x2) ||
-                !IsFinite(point.y))
+            if (!float.IsFinite(point.x1) ||
+                !float.IsFinite(point.x2) ||
+                !float.IsFinite(point.y))
             {
                 return false;
             }
@@ -494,11 +494,6 @@ public sealed class NoteLength : MonoBehaviour
                 ribbonColliderEnabled &&
                 currentLength > Mathf.Epsilon;
         }
-    }
-
-    private static bool IsFinite(float value)
-    {
-        return !float.IsNaN(value) && !float.IsInfinity(value);
     }
 
     private static RibbonPoint[] ClonePoints(RibbonPoint[] points)

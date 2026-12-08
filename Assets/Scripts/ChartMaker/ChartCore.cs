@@ -406,7 +406,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
             return;
         }
 
-        if (!IsFinite(value) || value <= 0d)
+        if (!double.IsFinite(value) || value <= 0d)
         {
             Debug.LogWarning($"BPM must be greater than zero: {value}", this);
             return;
@@ -467,7 +467,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
 
     private static double NormalizeTestMs(double value)
     {
-        return IsFinite(value) ? Math.Max(0d, value) : 0d;
+        return double.IsFinite(value) ? Math.Max(0d, value) : 0d;
     }
 
     private IEnumerator LoadAudioFileRoutine(
@@ -750,12 +750,12 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
 
     private static double NormalizeBpm(double value)
     {
-        return IsFinite(value) && value > 0d ? value : 120d;
+        return double.IsFinite(value) && value > 0d ? value : 120d;
     }
 
     private static double NormalizeCorrectionMs(double value)
     {
-        return IsFinite(value) ? value : 0d;
+        return double.IsFinite(value) ? value : 0d;
     }
 
     private static bool TryParseNumber(string input, out double value)
@@ -766,10 +766,5 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
                    CultureInfo.InvariantCulture,
                    out value) ||
                double.TryParse(input, out value);
-    }
-
-    private static bool IsFinite(double value)
-    {
-        return !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }

@@ -10,12 +10,12 @@ namespace REmind.Charting
     {
         public DspSongClock(double originDspTime, double originSongTimeMs)
         {
-            if (!IsFinite(originDspTime))
+            if (!double.IsFinite(originDspTime))
             {
                 throw new ArgumentOutOfRangeException(nameof(originDspTime));
             }
 
-            if (!IsFinite(originSongTimeMs))
+            if (!double.IsFinite(originSongTimeMs))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(originSongTimeMs));
@@ -30,7 +30,7 @@ namespace REmind.Charting
 
         public double SongTimeMsAt(double dspTime)
         {
-            if (!IsFinite(dspTime))
+            if (!double.IsFinite(dspTime))
             {
                 throw new ArgumentOutOfRangeException(nameof(dspTime));
             }
@@ -41,18 +41,13 @@ namespace REmind.Charting
 
         public double DspTimeAt(double songTimeMs)
         {
-            if (!IsFinite(songTimeMs))
+            if (!double.IsFinite(songTimeMs))
             {
                 throw new ArgumentOutOfRangeException(nameof(songTimeMs));
             }
 
             return OriginDspTime +
                 (songTimeMs - OriginSongTimeMs) / 1000d;
-        }
-
-        private static bool IsFinite(double value)
-        {
-            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
     }
 }
