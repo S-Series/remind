@@ -116,8 +116,9 @@ namespace REmind.ChartMaker.Tests
                 region.size = new Vector2(30f, 200f);
                 ChartAction action = actionObject.AddComponent<ChartAction>();
                 Set(action, "inputCamera", camera);
-                Set(action, "chartCollider", region);
                 actionObject.SetActive(true);
+                // Edit Mode does not call Awake, which caches the input area from the collider.
+                Invoke(action, "Awake");
                 bool hit = false;
                 action.DragStarted += (_, normalized, correction) => hit = f.Selection.TrySelectAt(normalized, correction);
                 Type eventType = Type.GetType("UnityEngine.EventSystems.PointerEventData, UnityEngine.UI", true);
