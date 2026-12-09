@@ -53,9 +53,7 @@ public sealed class ChartBpmDisplay : MonoBehaviour
 
         if (!chartCore)
         {
-            chartCore = ChartCore.Instance != null
-                ? ChartCore.Instance
-                : FindFirstObjectByType<ChartCore>();
+            chartCore = ChartCore.Instance;
         }
     }
 

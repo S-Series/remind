@@ -146,46 +146,16 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
 
     private void ResolveDependencies()
     {
-        if (!inputRouter)
-        {
-            inputRouter = FindFirstObjectByType<ChartMakerInputRouter>();
-        }
-
-        if (!chartToFile)
-        {
-            chartToFile = FindFirstObjectByType<ChartToFile>();
-        }
-
-        if (!fileToChart)
-        {
-            fileToChart = FindFirstObjectByType<FileToChart>();
-        }
-
-        if (!selectionController)
-        {
-            selectionController =
-                FindFirstObjectByType<ChartNoteSelectionController>();
-        }
-
-        if (!placementController)
-        {
-            placementController =
-                FindFirstObjectByType<ChartPlacementController>();
-        }
-
-        if (!guideGenerate)
-        {
-            guideGenerate = FindFirstObjectByType<GuideGenerate>();
-        }
-
-        if (!chartCore)
-        {
-            chartCore = FindFirstObjectByType<ChartCore>();
-        }
-
+        // File and edit systems are Inspector references on this menu; it is the
+        // owner that hands them to the components it drives.
         if (!noteEditPopup)
         {
             noteEditPopup = GetComponent<ChartNoteEditPopupController>();
+        }
+
+        if (chartToFile)
+        {
+            chartToFile.SetPlacementController(placementController);
         }
     }
 
@@ -304,7 +274,12 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         noteEditPopup?.Initialize(
             RootVisualElement,
             selectionController,
-            placementController);
+            placementController,
+            fileToChart);
+        if (inputRouter)
+        {
+            inputRouter.SetTextInputRoot(RootVisualElement);
+        }
         HideMenus();
         HideUnsavedChangesDialog();
         SetEditingEnabled(!chartCore || !chartCore.IsTestPlaying);

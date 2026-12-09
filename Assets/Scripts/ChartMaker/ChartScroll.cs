@@ -106,6 +106,7 @@ public sealed class ChartScroll : MonoBehaviour
         : 0f;
     public float PreviewHighSpeedScale => previewHighSpeedScale;
     public float VerticalZoom => verticalZoom;
+    internal ChartPreviewFloorRenderer PreviewFloorRenderer => previewFloorRenderer;
 
     internal void RestoreEditorView(float zoom, Vector2 position)
     {
@@ -704,13 +705,9 @@ public sealed class ChartScroll : MonoBehaviour
 
         if (!guideGenerate)
         {
-            guideGenerate = FindFirstObjectByType<GuideGenerate>();
-        }
-
-        if (!previewFloorRenderer)
-        {
-            previewFloorRenderer =
-                FindFirstObjectByType<ChartPreviewFloorRenderer>();
+            // Awake order on the shared Timeline object is not guaranteed, so
+            // GuideGenerate may not have registered its Instance yet.
+            guideGenerate = GetComponent<GuideGenerate>();
         }
 
         if (!scrollCameraTransform || !scrollTrans.parent)

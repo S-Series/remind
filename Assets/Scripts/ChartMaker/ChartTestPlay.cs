@@ -82,20 +82,9 @@ public sealed class ChartTestPlay : MonoBehaviour
             return;
         }
 
-        if (!chartScroll)
-        {
-            chartScroll = FindFirstObjectByType<ChartScroll>();
-        }
-
         if (!hitSource)
         {
             hitSource = GetComponent<AudioSource>();
-        }
-
-        if (!laneHitEffectPlayer)
-        {
-            laneHitEffectPlayer =
-                FindFirstObjectByType<LaneHitEffectPlayer>();
         }
 
         if (!chartScroll)
@@ -109,8 +98,8 @@ public sealed class ChartTestPlay : MonoBehaviour
 
         if (!previewFloorRenderer)
         {
-            previewFloorRenderer =
-                FindFirstObjectByType<ChartPreviewFloorRenderer>();
+            // Test Play renders on the same floor as the editor view.
+            previewFloorRenderer = chartScroll.PreviewFloorRenderer;
         }
 
         ResolveSelectionController();
@@ -376,10 +365,11 @@ public sealed class ChartTestPlay : MonoBehaviour
 
     private void ResolveSelectionController()
     {
-        if (!selectionController)
+        // Selection lives beside the placement controller it drives.
+        if (!selectionController && placementController)
         {
             selectionController =
-                FindFirstObjectByType<ChartNoteSelectionController>();
+                placementController.GetComponent<ChartNoteSelectionController>();
         }
     }
 

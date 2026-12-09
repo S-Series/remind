@@ -82,7 +82,6 @@ public sealed class ChartToFile : MonoBehaviour
         }
 
         ResolveChartCore();
-        ResolvePlacementController();
         MarkCurrentStateAsSaved();
     }
 
@@ -309,18 +308,16 @@ public sealed class ChartToFile : MonoBehaviour
     {
         if (!chartCore)
         {
-            chartCore = ChartCore.Instance != null
-                ? ChartCore.Instance
-                : FindFirstObjectByType<ChartCore>();
+            chartCore = ChartCore.Instance;
         }
     }
 
-    private void ResolvePlacementController()
+    /// <summary>Lets the owning menu supply the view rebuilt after save normalization.</summary>
+    internal void SetPlacementController(ChartPlacementController controller)
     {
         if (!placementController)
         {
-            placementController =
-                FindFirstObjectByType<ChartPlacementController>();
+            placementController = controller;
         }
     }
 
@@ -335,7 +332,6 @@ public sealed class ChartToFile : MonoBehaviour
 
         plan.Apply();
         ChartEditHistory.CommitChange(editTransaction);
-        ResolvePlacementController();
 
         if (placementController)
         {

@@ -66,6 +66,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
     private InputAction openFileAction;
     private bool isBound;
     private bool editingEnabled = true;
+    private VisualElement textInputRoot;
 
     public event Action<ChartToolType> ToolSelected;
     public event Action<ChartToolShortcut> ToolShortcutRequested;
@@ -108,6 +109,15 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
     private void OnDestroy()
     {
         UnbindActions();
+    }
+
+    /// <summary>
+    /// UI Toolkit 문서의 루트를 등록합니다. 이 패널의 TextField에 포커스가 있으면
+    /// 단축키를 막습니다. ChartMaker의 UI Toolkit 문서는 상단 메뉴 하나뿐입니다.
+    /// </summary>
+    public void SetTextInputRoot(VisualElement root)
+    {
+        textInputRoot = root;
     }
 
     /// <summary>ChartMaker 단축키 입력을 활성화하거나 비활성화합니다.</summary>
@@ -466,7 +476,7 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
         }
     }
 
-    private static bool IsEditingText()
+    private bool IsEditingText()
     {
         if (PopupContext.HasOpenPopup)
         {
@@ -482,26 +492,14 @@ public sealed class ChartMakerInputRouter : MonoBehaviour
             return true;
         }
 
-        UIDocument[] documents = FindObjectsByType<UIDocument>(
-            FindObjectsInactive.Exclude,
-            FindObjectsSortMode.None);
+        VisualElement focusedElement = textInputRoot?
+            .panel?.focusController?.focusedElement as VisualElement;
 
-        for (int i = 0; i < documents.Length; i++)
-        {
-            VisualElement focusedElement = documents[i].rootVisualElement?
-                .panel?.focusController?.focusedElement as VisualElement;
-
-            if (focusedElement is TextField ||
-                focusedElement?.GetFirstAncestorOfType<TextField>() != null)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return focusedElement is TextField ||
+            focusedElement?.GetFirstAncestorOfType<TextField>() != null;
     }
 
-    private static void ClearTextSelection()
+    private void ClearTextSelection()
     {
         if (IsEditingText())
         {
