@@ -246,9 +246,11 @@ Test Play를 시작해도 저장 파일과 동일한 결과를 사용한다.
 ### 18.1 이전 형식 읽기 호환
 
 ChartMaker의 파일 열기와 최근 파일 복원은 `.rd` 확장자만 허용한다. `.json`과 `.txt`는
-선택창에 표시하지 않으며 경로가 직접 전달되어도 로드 전에 차단한다. 포맷 변환을 위한
-기존 compact JSON v8/v7, JSON 객체형 v6, Native v1~v6, 구버전 병렬 배열 파서는 내부
-호환 코드로만 유지한다.
+선택창에 표시하지 않으며 경로가 직접 전달되어도 로드 전에 차단한다. ChartMaker는
+`REmindChart` JSON 형식 버전 1~3만 읽는다. compact JSON v8(별도
+`effect.{musicId}.{difficultyId}.json` 짝 파일)/v7, JSON 객체형 v6, 구버전 병렬 배열,
+Native 텍스트 파일 리더는 2026-12-08~09에 삭제했다. 아래 Native 행 형식은 v1 `notes`
+행과 내부 검증에서 계속 쓰인다.
 
 ```text
 #REmindChart|6

@@ -9,7 +9,8 @@
 [EffectGimmickGuide.md](EffectGimmickGuide.md)를 따른다.
 
 - 제작 형식은 `REmindChart` 형식 버전 1의 단일 `.rd`다. Effect 파라미터는
-  `eventDictionary[].parameters`에 있다. 별도 sidecar는 이전 형식 호환/회귀 범위다.
+  `eventDictionary[].parameters`에 있다. 별도 sidecar(`effect.{musicId}.{difficultyId}.json`)와
+  이를 쓰던 형식 v8 리더는 2026-12-09에 삭제했다. 저장 복구는 `.rd.bak` 하나로 한다.
 - Game은 `.rmp.json`을 준비하며 ChartMaker 저장 코드에 의존하지 않는다.
 - Game 판정은 `PlayableJudgementSession`, 공용 표시는 `LaneHitEffectPlayer`를 쓴다.
   Game/ChartMaker assembly와 Play/Chart Build Profile은 이미 분리됐다.
@@ -43,7 +44,7 @@
 재개 시 원본 전체와 관련 프로젝트 문서, AGENTS.md 유무, git status를 먼저 확인한다. 아래는 원본을 대체하는 새 설계가 아니라 재개용 요약이다. 원본이 없으면 이 메모만으로 미확정 게임 규칙을 결정하지 말고 사용자에게 원본을 요청한다.
 
 - Effect의 시간·순서·종류·명령·effectId는 채보 정의가 원본이다.
-- `effect.{musicId}.{difficultyId}.json`에는 난이도별 조정 수치만 저장한다. 복잡한 분기와 상태 전이는 C#에 둔다.
+- Effect 파라미터(`.rd`의 `eventDictionary[].parameters`)에는 난이도별 조정 수치만 저장한다. 복잡한 분기와 상태 전이는 C#에 둔다.
 - ChartDocument / PlayableChartSnapshot에는 수동 데이터만 둔다. 실행 객체와 Unity 참조를 넣지 않는다.
 - 플레이 준비 단계에서 설정을 읽고 등록된 타입·명령을 검증한다. 이벤트 실행 시 파일을 읽지 않는다.
 - 한 세션의 Effect들이 동일한 MusicGimmick 인스턴스를 공유한다. 재시작 시 새 상태를 사용한다.
@@ -105,6 +106,8 @@ Core만 확인할 때는 `-CoreOnly`를 붙인다. 결과는 `Logs/EffectBaselin
 우선 테스트 하네스 자체의 컴파일/기대값 오류와 실제 제품 결함을 구분한다. 기존 동작과 다르다는 이유만으로 제품 코드를 테스트에 맞춰 수정하지 않는다.
 
 ## 1~3단계에서 완료한 보완
+
+아래의 sidecar·JSON 짝 관련 항목은 당시 기록이다. sidecar 형식은 2026-12-09에 삭제됐고, 같은 저장·복구 검사는 단일 `.rd`와 `.rd.bak` 기준으로 옮겼다.
 
 - sidecar가 현재 파일 또는 `.bak`으로 존재하면 대상 `.rd`의 current/backup revision과 실제로 짝이 맞는지 확인한다. 다른 채보가 소유한 `effect.{musicId}.{difficultyId}.json`은 기존 `.rd`에 Save As하더라도 덮어쓰지 않는다.
 - 최초 저장에서 JSON 교체 뒤 `.rd` 교체가 실패하면 새로 만든 orphan JSON만 롤백해 재시도할 수 있다. 기존 문서 갱신 중 실패하면 마지막 matching backup pair를 보존한다.
