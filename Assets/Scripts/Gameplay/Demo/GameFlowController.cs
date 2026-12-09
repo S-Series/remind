@@ -193,7 +193,8 @@ namespace REmind.Gameplay.Demo
             }
             else if (screen == Screen.Paused && Keyboard.current != null &&
                      Keyboard.current.escapeKey.wasPressedThisFrame &&
-                     lastPauseTransitionFrame != Time.frameCount)
+                     lastPauseTransitionFrame != Time.frameCount &&
+                     !(AppRoot.Current && AppRoot.Current.IsSettingsOpen))
                 Resume();
 
             if ((screen == Screen.Playing || screen == Screen.Paused) && hudText && sessionState)
@@ -234,6 +235,14 @@ namespace REmind.Gameplay.Demo
                 startError = null;
                 Show(Screen.Playing);
             }
+        }
+
+        /// <summary>Opens the shared settings popup over the pause menu.</summary>
+        public void OpenSettings()
+        {
+            if (screen != Screen.Paused || !AppRoot.Current ||
+                !AppRoot.Current.TryOpenSettings(navigation))
+                Debug.LogWarning("Settings can only open while paused.", this);
         }
 
         public void Restart()
