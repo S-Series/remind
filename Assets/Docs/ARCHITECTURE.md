@@ -263,8 +263,7 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   설정 값·검증·버전 이행은 `GameSettings`가 소유하고, 저장 위치는
   `IGameSettingsStorage` 뒤에 둔다(현재 `LocalFileGameSettingsStorage`). 나중에
   클라우드 저장으로 바꿀 때는 저장소 구현만 교체한다.
-  이전 `SettingsOverlay.prefab`·`SettingsMenuController`는 Bootstrap에서 빠졌고
-  삭제 대기 중이다. 기존 Settings 씬은 제거했다.
+  이전 `SettingsOverlay.prefab`·`SettingsMenuController`와 Settings 씬은 제거했다.
 - Character 선택 화면은 `CharacterOverlay.prefab`으로 Bootstrap의 영속 `AppRoot`
   Canvas 아래에 둔다. Home의 Character 버튼은 현재 메뉴 탐색 범위 위에 모달
   Scope를 연다. 두 모달의 `OverlayPresentation`은 비축척 시간으로 패널의
