@@ -12197,7 +12197,7 @@ MonoBehaviour:
   closeOnEscape: 1
   popupPrefab: {fileID: 7506388469721349201, guid: 13518b890dfb5874ea1f710763f74498, type: 3}
   chartCore: {fileID: 904119433}
-  topMenuController: {fileID: 0}
+  topMenuController: {fileID: 2100000033}
   maximumScanDurationSeconds: 15
   fftSize: 2048
   hopSize: 256

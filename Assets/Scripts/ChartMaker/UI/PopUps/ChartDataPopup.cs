@@ -159,15 +159,7 @@ public sealed class ChartDataPopup : PopupContext
     {
         if (!chartCore)
         {
-            chartCore = ChartCore.Instance != null
-                ? ChartCore.Instance
-                : FindFirstObjectByType<ChartCore>();
-        }
-
-        if (!topMenuController)
-        {
-            topMenuController =
-                FindFirstObjectByType<ChartMakerTopMenuController>();
+            chartCore = ChartCore.Instance;
         }
     }
 
