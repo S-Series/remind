@@ -13,6 +13,10 @@ public sealed class GameRuleConfig : ScriptableObject
     [SerializeField, Min(0)] private int initialHealth = 100;
     [SerializeField, Min(0)] private int clearHealth = 70;
     [SerializeField] private JudgeHealthDeltaSettings healthDelta = new JudgeHealthDeltaSettings();
+    [Tooltip("Note count the Health Delta values are written for. Each chart " +
+        "multiplies them by this / its note count, so a full-hit run earns the " +
+        "same total on every chart. 0 = no scaling. Ignored by Special Hard and Storm.")]
+    [SerializeField, Min(0)] private int healthDeltaReferenceNoteCount;
     [SerializeField] private bool useSpecialHardGauge;
     [SerializeField] private SpecialHardGaugeSettings specialHardGauge;
     [Tooltip("Used only when Gauge Type is Storm.")]
@@ -39,6 +43,18 @@ public sealed class GameRuleConfig : ScriptableObject
     public int InitialHealth => initialHealth;
     public int ClearHealth => clearHealth;
     public JudgeHealthDeltaSettings HealthDelta => healthDelta;
+    public int HealthDeltaReferenceNoteCount => healthDeltaReferenceNoteCount;
+
+    /// <summary>
+    /// Multiplier for the Health Delta values on a chart with this many notes.
+    /// Not clamped on purpose: an upper bound would make very short charts
+    /// impossible to clear again. 1 when scaling is off or the count is unknown.
+    /// </summary>
+    public double GetHealthDeltaScale(int noteCount) =>
+        healthDeltaReferenceNoteCount > 0 && noteCount > 0
+            ? healthDeltaReferenceNoteCount / (double)noteCount
+            : 1d;
+
     public SpecialHardGaugeSettings SpecialHardGauge =>
         useSpecialHardGauge ? specialHardGauge : null;
     public StormGaugeSettings StormGauge =>
@@ -60,6 +76,7 @@ public sealed class GameRuleConfig : ScriptableObject
             maxHealth < 0 || initialHealth < 0 ||
             initialHealth > maxHealth || clearHealth < 0 ||
             clearHealth > maxHealth || maxScore < 0 ||
+            healthDeltaReferenceNoteCount < 0 ||
             healthDelta == null || scoreWeight == null ||
             rankThresholds == null || comboBehavior == null ||
             baseJudgeWindows.PerfectPlusWindowMs < 0 ||
@@ -105,6 +122,8 @@ public sealed class GameRuleConfig : ScriptableObject
         initialHealth = Mathf.Clamp(initialHealth, 0, maxHealth);
         clearHealth = Mathf.Clamp(clearHealth, 0, maxHealth);
         maxScore = Mathf.Max(0, maxScore);
+        healthDeltaReferenceNoteCount =
+            Mathf.Max(0, healthDeltaReferenceNoteCount);
 
         if (healthDelta == null)
         {

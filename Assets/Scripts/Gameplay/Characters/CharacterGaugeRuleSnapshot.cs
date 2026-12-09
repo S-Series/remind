@@ -16,6 +16,8 @@ namespace REmind.Gameplay.Characters
         public int PerfectHealthDelta { get; }
         public int GreatHealthDelta { get; }
         public int MissHealthDelta { get; }
+        /// <summary>0 = the deltas are not scaled by note count.</summary>
+        public int HealthDeltaReferenceNoteCount { get; }
         public bool HasSpecialHardGauge { get; }
         public bool FailImmediately { get; }
         public bool ContinueAfterFail { get; }
@@ -30,6 +32,7 @@ namespace REmind.Gameplay.Characters
             PerfectHealthDelta = source.HealthDelta.GetValue(JudgeResult.Perfect);
             GreatHealthDelta = source.HealthDelta.GetValue(JudgeResult.Great);
             MissHealthDelta = source.HealthDelta.GetValue(JudgeResult.Miss);
+            HealthDeltaReferenceNoteCount = source.HealthDeltaReferenceNoteCount;
             HasSpecialHardGauge = source.SpecialHardGauge != null;
             FailImmediately = source.FailImmediately;
             ContinueAfterFail = source.ContinueAfterFail;
