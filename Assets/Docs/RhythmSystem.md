@@ -130,12 +130,19 @@ Long Scratch는 0개 이상의 Mid를 포함한다.
 - Start press가 유효하면 구간 유지 상태에 합류하고 입력 등급을 보관한다.
 - Long Scratch Mid에서는 유지 상태로 앞 구간을 확정한다. 놓친 구간은 Miss이며
   Mid의 새 press로 이후 구간에 재합류할 수 있다.
+- 놓쳤거나 중간에 뗀 구간은 다음 지점 시각 전의 새 press로 다시 잡을 수 있다. 다시 잡은
+  구간의 결과는 Miss로 남고, 잡은 채 Mid를 지나면 이후 구간은 원래대로 판정한다.
+  다른 노트가 소비하는 press는 다시 잡기에 쓰지 않는다. Mid 창 안의 press는 위 항목의
+  재합류로 처리한다.
 - 마지막 End는 유효 창 안의 release로 끝낸다. 범위 밖 release는 유지 상태를 끊는다.
 - 구간 결과는 다음 지점에서 발생한다. Start를 별도 점수 한 번으로 중복 집계하지 않는다.
   마지막 구간은 합류 등급과 End 등급 중 낮은 결과를 사용한다.
 - Long Scratch Mid/End의 입력 등급이 Perfect여도 첫 구간에 Start의 Great가
   이어질 수 있다. 입력 등급과 최종 구간 결과를 구분한다.
 - Auto Play는 같은 구간 경계를 자동 처리한다. Game은 Auto Play 결과를 진행 저장에서 제외한다.
+
+표시는 세션의 `LongNoteHoldState`를 따른다. 유지 중인 몸통은 판정선에서 잘리고,
+놓친 몸통은 어둡게 선을 조금 지나 사라진다(`PlayableChartView.UpdateLongBodies`).
 
 이전 초안의 Hold “종료 90ms 전부터 자동 성공”과 “시작 실패면 모든 이후 구간 복구 불가”
 규칙은 현행 구현 기준이 아니다. Scratch motion은 공용 경로/표시 데이터이며
