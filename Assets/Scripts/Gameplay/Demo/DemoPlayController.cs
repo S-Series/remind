@@ -58,6 +58,10 @@ namespace REmind.Gameplay.Demo
             initialCameraPosition = cameraTransform.position;
             initialCameraRotation = cameraTransform.rotation;
             initialPlayCanvasScale = playCanvasTransform.localScale;
+            // The player's note speed replaces the authored default; it is fixed
+            // per scene load because the note views are built at this scale.
+            if (AppRoot.Current && AppRoot.Current.Settings != null)
+                speedMultiplier = AppRoot.Current.Settings.NoteSpeed;
             ApplySpeedMultiplier();
 
             bool chartReady = false;
@@ -122,8 +126,12 @@ namespace REmind.Gameplay.Demo
 
             if (preparedChart != null)
             {
+                // Visual offset moves only what is drawn; judgement keeps CorePlayMs.
+                double visualOffsetMs = AppRoot.Current &&
+                    AppRoot.Current.Settings != null
+                        ? AppRoot.Current.Settings.VisualOffsetMs : 0d;
                 double chartTimeMs = gameManager.CorePlayMs -
-                    preparedChart.ChartOffsetMs;
+                    preparedChart.ChartOffsetMs - visualOffsetMs;
                 cameraPosition.z += (float)(
                     preparedChart.Snapshot.ScrollMap.FloorPositionAtTime(
                         chartTimeMs) * EffectiveSpeedMultiplier);
