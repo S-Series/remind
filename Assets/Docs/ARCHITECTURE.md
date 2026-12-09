@@ -279,6 +279,8 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   NON의 월드 해금·통상 재화·히든 해금 raw stat 50과 basis 50은 중립 배율 100%를
   뜻하는 조정 가능한 개발값이다. 네 번째 stat은 미정이며 스킬·성장·실제 지급은
   아직 연결하지 않았다. 기본 게이지는 시작 0/최대 100이다.
+  기본(Normal) 게이지의 판정별 증감은 노트 200개 기준 값이며, 채보마다
+  `200 / 노트 수`를 곱한다(`GameRuleConfig.healthDeltaReferenceNoteCount`, 0이면 보정 없음).
 - Home의 MUSIC 버튼은 하이어라키에 저장된 `MusicSelect` 곡 선택 화면을 연다.
   Play를 누르면 선택한 곡·난이도와 현재 장착한 캐릭터의 정의·게이지 규칙을
   `AppRoot`에 기록하고 Game 씬으로
