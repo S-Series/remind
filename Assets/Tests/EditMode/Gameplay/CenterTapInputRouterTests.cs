@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -133,7 +133,7 @@ namespace REmind.Gameplay.Tests
         private sealed class Fixture : IDisposable
         {
             public readonly RhythmInputRouter Router;
-            public readonly LocalGameSettingsStore Settings;
+            public readonly GameSettings Settings;
             public readonly List<int> Presses = new List<int>();
             public InputAction SpaceAction => Router.InputActions.FindAction("Rhythm/CentralTapSpace");
             private readonly GameObject root = new GameObject("Center Tap input test");
@@ -158,12 +158,12 @@ namespace REmind.Gameplay.Tests
                 keyboard = InputSystem.AddDevice<Keyboard>();
                 root.SetActive(false);
                 var app = root.AddComponent<AppRoot>();
-                Settings = LocalGameSettingsStore.Load(Path.Combine(Path.GetTempPath(),
+                Settings = GameSettings.LoadFile(Path.Combine(Path.GetTempPath(),
                     "remind-center-input-" + Guid.NewGuid().ToString("N") + ".json"));
                 SetField(app, "settings", Settings);
                 typeof(AppRoot).GetProperty(nameof(AppRoot.Current)).SetValue(null, app);
                 var map = new InputActionMap("Rhythm");
-                for (int lane = 0; lane < LocalGameSettingsStore.LaneCount; lane++)
+                for (int lane = 0; lane < GameSettings.LaneCount; lane++)
                     map.AddAction("Lane" + (lane + 1).ToString("00"), InputActionType.Button,
                         Settings.GetLaneBinding(lane));
                 map.AddAction("CentralTapSpace", InputActionType.Button, "<Keyboard>/space");

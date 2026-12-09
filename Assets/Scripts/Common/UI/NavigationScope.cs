@@ -54,6 +54,16 @@ namespace REmind.Common.UI
             }
         }
 
+        /// <summary>For scopes whose controls are generated at runtime.</summary>
+        public void SetNodes(IEnumerable<NavigationNode> value,
+            NavigationNode initial)
+        {
+            nodes.Clear();
+            if (value != null) nodes.AddRange(value);
+            initialSelection = initial;
+            RebuildNavigation();
+        }
+
         public NavigationNode FindNode(GameObject selected)
         {
             foreach (var node in nodes)

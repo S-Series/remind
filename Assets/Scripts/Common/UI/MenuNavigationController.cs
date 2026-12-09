@@ -16,10 +16,13 @@ namespace REmind.Common.UI
 
         public NavigationScope ActiveScope => scopes.Count == 0 ? null : scopes[scopes.Count - 1];
 
+        // The serialized reference can be empty or destroyed when this controller
+        // outlives a scene (the persistent settings popup), so resolve it late.
+        private EventSystem Events => eventSystem ? eventSystem
+            : eventSystem = EventSystem.current;
+
         private void Start()
         {
-            if (!eventSystem)
-                eventSystem = EventSystem.current;
             if (initialScope)
                 ShowRoot(initialScope);
         }
@@ -44,7 +47,7 @@ namespace REmind.Common.UI
             if (previous)
             {
                 savedSelections[savedSelections.Count - 1] = previous.FindNode(
-                    eventSystem ? eventSystem.currentSelectedGameObject : null);
+                    Events ? Events.currentSelectedGameObject : null);
                 previous.SetNavigationActive(false);
             }
             scopes.Add(scope);
@@ -71,8 +74,8 @@ namespace REmind.Common.UI
                 scopes[i].SetNavigationActive(false);
             scopes.Clear();
             savedSelections.Clear();
-            if (eventSystem)
-                eventSystem.SetSelectedGameObject(null);
+            if (Events)
+                Events.SetSelectedGameObject(null);
         }
 
         public void FocusActive()
@@ -97,8 +100,8 @@ namespace REmind.Common.UI
 
         private void Select(NavigationNode node)
         {
-            if (eventSystem && node && node.IsAvailable)
-                eventSystem.SetSelectedGameObject(node.gameObject);
+            if (Events && node && node.IsAvailable)
+                Events.SetSelectedGameObject(node.gameObject);
         }
     }
 }

@@ -44,6 +44,24 @@ namespace REmind.Common.UI
 
         internal void Bind(NavigationScope owner) => scope = owner;
 
+        /// <summary>For nodes cloned at runtime; the scope must rebuild afterwards.</summary>
+        public void SetGridPosition(int newRow, int newColumn)
+        {
+            row = newRow;
+            column = newColumn;
+        }
+
+        /// <summary>Overrides grid lookup per direction; null keeps the grid lookup.</summary>
+        public void SetExplicitNeighbours(NavigationNode newUp,
+            NavigationNode newDown, NavigationNode newLeft,
+            NavigationNode newRight)
+        {
+            up = newUp;
+            down = newDown;
+            left = newLeft;
+            right = newRight;
+        }
+
         public void OnPointerEnter(PointerEventData eventData)
         {
             // A stationary cursor must not undo keyboard navigation.

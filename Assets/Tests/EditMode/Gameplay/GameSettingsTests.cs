@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace REmind.Gameplay.Tests
 {
-    public sealed class LocalGameSettingsStoreTests
+    public sealed class GameSettingsTests
     {
         private string path;
 
@@ -23,7 +23,7 @@ namespace REmind.Gameplay.Tests
         [Test]
         public void SaveReload_PreservesVolumeOffsetAndBindings()
         {
-            LocalGameSettingsStore settings = LocalGameSettingsStore.Load(path);
+            GameSettings settings = GameSettings.LoadFile(path);
             Assert.AreEqual(1f, settings.MusicVolume);
             Assert.AreEqual(0d, settings.JudgementOffsetMs);
             Assert.AreEqual("<Keyboard>/z", settings.GetLaneBinding(0));
@@ -34,7 +34,7 @@ namespace REmind.Gameplay.Tests
             settings.SetSfxVolume(0.6f);
             settings.SetVoiceVolume(0.7f);
             settings.SetHitSoundStyle(
-                LocalGameSettingsStore.HitSoundStyle.Sharp);
+                GameSettings.HitSoundStyle.Sharp);
             settings.SetSpatialAudio(true);
             settings.SetMuteWhenUnfocused(true);
             settings.SetReduceBgmDuringVoice(false);
@@ -43,13 +43,13 @@ namespace REmind.Gameplay.Tests
             settings.SetLaneBinding(0, "<Keyboard>/a");
             settings.Save();
 
-            LocalGameSettingsStore reloaded = LocalGameSettingsStore.Load(path);
+            GameSettings reloaded = GameSettings.LoadFile(path);
             Assert.AreEqual(0.35f, reloaded.MusicVolume);
             Assert.IsTrue(reloaded.SpaceTapEnabled);
             Assert.AreEqual(0.8f, reloaded.MasterVolume);
             Assert.AreEqual(0.6f, reloaded.SfxVolume);
             Assert.AreEqual(0.7f, reloaded.VoiceVolume);
-            Assert.AreEqual(LocalGameSettingsStore.HitSoundStyle.Sharp,
+            Assert.AreEqual(GameSettings.HitSoundStyle.Sharp,
                 reloaded.HitSound);
             Assert.IsTrue(reloaded.SpatialAudio);
             Assert.IsTrue(reloaded.MuteWhenUnfocused);
@@ -64,7 +64,7 @@ namespace REmind.Gameplay.Tests
         [Test]
         public void InvalidValuesAndDuplicateKeysAreRejected()
         {
-            LocalGameSettingsStore settings = LocalGameSettingsStore.Load(path);
+            GameSettings settings = GameSettings.LoadFile(path);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 settings.SetMusicVolume(float.NaN));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -77,7 +77,7 @@ namespace REmind.Gameplay.Tests
                 settings.SetVoiceVolume(1.01f));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 settings.SetHitSoundStyle(
-                    (LocalGameSettingsStore.HitSoundStyle)99));
+                    (GameSettings.HitSoundStyle)99));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 settings.SetJudgementOffsetMs(201d));
             Assert.Throws<ArgumentException>(() =>
@@ -98,7 +98,7 @@ namespace REmind.Gameplay.Tests
                 "\"<Keyboard>/comma\",\"<Keyboard>/period\"," +
                 "\"<Keyboard>/slash\",\"<Keyboard>/leftShift\"," +
                 "\"<Keyboard>/rightShift\"]}");
-            LocalGameSettingsStore migrated = LocalGameSettingsStore.Load(path);
+            GameSettings migrated = GameSettings.LoadFile(path);
             Assert.AreEqual(0.45f, migrated.MusicVolume);
             Assert.AreEqual(1f, migrated.MasterVolume);
             Assert.AreEqual(1f, migrated.SfxVolume);
@@ -106,24 +106,24 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual("<Keyboard>/a", migrated.GetLaneBinding(0));
             migrated.Save();
             Assert.IsFalse(migrated.SpaceTapEnabled);
-            StringAssert.Contains("\"version\": 3", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 4", File.ReadAllText(path));
         }
 
         [Test]
         public void LegacyVersionTwo_DefaultsSpaceTapOffAndPreservesOtherSettings()
         {
-            LocalGameSettingsStore original = LocalGameSettingsStore.Load(path);
+            GameSettings original = GameSettings.LoadFile(path);
             original.SetLaneBinding(0, "<Keyboard>/space");
             original.SetMusicVolume(0.45f);
             original.SetMasterVolume(0.65f);
             original.SetJudgementOffsetMs(35d);
             original.SetSpatialAudio(true);
             original.Save();
-            string legacy = File.ReadAllText(path).Replace("\"version\": 3", "\"version\": 2")
+            string legacy = File.ReadAllText(path).Replace("\"version\": 4", "\"version\": 2")
                 .Replace("\"spaceTapEnabled\": false", "\"spaceTapEnabled\": true");
             File.WriteAllText(path, legacy);
 
-            LocalGameSettingsStore migrated = LocalGameSettingsStore.Load(path);
+            GameSettings migrated = GameSettings.LoadFile(path);
             Assert.IsFalse(migrated.SpaceTapEnabled);
             Assert.AreEqual("<Keyboard>/space", migrated.GetLaneBinding(0));
             Assert.AreEqual(0.45f, migrated.MusicVolume);
@@ -131,14 +131,14 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(35d, migrated.JudgementOffsetMs);
             Assert.IsTrue(migrated.SpatialAudio);
             migrated.Save();
-            Assert.IsFalse(LocalGameSettingsStore.Load(path).SpaceTapEnabled);
-            StringAssert.Contains("\"version\": 3", File.ReadAllText(path));
+            Assert.IsFalse(GameSettings.LoadFile(path).SpaceTapEnabled);
+            StringAssert.Contains("\"version\": 4", File.ReadAllText(path));
         }
 
         [Test]
         public void SpaceTap_RejectsConflictingBindingWithoutChangingPreferences()
         {
-            LocalGameSettingsStore settings = LocalGameSettingsStore.Load(path);
+            GameSettings settings = GameSettings.LoadFile(path);
             settings.SetLaneBinding(0, "<Keyboard>/space");
             Assert.Throws<InvalidOperationException>(() => settings.SetSpaceTapEnabled(true));
             Assert.IsFalse(settings.SpaceTapEnabled);
@@ -153,12 +153,12 @@ namespace REmind.Gameplay.Tests
             settings.SetJudgementOffsetMs(-15d);
             settings.ResetBindings();
             settings.Save();
-            Assert.IsTrue(LocalGameSettingsStore.Load(path).SpaceTapEnabled);
+            Assert.IsTrue(GameSettings.LoadFile(path).SpaceTapEnabled);
 
             settings.SetSpaceTapEnabled(false);
             settings.SetLaneBinding(0, "<Keyboard>/space");
             settings.Save();
-            LocalGameSettingsStore reloaded = LocalGameSettingsStore.Load(path);
+            GameSettings reloaded = GameSettings.LoadFile(path);
             Assert.IsFalse(reloaded.SpaceTapEnabled);
             Assert.AreEqual("<Keyboard>/space", reloaded.GetLaneBinding(0));
             Assert.AreEqual(0.3f, reloaded.MusicVolume);
@@ -166,16 +166,106 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void GameplayDisplayPreferences_SaveReloadAndValidate()
+        {
+            GameSettings settings = GameSettings.LoadFile(path);
+            Assert.AreEqual(GameSettings.DefaultNoteSpeed, settings.NoteSpeed);
+            Assert.AreEqual(0d, settings.VisualOffsetMs);
+            Assert.AreEqual(GameSettings.TimingDisplayMode.EarlyLate,
+                settings.TimingDisplay);
+
+            settings.SetNoteSpeed(9.5f);
+            settings.SetVisualOffsetMs(-35d);
+            settings.SetTimingDisplay(GameSettings.TimingDisplayMode.Milliseconds);
+            settings.Save();
+
+            GameSettings reloaded = GameSettings.LoadFile(path);
+            Assert.AreEqual(9.5f, reloaded.NoteSpeed);
+            Assert.AreEqual(-35d, reloaded.VisualOffsetMs);
+            Assert.AreEqual(GameSettings.TimingDisplayMode.Milliseconds,
+                reloaded.TimingDisplay);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                settings.SetNoteSpeed(GameSettings.MinimumNoteSpeed - 0.01f));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                settings.SetNoteSpeed(float.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                settings.SetVisualOffsetMs(201d));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                settings.SetTimingDisplay((GameSettings.TimingDisplayMode)9));
+            Assert.AreEqual(9.5f, settings.NoteSpeed);
+        }
+
+        [Test]
+        public void LegacyVersionThree_DefaultsGameplayDisplayPreferences()
+        {
+            GameSettings original = GameSettings.LoadFile(path);
+            original.SetNoteSpeed(3f);
+            original.SetJudgementOffsetMs(20d);
+            original.Save();
+            File.WriteAllText(path, File.ReadAllText(path)
+                .Replace("\"version\": 4", "\"version\": 3"));
+
+            GameSettings migrated = GameSettings.LoadFile(path);
+            Assert.AreEqual(GameSettings.DefaultNoteSpeed, migrated.NoteSpeed);
+            Assert.AreEqual(0d, migrated.VisualOffsetMs);
+            Assert.AreEqual(GameSettings.TimingDisplayMode.EarlyLate,
+                migrated.TimingDisplay);
+            Assert.AreEqual(20d, migrated.JudgementOffsetMs);
+        }
+
+        [Test]
+        public void InvalidNoteSpeedInFile_FallsBackToBackup()
+        {
+            GameSettings settings = GameSettings.LoadFile(path);
+            settings.SetNoteSpeed(4f);
+            settings.Save();
+            settings.Save();
+            File.WriteAllText(path, File.ReadAllText(path)
+                .Replace("\"noteSpeed\": 4.0", "\"noteSpeed\": 0.0"));
+
+            Assert.AreEqual(4f, GameSettings.LoadFile(path).NoteSpeed);
+        }
+
+        [Test]
+        public void CustomStorage_ReceivesSavedDocumentAndSkipsInvalidCandidates()
+        {
+            var storage = new MemoryStorage("{not json");
+            GameSettings settings = GameSettings.Load(storage);
+            Assert.AreEqual(GameSettings.DefaultNoteSpeed, settings.NoteSpeed);
+            settings.SetNoteSpeed(12f);
+            settings.Save();
+
+            GameSettings reloaded = GameSettings.Load(
+                new MemoryStorage("{not json", storage.Written));
+            Assert.AreEqual(12f, reloaded.NoteSpeed);
+        }
+
+        private sealed class MemoryStorage : IGameSettingsStorage
+        {
+            private readonly string[] candidates;
+            public string Written { get; private set; }
+
+            public MemoryStorage(params string[] candidates) =>
+                this.candidates = candidates;
+
+            public System.Collections.Generic.IEnumerable<string> ReadCandidates() =>
+                candidates;
+
+            public void Write(string document) => Written = document;
+        }
+
+        [Test]
         public void CorruptCurrentFile_RecoversLastSavedBackup()
         {
-            LocalGameSettingsStore settings = LocalGameSettingsStore.Load(path);
+            GameSettings settings = GameSettings.LoadFile(path);
             settings.SetMusicVolume(0.4f);
             settings.Save();
             settings.SetMusicVolume(0.8f);
             settings.Save();
             File.WriteAllText(path, "{not json");
 
-            LocalGameSettingsStore recovered = LocalGameSettingsStore.Load(path);
+            GameSettings recovered = GameSettings.LoadFile(path);
             Assert.AreEqual(0.4f, recovered.MusicVolume);
         }
     }

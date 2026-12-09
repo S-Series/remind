@@ -1,4 +1,4 @@
-using REmind.Common;
+﻿using REmind.Common;
 using REmind.Gameplay.Input.Judgement;
 using UnityEngine;
 
@@ -69,10 +69,10 @@ namespace REmind.Gameplay.Effects
                 return false;
             }
 
-            LocalGameSettingsStore settings = AppRoot.Current
+            GameSettings settings = AppRoot.Current
                 ? AppRoot.Current.Settings : null;
             if (settings != null &&
-                settings.HitSound == LocalGameSettingsStore.HitSoundStyle.None)
+                settings.HitSound == GameSettings.HitSoundStyle.None)
                 return false;
             float styleVolume = 1f;
             audioSource.pitch = 1f;
@@ -81,11 +81,11 @@ namespace REmind.Gameplay.Effects
                 audioSource.spatialBlend = settings.SpatialAudio ? 0.35f : 0f;
                 switch (settings.HitSound)
                 {
-                    case LocalGameSettingsStore.HitSoundStyle.Soft:
+                    case GameSettings.HitSoundStyle.Soft:
                         styleVolume = 0.65f;
                         audioSource.pitch = 0.9f;
                         break;
-                    case LocalGameSettingsStore.HitSoundStyle.Sharp:
+                    case GameSettings.HitSoundStyle.Sharp:
                         audioSource.pitch = 1.12f;
                         break;
                 }

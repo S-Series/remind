@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using TMPro;
 using UnityEngine;
 
@@ -51,7 +50,7 @@ namespace REmind.Gameplay.Effects
             CollectReferences();
         }
 
-        public void PlayAnimation(double offsetMs, Vector2 localPosition)
+        public void PlayAnimation(string text, Vector2 localPosition)
         {
             if (msText == null || animator == null)
             {
@@ -63,9 +62,7 @@ namespace REmind.Gameplay.Effects
             RectTransform rectTransform = (RectTransform)transform;
             rectTransform.anchoredPosition = localPosition;
 
-            msText.SetText(
-                offsetMs.ToString("+0.000;-0.000;0.000", CultureInfo.InvariantCulture) +
-                " ms");
+            msText.SetText(text);
 
             animator.Rebind();
             animator.Update(0f);

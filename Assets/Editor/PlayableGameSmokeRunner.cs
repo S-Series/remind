@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -370,8 +370,8 @@ public static class PlayableGameSmokeRunner
                      !reloaded.IsFavorite(SongIds[0])))
                     throw new InvalidOperationException(
                         "The selected song's favorite was not persisted.");
-                LocalGameSettingsStore savedSettings =
-                    LocalGameSettingsStore.Load(SessionState.GetString(
+                GameSettings savedSettings =
+                    GameSettings.LoadFile(SessionState.GetString(
                         SettingsPathKey, string.Empty));
                 if (Math.Abs(savedSettings.MusicVolume - 0.6f) > 0.001f ||
                     savedSettings.JudgementOffsetMs != -25d ||
@@ -487,14 +487,11 @@ public static class PlayableGameSmokeRunner
                 if (SceneManager.GetActiveScene().name != "Home")
                     throw new InvalidOperationException(
                         "Settings overlay replaced the Home scene.");
-                SettingsMenuController menu = AppRoot.Current
-                    .GetComponentInChildren<SettingsMenuController>(true);
+                SettingsPopupController menu = AppRoot.Current
+                    .GetComponentInChildren<SettingsPopupController>(true);
                 if (!menu ||
                     settingsOverlayStage != 2 && settingsOverlayStage != 4 &&
-                    !menu.IsOverlayOpen ||
-                    typeof(SettingsMenuController).GetField("settings",
-                        BindingFlags.Instance | BindingFlags.NonPublic)
-                    .GetValue(menu) == null) return;
+                    !menu.IsOpen || AppRoot.Current.Settings == null) return;
                 OverlayPresentation presentation = menu
                     .GetComponent<OverlayPresentation>();
                 if (!presentation)
@@ -505,8 +502,12 @@ public static class PlayableGameSmokeRunner
                     !AppRoot.Current.GetComponent<GraphicRaycaster>())
                     throw new InvalidOperationException(
                         "Settings overlay is not hosted by the persistent AppRoot Canvas.");
-                MenuNavigationController modalNavigation = UnityEngine.Object
-                    .FindFirstObjectByType<MenuNavigationController>();
+                // The popup carries its own fallback navigation; Home must lend its own.
+                MenuNavigationController modalNavigation =
+                    (MenuNavigationController)typeof(HomeMenuActions)
+                    .GetField("navigation", BindingFlags.Instance |
+                        BindingFlags.NonPublic)
+                    .GetValue(UnityEngine.Object.FindFirstObjectByType<HomeMenuActions>());
                 NavigationScope modalScope = menu.GetComponent<NavigationScope>();
                 if (!modalNavigation || !modalScope ||
                     settingsOverlayStage != 2 && settingsOverlayStage != 4 &&
@@ -528,7 +529,7 @@ public static class PlayableGameSmokeRunner
                         .FindFirstObjectByType<HomeMenuActions>();
                     Time.timeScale = 0f;
                     home.OpenOption();
-                    if (!menu.IsOverlayOpen ||
+                    if (!menu.IsOpen ||
                         SceneManager.GetActiveScene().name != "Home")
                         throw new InvalidOperationException(
                             "Home OPTION opened a scene instead of Settings overlay.");
@@ -540,7 +541,7 @@ public static class PlayableGameSmokeRunner
                     if (!presentation.IsInteractive) return;
                     Time.timeScale = 1f;
                     modalScope.InvokeCancel();
-                    if (!menu.IsOverlayOpen || !presentation.IsClosing)
+                    if (!menu.IsOpen || !presentation.IsClosing)
                         throw new InvalidOperationException(
                             "Settings Cancel skipped its exit animation.");
                     settingsOverlayStage = 4;
@@ -557,14 +558,16 @@ public static class PlayableGameSmokeRunner
                         !focused || modalScope.FindNode(focused) == null)
                         throw new InvalidOperationException(
                             "Settings key cancel did not restore modal focus.");
-                    FindButton(menu, "ResetKeys").onClick.Invoke();
+                    if (!menu.ActivateItem("controls.resetKeys"))
+                        throw new InvalidOperationException(
+                            "Settings has no Reset Keys row on the controls page.");
                     if (AppRoot.Current.Settings.GetLaneBinding(0) !=
                         "<Keyboard>/z")
                         throw new InvalidOperationException(
                             "Reset Keys did not restore the default binding.");
                     AppRoot.Current.SetLaneBinding(0, "<Keyboard>/a");
                     FindButton(menu, "Close").onClick.Invoke();
-                    if (!menu.IsOverlayOpen || !presentation.IsClosing ||
+                    if (!menu.IsOpen || !presentation.IsClosing ||
                         SceneManager.GetActiveScene().name != "Home" ||
                         modalNavigation.ActiveScope != modalScope ||
                         !menu.GetComponent<CanvasGroup>().blocksRaycasts)
@@ -579,7 +582,7 @@ public static class PlayableGameSmokeRunner
                     HomeMenuActions home = UnityEngine.Object
                         .FindFirstObjectByType<HomeMenuActions>();
                     home.OpenSettings();
-                    if (!menu.IsOverlayOpen ||
+                    if (!menu.IsOpen ||
                         !AppRoot.NavigateToScene("MusicSelect"))
                         throw new InvalidOperationException(
                             "Settings overlay could not start a scene change.");
@@ -587,45 +590,48 @@ public static class PlayableGameSmokeRunner
                     openedMusicSelect = true;
                     return;
                 }
-                FindSlider(menu, "VolumeSlider0").value = 0.8f;
+                menu.SelectCategory(1);
+                StepSetting(menu, "audio.master", -4);
                 if (Math.Abs(AppRoot.Current.Settings.MasterVolume - 0.8f) >
                     0.001f || Math.Abs(AudioListener.volume - 0.8f) > 0.001f)
                     throw new InvalidOperationException(
                         "Master volume did not apply to the audio listener.");
-                menu.SetBgmVolume(0.55f);
+                StepSetting(menu, "audio.music", -1);
                 if (Math.Abs(AppRoot.Current.Settings.MusicVolume - 0.55f) >
                     0.001f)
                     throw new InvalidOperationException(
                         "BGM volume did not change local preferences.");
-                menu.SetBgmVolume(0.6f);
-                menu.SetSfxVolume(0.7f);
-                menu.SetVoiceVolume(0.75f);
-                FindButton(menu, "HitStyle2").onClick.Invoke();
-                FindToggle(menu, "SpatialAudio").isOn = true;
-                FindToggle(menu, "OtherToggle0").isOn = true;
+                StepSetting(menu, "audio.music", 1);
+                StepSetting(menu, "audio.sfx", -6);
+                StepSetting(menu, "audio.voice", -5);
+                StepSetting(menu, "audio.hitSound", 2);
+                StepSetting(menu, "audio.spatial", 1);
+                StepSetting(menu, "audio.muteUnfocused", 1);
                 if (Math.Abs(AppRoot.Current.Settings.SfxVolume - 0.7f) >
                     0.001f ||
                     Math.Abs(AppRoot.Current.Settings.VoiceVolume - 0.75f) >
                     0.001f || AppRoot.Current.Settings.HitSound !=
-                    LocalGameSettingsStore.HitSoundStyle.Sharp ||
+                    GameSettings.HitSoundStyle.Sharp ||
                     !AppRoot.Current.Settings.SpatialAudio ||
                     !AppRoot.Current.Settings.MuteWhenUnfocused)
                     throw new InvalidOperationException(
                         "Audio overlay controls did not save their values.");
-                menu.SelectCategory(3);
-                FindButton(menu, "TimingPlus").onClick.Invoke();
+                menu.SelectCategory(0);
+                StepSetting(menu, "gameplay.judgementOffset", 1);
                 if (AppRoot.Current.Settings.JudgementOffsetMs != -20d)
                     throw new InvalidOperationException(
-                        "Settings timing button did not change local preferences.");
-                FindButton(menu, "TimingMinus").onClick.Invoke();
-                menu.SelectCategory(5);
-                FindButton(menu, "Lane1").onClick.Invoke();
+                        "Settings timing row did not change local preferences.");
+                StepSetting(menu, "gameplay.judgementOffset", -1);
+                menu.SelectCategory(2);
+                if (!menu.ActivateItem("controls.lane1") || !menu.IsCapturingKey)
+                    throw new InvalidOperationException(
+                        "Lane 1 row did not start a key change.");
                 if (!menu.GetComponent<CanvasGroup>().blocksRaycasts)
                     throw new InvalidOperationException(
                         "Key rebinding exposed Home to pointer input.");
-                menu.ReturnHome();
-                menu.ReturnHome();
-                if (!menu.IsOverlayOpen ||
+                menu.RequestClose();
+                menu.RequestClose();
+                if (!menu.IsOpen ||
                     SceneManager.GetActiveScene().name != "Home")
                     throw new InvalidOperationException(
                         "Cancelling a key change closed the overlay.");
@@ -669,8 +675,8 @@ public static class PlayableGameSmokeRunner
                         File.ReadAllText(playerPath) != firstSave)
                         throw new InvalidOperationException(
                             "An unowned character changed saved equipment.");
-                    LocalGameSettingsStore settings =
-                        LocalGameSettingsStore.Load(SessionState.GetString(
+                    GameSettings settings =
+                        GameSettings.LoadFile(SessionState.GetString(
                             SettingsPathKey, string.Empty));
                     settings.SetMusicVolume(0.6f);
                     settings.SetJudgementOffsetMs(-25d);
@@ -843,11 +849,11 @@ public static class PlayableGameSmokeRunner
                     if (!home) throw new InvalidOperationException(
                         "Home actions are missing for Settings overlay.");
                     home.OpenSettings();
-                    SettingsMenuController opening = AppRoot.Current
-                        .GetComponentInChildren<SettingsMenuController>(true);
+                    SettingsPopupController opening = AppRoot.Current
+                        .GetComponentInChildren<SettingsPopupController>(true);
                     OverlayPresentation entering = opening
                         ? opening.GetComponent<OverlayPresentation>() : null;
-                    if (!opening || !opening.IsOverlayOpen || !entering ||
+                    if (!opening || !opening.IsOpen || !entering ||
                         !entering.IsOpening ||
                         !opening.GetComponent<CanvasGroup>().blocksRaycasts)
                         throw new InvalidOperationException(
@@ -868,11 +874,11 @@ public static class PlayableGameSmokeRunner
             {
                 if (!checkedSettingsSceneChange)
                 {
-                    SettingsMenuController persistent = AppRoot.Current
-                        .GetComponentInChildren<SettingsMenuController>(true);
+                    SettingsPopupController persistent = AppRoot.Current
+                        .GetComponentInChildren<SettingsPopupController>(true);
                     NavigationScope scope = persistent
                         ? persistent.GetComponent<NavigationScope>() : null;
-                    if (!persistent || persistent.IsOverlayOpen ||
+                    if (!persistent || persistent.IsOpen ||
                         persistent.gameObject.activeSelf || !scope ||
                         scope.Controller)
                         throw new InvalidOperationException(
@@ -1980,18 +1986,13 @@ public static class PlayableGameSmokeRunner
         throw new InvalidOperationException("Settings button is missing: " + name);
     }
 
-    private static Slider FindSlider(Component root, string name)
+    private static void StepSetting(SettingsPopupController menu, string id,
+        int steps)
     {
-        foreach (Slider slider in root.GetComponentsInChildren<Slider>(true))
-            if (slider.name == name) return slider;
-        throw new InvalidOperationException("Settings slider is missing: " + name);
-    }
-
-    private static Toggle FindToggle(Component root, string name)
-    {
-        foreach (Toggle toggle in root.GetComponentsInChildren<Toggle>(true))
-            if (toggle.name == name) return toggle;
-        throw new InvalidOperationException("Settings toggle is missing: " + name);
+        for (int i = 0; i < Math.Abs(steps); i++)
+            if (!menu.StepItem(id, Math.Sign(steps)))
+                throw new InvalidOperationException(
+                    "Settings row is missing or locked: " + id);
     }
 
     private static void Complete(int code)

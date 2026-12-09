@@ -170,12 +170,18 @@ namespace REmind.Gameplay.Demo
             if (trackContainer && viewportHeight != trackContainer.rect.height)
                 PositionTrackRows();
             if (NoticeBlocksInput) return;
-            if (AppRoot.Current && AppRoot.Current.IsTransitioning) return;
+            if (AppRoot.Current && (AppRoot.Current.IsTransitioning ||
+                AppRoot.Current.IsSettingsOpen)) return;
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
                 Back();
+                return;
+            }
+            if (keyboard.oKey.wasPressedThisFrame)
+            {
+                OpenSettings();
                 return;
             }
             if (keyboard.rKey.wasPressedThisFrame) CycleSort();
@@ -202,6 +208,14 @@ namespace REmind.Gameplay.Demo
             presentedMasked = false;
             presentedMusicId = null;
             SetArtwork(null);
+        }
+
+        /// <summary>Opens the shared settings popup. Music Select has no menu navigation, so the popup brings its own.</summary>
+        public void OpenSettings()
+        {
+            if (NoticeBlocksInput || !AppRoot.Current ||
+                !AppRoot.Current.TryOpenSettings(null))
+                Debug.LogWarning("The settings popup is unavailable.", this);
         }
 
         public void SelectTrack(int index)

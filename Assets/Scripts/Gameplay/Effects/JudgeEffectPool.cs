@@ -84,6 +84,17 @@ namespace REmind.Gameplay.Effects
                 return;
             }
 
+            // Without the persistent settings (fixture scenes) keep the raw ms readout.
+            GameSettings settings = AppRoot.Current ? AppRoot.Current.Settings : null;
+            string text = JudgementTimingText.Format(
+                settings?.TimingDisplay ?? GameSettings.TimingDisplayMode.Milliseconds,
+                judgementEvent.Result, judgementEvent.TimingSide,
+                judgementEvent.OffsetMs);
+            if (text == null)
+            {
+                return;
+            }
+
             if (!judgementSystem.TryGetRegisteredNoteView(
                     judgementEvent.NoteId,
                     out GameObject noteView))
@@ -96,7 +107,7 @@ namespace REmind.Gameplay.Effects
                 : noteView.transform.localPosition.x;
             JudgeEffect effect = pool.Get();
             effect.PlayAnimation(
-                judgementEvent.OffsetMs,
+                text,
                 new Vector2(noteX * noteXScale, effectY));
         }
 

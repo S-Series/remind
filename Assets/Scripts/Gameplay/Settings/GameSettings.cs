@@ -1,22 +1,33 @@
 using System;
-using System.IO;
 using REmind.Common;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace REmind.Gameplay
 {
-    /// <summary>Player preferences, kept separate from scores and favorites.</summary>
-    public sealed class LocalGameSettingsStore
+    /// <summary>
+    /// Player preferences, kept separate from scores and favorites. This class
+    /// owns the format and validation; IGameSettingsStorage only moves text,
+    /// so a cloud backend can replace the local file later.
+    /// </summary>
+    public sealed class GameSettings
     {
         public enum HitSoundStyle { Default, Soft, Sharp, None }
+        public enum TimingDisplayMode { Off, EarlyLate, Milliseconds }
+
         public const int LaneCount = RhythmKeyboardBindings.LaneCount;
+        public const int CurrentVersion = 4;
         public const double MaximumJudgementOffsetMs = 200d;
+        public const double MaximumVisualOffsetMs = 200d;
+        public const float MinimumNoteSpeed = 1f;
+        public const float MaximumNoteSpeed = 20f;
+        // Matches the Game scene's authored speed before this setting existed.
+        public const float DefaultNoteSpeed = 7.5f;
 
         [Serializable]
         private sealed class SaveDocument
         {
-            public int version = 3;
+            public int version = CurrentVersion;
             public float musicVolume = 1f;
             public float masterVolume = 1f;
             public float sfxVolume = 1f;
@@ -29,14 +40,18 @@ namespace REmind.Gameplay
             public double judgementOffsetMs;
             public bool spaceTapEnabled;
             public string[] laneBindings = RhythmKeyboardBindings.CopyDefaults();
+            public float noteSpeed = DefaultNoteSpeed;
+            public double visualOffsetMs;
+            public TimingDisplayMode timingDisplay = TimingDisplayMode.EarlyLate;
         }
 
-        private readonly string path;
+        private readonly IGameSettingsStorage storage;
         private readonly SaveDocument document;
 
-        private LocalGameSettingsStore(string path, SaveDocument document)
+        private GameSettings(IGameSettingsStorage storage,
+            SaveDocument document)
         {
-            this.path = path;
+            this.storage = storage;
             this.document = document;
         }
 
@@ -51,6 +66,26 @@ namespace REmind.Gameplay
         public bool KeepAudioInBackground => document.keepAudioInBackground;
         public double JudgementOffsetMs => document.judgementOffsetMs;
         public bool SpaceTapEnabled => document.spaceTapEnabled;
+        public float NoteSpeed => document.noteSpeed;
+        /// <summary>Positive values make notes reach the judge line later on screen.</summary>
+        public double VisualOffsetMs => document.visualOffsetMs;
+        public TimingDisplayMode TimingDisplay => document.timingDisplay;
+
+        public static GameSettings Load(IGameSettingsStorage storage)
+        {
+            if (storage == null) throw new ArgumentNullException(nameof(storage));
+            foreach (string candidate in storage.ReadCandidates())
+            {
+                SaveDocument document = Parse(candidate);
+                if (document != null) return new GameSettings(storage, document);
+            }
+            return new GameSettings(storage, new SaveDocument());
+        }
+
+        public static GameSettings LoadFile(string path) =>
+            Load(new LocalFileGameSettingsStorage(path));
+
+        public void Save() => storage.Write(JsonUtility.ToJson(document, true));
 
         public void SetSpaceTapEnabled(bool value)
         {
@@ -61,6 +96,9 @@ namespace REmind.Gameplay
                             "Space is assigned to a lane. Change that key before enabling Space Tap.");
             document.spaceTapEnabled = value;
         }
+
+        public void SetMusicVolume(float value) =>
+            document.musicVolume = ValidateVolume(value);
 
         public void SetMasterVolume(float value) =>
             document.masterVolume = ValidateVolume(value);
@@ -86,15 +124,32 @@ namespace REmind.Gameplay
         public void SetKeepAudioInBackground(bool value) =>
             document.keepAudioInBackground = value;
 
-        public static LocalGameSettingsStore Load(string path)
+        public void SetJudgementOffsetMs(double value)
         {
-            if (string.IsNullOrWhiteSpace(path))
-                throw new ArgumentException("A settings path is required.",
-                    nameof(path));
-            string fullPath = Path.GetFullPath(path);
-            return new LocalGameSettingsStore(fullPath,
-                Read(fullPath) ?? Read(fullPath + ".bak") ??
-                new SaveDocument());
+            if (!IsValidOffset(value, MaximumJudgementOffsetMs))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            document.judgementOffsetMs = value;
+        }
+
+        public void SetVisualOffsetMs(double value)
+        {
+            if (!IsValidOffset(value, MaximumVisualOffsetMs))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            document.visualOffsetMs = value;
+        }
+
+        public void SetNoteSpeed(float value)
+        {
+            if (!IsValidNoteSpeed(value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            document.noteSpeed = value;
+        }
+
+        public void SetTimingDisplay(TimingDisplayMode value)
+        {
+            if (!Enum.IsDefined(typeof(TimingDisplayMode), value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            document.timingDisplay = value;
         }
 
         public string GetLaneBinding(int lane)
@@ -102,27 +157,6 @@ namespace REmind.Gameplay
             if (lane < 0 || lane >= LaneCount)
                 throw new ArgumentOutOfRangeException(nameof(lane));
             return document.laneBindings[lane];
-        }
-
-        public void SetMusicVolume(float value)
-        {
-            document.musicVolume = ValidateVolume(value);
-        }
-
-        private static float ValidateVolume(float value)
-        {
-            if (float.IsNaN(value) || float.IsInfinity(value) ||
-                value < 0f || value > 1f)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            return value;
-        }
-
-        public void SetJudgementOffsetMs(double value)
-        {
-            if (double.IsNaN(value) || double.IsInfinity(value) ||
-                Math.Abs(value) > MaximumJudgementOffsetMs)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            document.judgementOffsetMs = value;
         }
 
         public void SetLaneBinding(int lane, string path)
@@ -146,24 +180,18 @@ namespace REmind.Gameplay
         public void ResetBindings() =>
             document.laneBindings = RhythmKeyboardBindings.CopyDefaults();
 
-        public void Save()
-        {
-            string directory = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory))
-                Directory.CreateDirectory(directory);
-            string temporary = path + ".tmp";
-            File.WriteAllText(temporary, JsonUtility.ToJson(document, true));
-            if (File.Exists(path))
-                File.Replace(temporary, path, path + ".bak");
-            else
-                File.Move(temporary, path);
-        }
-
         public static string DefaultLaneBinding(int lane)
         {
             if (lane < 0 || lane >= LaneCount)
                 throw new ArgumentOutOfRangeException(nameof(lane));
             return RhythmKeyboardBindings.GetDefault(lane);
+        }
+
+        private static float ValidateVolume(float value)
+        {
+            if (!IsValidVolume(value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            return value;
         }
 
         private static bool IsValidBinding(string path)
@@ -182,21 +210,16 @@ namespace REmind.Gameplay
                    key != Key.None && key != Key.Escape;
         }
 
-        private static SaveDocument Read(string path)
+        private static SaveDocument Parse(string json)
         {
-            if (!File.Exists(path)) return null;
             try
             {
-                SaveDocument result = JsonUtility.FromJson<SaveDocument>(
-                    File.ReadAllText(path));
-                if (result == null || (result.version < 1 || result.version > 3) ||
-                    float.IsNaN(result.musicVolume) ||
-                    float.IsInfinity(result.musicVolume) ||
-                    result.musicVolume < 0f || result.musicVolume > 1f ||
-                    double.IsNaN(result.judgementOffsetMs) ||
-                    double.IsInfinity(result.judgementOffsetMs) ||
-                    Math.Abs(result.judgementOffsetMs) >
-                        MaximumJudgementOffsetMs ||
+                SaveDocument result = JsonUtility.FromJson<SaveDocument>(json);
+                if (result == null || result.version < 1 ||
+                    result.version > CurrentVersion ||
+                    !IsValidVolume(result.musicVolume) ||
+                    !IsValidOffset(result.judgementOffsetMs,
+                        MaximumJudgementOffsetMs) ||
                     result.laneBindings == null ||
                     result.laneBindings.Length != LaneCount)
                     throw new FormatException("Unsupported player settings format.");
@@ -217,12 +240,24 @@ namespace REmind.Gameplay
                     result.spaceTapEnabled = false;
                     result.version = 3;
                 }
+                if (result.version == 3)
+                {
+                    result.noteSpeed = DefaultNoteSpeed;
+                    result.visualOffsetMs = 0d;
+                    result.timingDisplay = TimingDisplayMode.EarlyLate;
+                    result.version = 4;
+                }
                 if (!IsValidVolume(result.masterVolume) ||
                     !IsValidVolume(result.sfxVolume) ||
                     !IsValidVolume(result.voiceVolume) ||
                     !Enum.IsDefined(typeof(HitSoundStyle),
                         result.hitSoundStyle))
                     throw new FormatException("Invalid audio preferences.");
+                if (!IsValidNoteSpeed(result.noteSpeed) ||
+                    !IsValidOffset(result.visualOffsetMs, MaximumVisualOffsetMs) ||
+                    !Enum.IsDefined(typeof(TimingDisplayMode),
+                        result.timingDisplay))
+                    throw new FormatException("Invalid gameplay display preferences.");
                 for (int i = 0; i < LaneCount; i++)
                 {
                     if (!IsValidBinding(result.laneBindings[i]))
@@ -239,8 +274,8 @@ namespace REmind.Gameplay
             }
             catch (Exception exception)
             {
-                Debug.LogWarning("Could not read local player settings at " +
-                    path + ": " + exception.Message);
+                Debug.LogWarning("Ignoring unreadable player settings: " +
+                    exception.Message);
                 return null;
             }
         }
@@ -248,6 +283,14 @@ namespace REmind.Gameplay
         private static bool IsValidVolume(float value) =>
             !float.IsNaN(value) && !float.IsInfinity(value) &&
             value >= 0f && value <= 1f;
+
+        private static bool IsValidOffset(double value, double maximum) =>
+            !double.IsNaN(value) && !double.IsInfinity(value) &&
+            Math.Abs(value) <= maximum;
+
+        private static bool IsValidNoteSpeed(float value) =>
+            !float.IsNaN(value) && !float.IsInfinity(value) &&
+            value >= MinimumNoteSpeed && value <= MaximumNoteSpeed;
 
         private static bool IsSpaceBinding(string binding) =>
             string.Equals(binding, "<Keyboard>/space", StringComparison.OrdinalIgnoreCase);

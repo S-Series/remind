@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.IO;
 using REmind.Common.UI;
@@ -38,7 +38,7 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private GameObject[] categoryPages;
         [SerializeField] private TMP_Text[] categoryLabels;
 
-        private LocalGameSettingsStore settings;
+        private GameSettings settings;
         private bool overlayMode;
         private bool preparingOverlay;
         private bool refreshing;
@@ -97,7 +97,7 @@ namespace REmind.Gameplay.Demo
             if (settings != null) return;
             settings = AppRoot.Current
                 ? AppRoot.Current.Settings
-                : LocalGameSettingsStore.Load(Path.Combine(
+                : GameSettings.LoadFile(Path.Combine(
                     Application.persistentDataPath, "player-settings-v1.json"));
         }
 
@@ -152,7 +152,7 @@ namespace REmind.Gameplay.Demo
             () => settings.SetVoiceVolume(value));
         public void SetHitSoundStyle(int value) => SaveAudio(
             () => settings.SetHitSoundStyle(
-                (LocalGameSettingsStore.HitSoundStyle)value));
+                (GameSettings.HitSoundStyle)value));
         public void SetSpatialAudio(bool value) => SaveAudio(
             () => settings.SetSpatialAudio(value));
         public void SetMuteWhenUnfocused(bool value) => SaveAudio(
@@ -235,8 +235,8 @@ namespace REmind.Gameplay.Demo
             try
             {
                 double value = Math.Max(
-                    -LocalGameSettingsStore.MaximumJudgementOffsetMs,
-                    Math.Min(LocalGameSettingsStore.MaximumJudgementOffsetMs,
+                    -GameSettings.MaximumJudgementOffsetMs,
+                    Math.Min(GameSettings.MaximumJudgementOffsetMs,
                         settings.JudgementOffsetMs + steps * 5d));
                 settings.SetJudgementOffsetMs(value);
                 settings.Save();
@@ -249,7 +249,7 @@ namespace REmind.Gameplay.Demo
         {
             if (settings == null || !CanEdit || restoreNavigation != null ||
                 lane < 0 ||
-                lane >= LocalGameSettingsStore.LaneCount) return;
+                lane >= GameSettings.LaneCount) return;
             pendingLane = lane;
             rebindStartFrame = Time.frameCount;
             scope?.SetNavigationActive(false);
@@ -368,7 +368,7 @@ namespace REmind.Gameplay.Demo
                     "+0;-0;0") + " ms";
             if (laneValues != null)
                 for (int i = 0; i < Math.Min(laneValues.Length,
-                         LocalGameSettingsStore.LaneCount); i++)
+                         GameSettings.LaneCount); i++)
                     if (laneValues[i])
                         laneValues[i].text = "Lane " + (i + 1) + "  " +
                             settings.GetLaneBinding(i).Substring(11).ToUpperInvariant();

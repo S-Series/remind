@@ -27,7 +27,7 @@ ChartMaker의 자동 Preview는 같은 Snapshot의 target을 사용한다.
 
 표의 생략된 경로도 모두 `<Keyboard>/` 접두사를 사용한다.
 AirMain에는 단일 판정 노트만 두고 Air Long을 지원하지 않는다.
-키 바인딩은 채보가 아니라 Game의 `LocalGameSettingsStore`에 저장한다.
+키 바인딩은 채보가 아니라 Game의 `GameSettings`에 저장한다.
 중복 키 배정을 거부하고 Game 진입 시 입력 액션의 런타임 복제본에 적용한다.
 ChartMaker 키 설정에는 영향을 주지 않는다.
 
