@@ -449,6 +449,9 @@ ChartDocument → ChartCompiler → Snapshot → Preview
   `Assets/Tests/Fixtures/EffectGameplaySample.rd`와 같은 폴더의
   `rmp/EffectGameplaySample.rmp.json`을 사용한다. 샘플 Effect 설정은 `.rd`에
   포함되며 별도 설정 JSON은 필요하지 않다.
+- 마지막 구형 리더였던 형식 v8(`.rd` + `effect.{musicId}.{difficultyId}.json` 짝)을
+  2026-12-09에 삭제했다. ChartMaker는 `REmindChart` v1~v3만 읽고, `ChartEffectFileStore`는
+  단일 `.rd`와 `.rd.bak`만 다룬다. 저장·`.bak` 복구 회귀 검사는 v1 파일로 옮겼다.
 - 제품별 빌드 명령은 Bootstrap으로 시작하는 Game 씬 목록과 ChartMaker 씬을 각각 선택하고 전용
   assembly define을 지정한다. 두 Windows 빌드는 컴파일에 성공했으며 각
   산출물의 Managed 폴더에 상대 제품 assembly가 없음을 확인했다.

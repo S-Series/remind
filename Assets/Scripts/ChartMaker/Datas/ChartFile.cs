@@ -19,7 +19,5 @@ public sealed class ChartFile
         : JacketFile;
     public string GimmickId { get; internal set; }
     public string EffectRevision { get; internal set; }
-    // Only older paired charts require an external Effect parameter file.
-    public bool HasEffectParameterFile { get; internal set; }
     public ChartHolder[] chartDatas = Array.Empty<ChartHolder>();
 }
