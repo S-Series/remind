@@ -207,8 +207,6 @@ public sealed class FileToChart : MonoBehaviour
     public ChartFile LoadText(string text)
     {
         ChartFile chartFile = ChartFileCodec.Parse(text);
-        if (chartFile.HasEffectParameterFile)
-            throw new FormatException("This older chart needs its paired Effect JSON. Open the .rd file by path.");
         return ApplyLoadedChart(chartFile);
     }
 

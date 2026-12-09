@@ -41,7 +41,7 @@ public static class RuntimePackageAssetBuilder
             dataPath, REmind.Charting.SongChartFiles.GetFileName("hard"));
         ChartFile chart = ChartEffectFileStore.Load(chartPath, out _, out string chartText);
         SongContentFileStore.ValidateChart(chartPath, chart);
-        string package = ChartMakerRuntimePackageExporter.Export(chartText, null, "hard");
+        string package = ChartMakerRuntimePackageExporter.Export(chartText, "hard");
         string outputPath = ChartMakerRuntimePackageExporter
             .DefaultOutputPath(chartPath);
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath));

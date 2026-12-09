@@ -75,8 +75,8 @@ internal sealed class ChartEffectNoteEditorPanel
             "Reload saved JSON (discard parameter edits)", () => this.reload());
         var note = new Label(
             "Apply commits all fields as one Undo step. Music / gimmick are chart-wide. Difficulty comes from the .rd filename. " +
-            "Copy uses the last applied settings. JSON is saved beside .rd as " +
-            "effect.{musicId}.{difficultyId}.json. Legacy Effects require an explicit type.");
+            "Copy uses the last applied settings. Effect settings are saved inside the .rd file. " +
+            "Legacy Effects require an explicit type.");
         note.AddToClassList("note-edit-meta");
         note.style.whiteSpace = WhiteSpace.Normal;
         scroll.Add(note);

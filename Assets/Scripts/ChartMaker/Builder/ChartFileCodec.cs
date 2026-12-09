@@ -13,7 +13,6 @@ public static partial class ChartFileCodec
     public const int CurrentFormatVersion = 1;
     public const int CenterFormatVersion = 2;
     public const int PathFormatVersion = 3;
-    private const int PreviousEffectJsonFormatVersion = 8;
     internal const int LegacyPositionUnitsPerMeasure = 1600;
 
     private const string JsonFormatName = "REmindChart";
@@ -71,7 +70,6 @@ public static partial class ChartFileCodec
             source.EnsureEffectIdentity();
             sources.Add(source.AbsoluteChartPosition, source);
         }
-        normalized.HasEffectParameterFile = false;
         foreach (ChartHolder target in normalized.chartDatas)
         {
             if (!target.isEffect) continue;
@@ -554,8 +552,7 @@ public static partial class ChartFileCodec
 
         if (header.formatVersion != PathFormatVersion &&
             header.formatVersion != CenterFormatVersion &&
-            header.formatVersion != CurrentFormatVersion &&
-            header.formatVersion != PreviousEffectJsonFormatVersion)
+            header.formatVersion != CurrentFormatVersion)
         {
             throw new FormatException(
                 $"Unsupported JSON chart format version " +
@@ -588,8 +585,7 @@ public static partial class ChartFileCodec
                 StringComparison.Ordinal) ||
             (document.formatVersion != PathFormatVersion &&
              document.formatVersion != CenterFormatVersion &&
-             document.formatVersion != CurrentFormatVersion &&
-             document.formatVersion != PreviousEffectJsonFormatVersion))
+             document.formatVersion != CurrentFormatVersion))
         {
             throw new FormatException(
                 $"Unsupported compact chart JSON format or version. " +
@@ -600,11 +596,9 @@ public static partial class ChartFileCodec
         ValidateFinite(
             document.musicStartCorrectionMs,
             nameof(document.musicStartCorrectionMs));
-        bool inline = document.formatVersion == CurrentFormatVersion ||
-            document.formatVersion == CenterFormatVersion || document.formatVersion == PathFormatVersion;
-        if (inline && (document.notes == null || document.eventDictionary == null))
+        if (document.notes == null || document.eventDictionary == null)
             throw new FormatException("Chart version 1 requires both notes and eventDictionary.");
-        string[] eventRows = inline ? document.notes : document.events ?? Array.Empty<string>();
+        string[] eventRows = document.notes;
         StringBuilder nativeText = new StringBuilder();
         AppendMetadata(
             nativeText,
@@ -654,17 +648,10 @@ public static partial class ChartFileCodec
         parsed.JacketFile = document.jacketFile;
         parsed.GimmickId = document.gimmickId;
         parsed.EffectRevision = document.revision;
-        parsed.HasEffectParameterFile = !inline && document.hasEffectParameters;
-        if (inline ||
-            document.formatVersion == PreviousEffectJsonFormatVersion)
-            ApplyEffectDefinitions(parsed.chartDatas,
-                inline ? document.eventDictionary : document.effectDefinitions,
-                inline ? ReadInlineParameters(text, document.eventDictionary) : null);
-        else
-            foreach (ChartHolder holder in parsed.chartDatas) holder.EnsureEffectIdentity();
-        if (inline)
-            ChartEffectJsonCodec.ValidateKnownParameters(parsed.chartDatas,
-                parsed.GimmickId);
+        ApplyEffectDefinitions(parsed.chartDatas, document.eventDictionary,
+            ReadInlineParameters(text, document.eventDictionary));
+        ChartEffectJsonCodec.ValidateKnownParameters(parsed.chartDatas,
+            parsed.GimmickId);
         return parsed;
     }
 
@@ -1861,7 +1848,6 @@ public static partial class ChartFileCodec
         public int formatVersion;
         public double baseBpm;
         public double musicStartCorrectionMs;
-        public string[] events;
         public string[] notes;
         public string musicId;
         public string difficultyId;
@@ -1871,8 +1857,6 @@ public static partial class ChartFileCodec
         public string jacketFile;
         public string gimmickId;
         public string revision;
-        public bool hasEffectParameters;
-        public JsonEffectDefinition[] effectDefinitions;
         public JsonEffectDefinition[] eventDictionary;
     }
 

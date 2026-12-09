@@ -170,7 +170,7 @@ public sealed class ChartToFile : MonoBehaviour
         string chartText = ChartFileCodec.Serialize(ChartManager.ChartHolders,
             chartCore.Bpm, chartCore.StartCorrectionMs, metadata, jacketFile);
         SongContentFileStore.ValidateChart(fullPath, ChartFileCodec.Parse(chartText));
-        ChartEffectFileStore.Save(fullPath, chartText, null);
+        ChartEffectFileStore.Save(fullPath, chartText);
         ChartEffectDocumentState.Restore(metadata);
         ApplySaveNormalization(
             normalizationPlan,
@@ -207,7 +207,7 @@ public sealed class ChartToFile : MonoBehaviour
 
         // Build and validate the complete package before touching the output.
         string package = ChartMakerRuntimePackageExporter.Export(
-            BuildText(), null, ChartEffectDocumentState.DifficultyId);
+            BuildText(), ChartEffectDocumentState.DifficultyId);
         string directory = Path.GetDirectoryName(fullPath);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);

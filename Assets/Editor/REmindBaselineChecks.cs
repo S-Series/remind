@@ -6,7 +6,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
-using System.Xml.Linq;
 using REmind.Charting;
 using REmind.Data;
 using REmind.Gameplay;
@@ -164,21 +163,23 @@ public static class REmindBaselineChecks
         WithTemporaryDirectory(directory =>
         {
             string path = Path.Combine(directory, "sample.rd");
-            WritePair(path, "song", "revision1", 1);
-            WritePair(path, "song", "revision2", 2);
+            WriteChart(path, "song", "revision1", 1);
+            WriteChart(path, "song", "revision2", 2);
             ChartFile current = ChartEffectFileStore.Load(path, out bool recovered, out _);
-            Require(!recovered && current.EffectRevision == "revision2", "Latest matching pair did not load.");
-            Require(current.FormatVersion == 8 &&
+            Require(!recovered && current.EffectRevision == "revision2", "Latest saved chart did not load.");
+            Require(current.FormatVersion == 1 &&
                     current.chartDatas[0].effectId == "fx_sample" &&
                     current.chartDatas[0].effectTypeId == "camera.offset",
-                "Older paired chart lost its executable Effect definition.");
+                "Saved chart lost its executable Effect definition.");
             Require(((CameraEffectParameters)ChartEffectJsonCodec.BuildParameterMap(current.chartDatas, "")["fx_sample"]).OffsetX == 2,
                 "The ID no longer points to its settings.");
-            string parameterPath = ChartEffectFileStore.GetParameterPath(path, "song", "default");
-            // Simulate a torn pair using only disposable synthetic test files.
-            File.WriteAllText(parameterPath, File.ReadAllText(parameterPath).Replace("revision2", "torn"));
+            // Simulate a torn write using only disposable synthetic test files.
+            string saved = File.ReadAllText(path);
+            File.WriteAllText(path, saved.Substring(0, saved.Length / 2));
             ChartFile backup = ChartEffectFileStore.Load(path, out recovered, out _);
-            Require(recovered && backup.EffectRevision == "revision1", "Matching previous pair was not recovered.");
+            Require(recovered && backup.EffectRevision == "revision1" &&
+                    GetCameraOffset(backup) == 1,
+                "Previous chart was not recovered from .bak.");
         });
     }
 
@@ -186,23 +187,29 @@ public static class REmindBaselineChecks
     {
         WithTemporaryDirectory(directory =>
         {
+            // v1 keeps Effect settings in each .rd, so the owner's recovery data is
+            // keyed by its own path. Saving another chart with the same music must
+            // succeed without touching a backup-only owner.
             string ownerPath = Path.Combine(directory, "owner.rd");
             string otherPath = Path.Combine(directory, "other.rd");
-            WritePair(ownerPath, "song", "owner-revision", 1);
-            string parameterPath = ChartEffectFileStore.GetParameterPath(
-                ownerPath, "song", "default");
-            string backupPath = parameterPath + ".bak";
-            File.Move(parameterPath, backupPath);
+            WriteChart(ownerPath, "song", "owner-revision", 1);
+            string backupPath = ownerPath + ".bak";
+            File.Move(ownerPath, backupPath);
             string originalBackup = File.ReadAllText(backupPath);
 
-            bool refused = false;
-            try { WritePair(otherPath, "song", "other-revision", 2); }
-            catch (IOException) { refused = true; }
+            WriteChart(otherPath, "song", "other-revision", 2);
 
-            Require(refused, "A backup-only sidecar owned by another chart was not protected.");
-            Require(!File.Exists(otherPath) && !File.Exists(parameterPath) &&
+            ChartFile other = ChartEffectFileStore.Load(otherPath, out bool otherRecovered, out _);
+            Require(!otherRecovered && other.EffectRevision == "other-revision" &&
+                    GetCameraOffset(other) == 2,
+                "A chart sharing the owner's music ID was not saved as its own file.");
+            Require(!File.Exists(ownerPath) &&
                     File.ReadAllText(backupPath) == originalBackup,
-                "Protecting a backup-only sidecar changed the existing recovery data.");
+                "Saving another chart changed the existing backup-only recovery data.");
+            ChartFile owner = ChartEffectFileStore.Load(ownerPath, out bool ownerRecovered, out _);
+            Require(ownerRecovered && owner.EffectRevision == "owner-revision" &&
+                    GetCameraOffset(owner) == 1,
+                "The backup-only owner could no longer be recovered.");
         });
     }
 
@@ -223,15 +230,13 @@ public static class REmindBaselineChecks
                     text.IndexOf("\"notes\"", StringComparison.Ordinal) <
                         text.IndexOf("\"eventDictionary\"", StringComparison.Ordinal),
                 "Version 1 chart did not put metadata before the renamed arrays.");
-            ChartEffectFileStore.Save(path, text, null);
+            ChartEffectFileStore.Save(path, text);
             ChartFile loaded = ChartEffectFileStore.Load(path,
                 out bool recovered, out _);
             Require(!recovered && loaded.FormatVersion == 1 &&
-                    !loaded.HasEffectParameterFile &&
                     loaded.chartDatas[0].effectTypeId == "camera.offset" &&
                     GetCameraOffset(loaded) == 4 &&
-                    !File.Exists(ChartEffectFileStore.GetParameterPath(
-                        path, "song", "hard")),
+                    !File.Exists(Path.Combine(directory, "effect.song.hard.json")),
                 "Version 1 chart did not reload its Effect from one .rd file.");
             RuntimeChartPackage package = RuntimeChartPackageCodec.Import(
                 ChartMakerRuntimePackageExporter.Export(text));
@@ -242,7 +247,7 @@ public static class REmindBaselineChecks
 
             string changed = ChartFileCodec.Serialize(
                 new[] { EffectHolder(6) }, 120, 0, metadata);
-            ChartEffectFileStore.Save(path, changed, null);
+            ChartEffectFileStore.Save(path, changed);
             string invalid = changed.Replace("\"durationMs\": 400",
                 "\"durationMs\": -1");
             Require(invalid != changed,
@@ -260,26 +265,24 @@ public static class REmindBaselineChecks
         WithTemporaryDirectory(directory =>
         {
             string path = Path.Combine(directory, "blocked.rd");
-            // A directory at the exact chart path lets the sidecar install succeed
-            // before the chart move fails, without touching a user file.
+            // A directory at the exact chart path makes the final chart move fail
+            // after the temporary file is written, without touching a user file.
             Directory.CreateDirectory(path);
-            BuildPairText("song", "revision1", 1,
-                out string chartText, out string parameterText);
+            string chartText = BuildChartText("song", "revision1", 1);
             bool failed = false;
-            try { ChartEffectFileStore.Save(path, chartText, parameterText); }
+            try { ChartEffectFileStore.Save(path, chartText); }
             catch (IOException) { failed = true; }
             Require(failed, "The synthetic first-save chart replacement unexpectedly succeeded.");
-            string parameterPath = ChartEffectFileStore.GetParameterPath(
-                path, "song", "default");
-            Require(!File.Exists(parameterPath),
-                "A failed first save left an orphan Effect JSON that blocks retry.");
+            Require(Directory.GetFiles(directory).Length == 0,
+                "A failed first save left an orphan temporary or backup file that blocks retry.");
 
             Directory.Delete(path);
-            ChartEffectFileStore.Save(path, chartText, parameterText);
+            ChartEffectFileStore.Save(path, chartText);
             ChartFile loaded = ChartEffectFileStore.Load(path,
                 out bool recovered, out _);
-            Require(!recovered && loaded.EffectRevision == "revision1",
-                "Retry after first-save rollback did not produce a current matching pair.");
+            Require(!recovered && loaded.EffectRevision == "revision1" &&
+                    GetCameraOffset(loaded) == 1,
+                "Retry after a failed first save did not produce a current chart.");
         });
     }
 
@@ -288,27 +291,34 @@ public static class REmindBaselineChecks
         WithTemporaryDirectory(directory =>
         {
             string path = Path.Combine(directory, "sample.rd");
-            WritePair(path, "song", "revision1", 1);
-            BuildPairText("song", "revision2", 2,
-                out string chartText, out string parameterText);
+            WriteChart(path, "song", "revision1", 1);
+            string chartText = BuildChartText("song", "revision2", 2);
 
             bool failed = false;
             using (new FileStream(path, FileMode.Open, FileAccess.Read,
                        FileShare.Read))
             {
-                try { ChartEffectFileStore.Save(path, chartText, parameterText); }
+                try { ChartEffectFileStore.Save(path, chartText); }
                 catch (IOException) { failed = true; }
             }
             Require(failed,
                 "The synthetic locked-chart replacement unexpectedly succeeded.");
 
+            // With one file per chart a failed replacement leaves the previous
+            // chart current, and its .bak holds the same revision.
             ChartFile previous = ChartEffectFileStore.Load(path,
                 out bool recovered, out _);
-            Require(recovered && previous.EffectRevision == "revision1" &&
+            Require(!recovered && previous.EffectRevision == "revision1" &&
                     GetCameraOffset(previous) == 1,
-                "A one-file replacement failure did not recover the previous matching pair.");
+                "A failed replacement did not keep the previous chart current.");
+            File.Delete(path);
+            ChartFile backup = ChartEffectFileStore.Load(path,
+                out recovered, out _);
+            Require(recovered && backup.EffectRevision == "revision1" &&
+                    GetCameraOffset(backup) == 1,
+                "A failed replacement did not keep the previous chart in .bak.");
 
-            WritePair(path, "song", "revision3", 3);
+            WriteChart(path, "song", "revision3", 3);
             ChartFile current = ChartEffectFileStore.Load(path,
                 out recovered, out _);
             Require(!recovered && current.EffectRevision == "revision3" &&
@@ -322,18 +332,17 @@ public static class REmindBaselineChecks
         WithTemporaryDirectory(directory =>
         {
             string path = Path.Combine(directory, "sample.rd");
-            WritePair(path, "song", "revision1", 1);
-            WritePair(path, "song", "revision2", 2);
+            WriteChart(path, "song", "revision1", 1);
+            WriteChart(path, "song", "revision2", 2);
             File.WriteAllText(path, "{broken current chart",
                 new System.Text.UTF8Encoding(false));
-            BuildPairText("song", "revision3", 3,
-                out string chartText, out string parameterText);
+            string chartText = BuildChartText("song", "revision3", 3);
 
             bool failed = false;
             using (new FileStream(path, FileMode.Open, FileAccess.Read,
                        FileShare.Read))
             {
-                try { ChartEffectFileStore.Save(path, chartText, parameterText); }
+                try { ChartEffectFileStore.Save(path, chartText); }
                 catch (IOException) { failed = true; }
             }
             Require(failed,
@@ -342,7 +351,7 @@ public static class REmindBaselineChecks
                 out bool recovered, out _);
             Require(recovered && recoveredChart.EffectRevision == "revision1" &&
                     GetCameraOffset(recoveredChart) == 1,
-                "Saving over a corrupt current file destroyed the last matching backup pair.");
+                "Saving over a corrupt current file destroyed the last valid .bak.");
         });
     }
 
@@ -358,8 +367,8 @@ public static class REmindBaselineChecks
                 "LastChartPath").GetValue(null);
             var previousMetadata = ChartEffectDocumentState.Capture();
             string path = Path.Combine(directory, "sample.rd");
-            WritePair(path, "song", "revision1", 1);
-            WritePair(path, "song", "revision2", 2);
+            WriteChart(path, "song", "revision1", 1);
+            WriteChart(path, "song", "revision2", 2);
             var go = new GameObject("Effect backup loader baseline (inactive)");
             go.SetActive(false);
             try
@@ -422,11 +431,9 @@ public static class REmindBaselineChecks
                 SetField(loader, "chartToFile", saver);
 
                 string recoveryPath = Path.Combine(directory, "recover.rd");
-                WritePair(recoveryPath, "recover_song", "valid-backup", 1);
-                WritePair(recoveryPath, "recover_song", "invalid-current", 2);
-                string recoveryParameters = ChartEffectFileStore.GetParameterPath(
-                    recoveryPath, "recover_song", "default");
-                MakeCameraOffsetSemanticallyInvalid(recoveryParameters, 2);
+                WriteChart(recoveryPath, "recover_song", "valid-backup", 1);
+                WriteChart(recoveryPath, "recover_song", "invalid-current", 2);
+                MakeCameraOffsetSemanticallyInvalid(recoveryPath, 2);
 
                 ChartFile recovered = loader.LoadFromPath(recoveryPath);
                 Require(recovered.EffectRevision == "valid-backup" &&
@@ -445,11 +452,8 @@ public static class REmindBaselineChecks
                 string liveSavePath = saver.CurrentFilePath;
 
                 string invalidOnlyPath = Path.Combine(directory, "invalid-only.rd");
-                WritePair(invalidOnlyPath, "invalid_song", "invalid-only", 3);
-                string invalidOnlyParameters =
-                    ChartEffectFileStore.GetParameterPath(
-                        invalidOnlyPath, "invalid_song", "default");
-                MakeCameraOffsetSemanticallyInvalid(invalidOnlyParameters, 3);
+                WriteChart(invalidOnlyPath, "invalid_song", "invalid-only", 3);
+                MakeCameraOffsetSemanticallyInvalid(invalidOnlyPath, 3);
 
                 bool loaded = loader.TryLoadFromPath(
                     invalidOnlyPath, out _, out string error);
@@ -536,28 +540,37 @@ public static class REmindBaselineChecks
 
     private static void ParameterSave_ValidatesKnownAndPreservesUnresolved()
     {
-        ChartHolder known = EffectHolder(10001);
-        var metadata = new ChartEffectDocumentState.Metadata(
-            "song", "default", "", "revision");
-        bool rejected = false;
-        try
+        WithTemporaryDirectory(directory =>
         {
-            ChartEffectFileStore.SerializeParameters(new[] { known }, metadata);
-        }
-        catch (FormatException)
-        {
-            rejected = true;
-        }
-        Require(rejected,
-            "Save serialization accepted a known parameter range rejected by runtime.");
+            string path = Path.Combine(directory, "default.rd");
+            ChartHolder known = EffectHolder(10001);
+            var metadata = new ChartEffectDocumentState.Metadata(
+                "song", "default", "", "revision");
+            bool rejected = false;
+            try
+            {
+                ChartEffectFileStore.Save(path, ChartFileCodec.Serialize(
+                    new[] { known }, 120, 0, metadata));
+            }
+            catch (FormatException)
+            {
+                rejected = true;
+            }
+            Require(rejected && !File.Exists(path),
+                "Save accepted a known parameter range rejected by runtime.");
 
-        ChartHolder unresolved = EffectHolder(1);
-        unresolved.effectTypeId = string.Empty;
-        unresolved.effectCommandId = string.Empty;
-        string preserved = ChartEffectFileStore.SerializeParameters(
-            new[] { unresolved }, metadata);
-        Require(preserved.Contains("fx_sample"),
-            "An unresolved legacy Effect could not be preserved for later editing.");
+            ChartHolder unresolved = EffectHolder(1);
+            unresolved.effectTypeId = string.Empty;
+            unresolved.effectCommandId = string.Empty;
+            ChartEffectFileStore.Save(path, ChartFileCodec.Serialize(
+                new[] { unresolved }, 120, 0, metadata));
+            ChartFile preserved = ChartEffectFileStore.Load(path, out _, out _);
+            Require(preserved.chartDatas[0].effectId == "fx_sample" &&
+                    string.IsNullOrEmpty(preserved.chartDatas[0].effectTypeId) &&
+                    preserved.chartDatas[0].effectParametersJson != null &&
+                    preserved.chartDatas[0].effectParametersJson.Contains("offsetX"),
+                "An unresolved legacy Effect could not be preserved for later editing.");
+        });
     }
 
     private static void Judgement_DelayedInputBeatsFrameMiss()
@@ -1419,14 +1432,16 @@ public static class REmindBaselineChecks
         WithTemporaryDirectory(directory =>
         {
             string a = Path.Combine(directory, "a.rd"), b = Path.Combine(directory, "b.rd");
-            WritePair(a, "songA", "a1", 1);
-            WritePair(b, "songB", "b1", 2);
-            string parameterA = ChartEffectFileStore.GetParameterPath(a, "songA", "default");
-            string original = File.ReadAllText(parameterA);
-            try { WritePair(b, "songA", "b2", 3); }
-            catch (IOException) { /* Refusing a collision is a valid outcome. */ }
-            Require(File.ReadAllText(parameterA) == original,
-                "Overwriting existing b.rd with songA metadata changed a.rd's settings JSON.");
+            WriteChart(a, "songA", "a1", 1);
+            WriteChart(b, "songB", "b1", 2);
+            string original = File.ReadAllText(a);
+            WriteChart(b, "songA", "b2", 3);
+            Require(File.ReadAllText(a) == original && !File.Exists(a + ".bak"),
+                "Overwriting existing b.rd with songA metadata changed a.rd or its backup.");
+            ChartFile saved = ChartEffectFileStore.Load(b, out bool recovered, out _);
+            Require(!recovered && saved.MusicId == "songA" &&
+                    saved.EffectRevision == "b2" && GetCameraOffset(saved) == 3,
+                "Save As over an existing chart did not write the new settings to that chart.");
         });
     }
 
@@ -1545,8 +1560,8 @@ public static class REmindBaselineChecks
                 string chartPath = Path.Combine(directory, "stage5-flow.rd");
                 saver.SaveToPath(chartPath);
                 string savedRevision = ChartEffectDocumentState.Revision;
-                string parameterPath = ChartEffectFileStore.GetParameterPath(
-                    chartPath, "stage5_flow", "manual");
+                string parameterPath = Path.Combine(directory,
+                    "effect.stage5_flow.manual.json");
                 Require(File.Exists(chartPath) && !File.Exists(parameterPath) &&
                         !string.IsNullOrWhiteSpace(savedRevision) &&
                         !saver.HasUnsavedChanges,
@@ -1740,7 +1755,6 @@ public static class REmindBaselineChecks
                 ChartEffectDocumentState.Reset();
                 ChartFile reopened = loader.LoadFromPath(chartPath);
                 Require(reopened.FormatVersion == 1 &&
-                        !reopened.HasEffectParameterFile &&
                         reopened.EffectRevision == savedRevision &&
                         Math.Abs(core.Bpm - 120d) < 0.000001d &&
                         Math.Abs(core.StartCorrectionMs + 125d) < 0.000001d &&
@@ -2572,40 +2586,18 @@ public static class REmindBaselineChecks
     private static ChartHolder EffectHolder(double x) => new ChartHolder(0, 0)
     { isEffect = true, effectId = "fx_sample", effectTypeId = "camera.offset", effectCommandId = "", effectParametersJson = CameraJson(x) };
     private static string CameraJson(double x) => "{\"durationMs\":400,\"offsetX\":" + x.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
-    private static void WritePair(string path, string music, string revision, double x)
-    {
-        BuildPairText(music, revision, x, out string chartText,
-            out string parameterText);
-        ChartEffectFileStore.Save(path, chartText, parameterText);
-    }
+    private static void WriteChart(string path, string music, string revision, double x) =>
+        ChartEffectFileStore.Save(path, BuildChartText(music, revision, x));
 
-    private static void BuildPairText(string music, string revision, double x,
-        out string chartText, out string parameterText)
-    {
-        var holders = new[] { EffectHolder(x) };
-        var metadata = new ChartEffectDocumentState.Metadata(music, "default", "", revision);
-        XElement legacy = ChartEffectParameterCodec.ReadObject(
-            ChartFileCodec.Serialize(holders, 120, 0, metadata));
-        legacy.Add(ChartEffectParameterCodec.ReadObject(
-            "{\"difficultyId\":\"default\"}").Element("difficultyId"));
-        legacy.Element("formatVersion").Value = "8";
-        legacy.Element("notes").Name = "events";
-        XElement dictionary = legacy.Element("eventDictionary");
-        dictionary.Name = "effectDefinitions";
-        foreach (XElement entry in dictionary.Elements())
-            entry.Element("parameters")?.Remove();
-        legacy.Add(new XElement("hasEffectParameters",
-            new XAttribute("type", "boolean"), "true"));
-        chartText = ChartEffectParameterCodec.WriteObject(legacy);
-        parameterText = ChartEffectFileStore.SerializeParameters(holders,
-            metadata);
-    }
+    private static string BuildChartText(string music, string revision, double x) =>
+        ChartFileCodec.Serialize(new[] { EffectHolder(x) }, 120, 0,
+            new ChartEffectDocumentState.Metadata(music, "default", "", revision));
 
     private static void MakeCameraOffsetSemanticallyInvalid(
-        string parameterPath,
+        string chartPath,
         double originalOffset)
     {
-        string text = File.ReadAllText(parameterPath);
+        string text = File.ReadAllText(chartPath);
         var pattern = new Regex(
             "(\\\"offsetX\\\"\\s*:\\s*)([-+0-9.eE]+)",
             RegexOptions.CultureInvariant);
@@ -2616,11 +2608,11 @@ public static class REmindBaselineChecks
                     System.Globalization.CultureInfo.InvariantCulture,
                     out double parsedOffset) &&
                 parsedOffset == originalOffset,
-            "The synthetic sidecar could not be changed into an invalid camera offset.");
+            "The synthetic chart could not be changed into an invalid camera offset.");
         string invalid = text.Substring(0, match.Index) +
             match.Groups[1].Value + "10001" +
             text.Substring(match.Index + match.Length);
-        File.WriteAllText(parameterPath, invalid,
+        File.WriteAllText(chartPath, invalid,
             new System.Text.UTF8Encoding(false));
     }
 

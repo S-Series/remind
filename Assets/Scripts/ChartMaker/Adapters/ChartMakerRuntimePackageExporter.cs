@@ -15,14 +15,10 @@ public static class ChartMakerRuntimePackageExporter
     }
 
     public static string Export(string chartJson, int beatsPerMeasure = 4) =>
-        Export(chartJson, null, null, beatsPerMeasure);
+        Export(chartJson, null, beatsPerMeasure);
 
-    public static string Export(string chartJson, string effectParameterJson,
-        int beatsPerMeasure = 4) =>
-        Export(chartJson, effectParameterJson, null, beatsPerMeasure);
-
-    public static string Export(string chartJson, string effectParameterJson,
-        string difficultyId, int beatsPerMeasure = 4)
+    public static string Export(string chartJson, string difficultyId,
+        int beatsPerMeasure = 4)
     {
         if (string.IsNullOrWhiteSpace(chartJson))
             throw new FormatException("Chart data is empty.");
@@ -30,27 +26,10 @@ public static class ChartMakerRuntimePackageExporter
             throw new ArgumentOutOfRangeException(nameof(beatsPerMeasure));
 
         ChartFile chart = ChartFileCodec.Parse(chartJson, difficultyId);
-        if (chart.HasEffectParameterFile)
-        {
-            if (string.IsNullOrWhiteSpace(effectParameterJson))
-                throw new FormatException("Matching Effect parameters are missing.");
-            ChartEffectFileStore.ApplyParameters(chart,
-                effectParameterJson);
-        }
-        else if (!string.IsNullOrWhiteSpace(effectParameterJson))
-            throw new FormatException("Unexpected Effect parameter file.");
-
         string musicId = string.IsNullOrWhiteSpace(chart.MusicId)
             ? "untitled" : chart.MusicId;
         string resolvedDifficultyId = string.IsNullOrWhiteSpace(chart.DifficultyId)
             ? "default" : chart.DifficultyId;
-        if (chart.HasEffectParameterFile)
-        {
-            ChartEffectFileStore.ValidateFileId(musicId,
-                nameof(chart.MusicId));
-            ChartEffectFileStore.ValidateFileId(resolvedDifficultyId,
-                nameof(chart.DifficultyId));
-        }
 
         ChartHolder[] holders = chart.chartDatas ??
             Array.Empty<ChartHolder>();

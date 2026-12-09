@@ -84,7 +84,7 @@ public static class MusicCatalogBuilder
                 string packagePath = ChartMakerRuntimePackageExporter
                     .DefaultOutputPath(chartPath);
                 string packageText = ChartMakerRuntimePackageExporter.Export(
-                    chartText, null, difficultyId);
+                    chartText, difficultyId);
                 string packageFolder = ToAssetPath(projectRoot,
                     Path.GetDirectoryName(packagePath));
                 if (!AssetDatabase.IsValidFolder(packageFolder))
