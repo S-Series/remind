@@ -483,8 +483,8 @@ ChartDocument → ChartCompiler → Snapshot → Preview
   ChartMaker의 입력 액션과 데이터는 이 설정을 읽지 않는다.
   파일 내부 형식은 버전 3이며 기존 버전 1/2의 음량·보정·키 설정을 보존하고
   Space Tap은 OFF로 읽는다. 중앙 입력 확장의 검증 상태는 이 문서 첫 절을 따른다.
-  설정 UI는 `AppRoot`의 영속 Canvas 아래 `SettingsOverlay.prefab` 모달로
-  이동했다. Home은 AppRoot를 통해 열고 씬 이동 시 모달 탐색 참조를 정리한다.
+  설정 UI는 `AppRoot`의 영속 Canvas 아래 `SettingsPopup.prefab` 모달이다
+  (이전 `SettingsOverlay.prefab`은 삭제). Home은 AppRoot를 통해 열고 씬 이동 시 모달 탐색 참조를 정리한다.
   Character도 같은 영속 Canvas 아래 `CharacterOverlay.prefab`으로 배치했다.
   Home은 오버레이를 열고 BEGIN/닫기에서 Home으로 돌아온다. 현 단계의 캐릭터
   카드·프로필·스탯·스킬은 화면 시안이며 플레이 조건에 적용되지 않는다.
