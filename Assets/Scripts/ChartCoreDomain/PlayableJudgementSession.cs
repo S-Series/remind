@@ -5,6 +5,9 @@ namespace REmind.Charting
 {
     public enum ChartJudgementGrade { None, PerfectPlus, Perfect, Great, Miss }
 
+    /// <summary>What a Long note's body should show: not yet due, being held, or let go.</summary>
+    public enum LongNoteHoldState { Waiting, Holding, Dropped }
+
     public readonly struct ChartJudgementResolution
     {
         public ChartJudgementResolution(PlayableNoteSnapshot note, int segmentIndex,
@@ -38,11 +41,18 @@ namespace REmind.Charting
 
     /// <summary>
     /// Shared point/segment lifecycle. A Long interval is scored at its next
-    /// point. A missed interval can be rejoined by a new press at every Mid.
+    /// point. A missed interval can be rejoined by a new press at every Mid,
+    /// or picked up again inside the interval; that interval stays a Miss.
     /// Window values and grade modifiers are supplied by the product rule set.
     /// </summary>
     public sealed class PlayableJudgementSession
     {
+        /// <summary>
+        /// Result of an interval that was picked up after its start was lost. Miss
+        /// until Long notes are scored in smaller units than one result per interval.
+        /// </summary>
+        private const ChartJudgementGrade RecoveredGrade = ChartJudgementGrade.Miss;
+
         private sealed class Entry
         {
             public PlayableNoteSnapshot Note;
@@ -50,6 +60,7 @@ namespace REmind.Charting
             public bool Complete;
             public bool Joined;
             public bool PendingMidJoin;
+            public bool Recovered;
             public bool Held;
             public bool JoinAttempted;
             public ChartJudgementGrade JoinGrade;
@@ -57,6 +68,8 @@ namespace REmind.Charting
         }
 
         private readonly List<Entry> entries = new List<Entry>();
+        private readonly Dictionary<string, Entry> longEntries =
+            new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Func<PlayableNoteSnapshot, int, double,
             ChartJudgementGrade> judge;
         private readonly Func<PlayableNoteSnapshot, int, double> missWindow;
@@ -81,8 +94,30 @@ namespace REmind.Charting
                 throw new ArgumentOutOfRangeException(nameof(userOffsetMs));
             this.userOffsetMs = userOffsetMs;
             foreach (PlayableNoteSnapshot note in chart.Notes)
-                if (note.Kind != ChartNoteKind.Knob)
-                    entries.Add(new Entry { Note = note });
+            {
+                if (note.Kind == ChartNoteKind.Knob) continue;
+                var entry = new Entry { Note = note };
+                entries.Add(entry);
+                if (note.Points.Count > 1) longEntries[note.Id] = entry;
+            }
+        }
+
+        /// <summary>
+        /// Display state of a Long note. Waiting covers the time before the
+        /// Start and its still-open input window.
+        /// </summary>
+        public LongNoteHoldState GetLongNoteHoldState(string noteId,
+            double chartTimeMs, bool autoPlay = false)
+        {
+            if (noteId == null || !longEntries.TryGetValue(noteId, out Entry entry) ||
+                entry.Complete) return LongNoteHoldState.Waiting;
+            double offset = chartTimeMs - userOffsetMs - entry.Note.StartTimeMs;
+            if (autoPlay)
+                return offset >= 0d ? LongNoteHoldState.Holding : LongNoteHoldState.Waiting;
+            if (entry.Held) return LongNoteHoldState.Holding;
+            return entry.SegmentIndex == 0 && !entry.JoinAttempted &&
+                offset <= missWindow(entry.Note, 0)
+                    ? LongNoteHoldState.Waiting : LongNoteHoldState.Dropped;
         }
 
         public int PendingNoteCount
@@ -120,6 +155,7 @@ namespace REmind.Charting
                 entry.Complete = false;
                 entry.Joined = false;
                 entry.PendingMidJoin = false;
+                entry.Recovered = false;
                 entry.Held = false;
                 entry.JoinAttempted = false;
                 entry.JoinGrade = ChartJudgementGrade.None;
@@ -142,6 +178,7 @@ namespace REmind.Charting
                     entry.Held = false;
                     entry.Joined = false;
                     entry.PendingMidJoin = false;
+                    entry.Recovered = false;
                     entry.CenterReleaseTimeMs = null;
                 }
         }
@@ -155,6 +192,7 @@ namespace REmind.Charting
             bool freshPress = UpdateCentralInput(lane, pressed);
             if (currentGeneration != generation) return;
             UpdateCenterHolds(chartTimeMs);
+            Entry recoverable = null;
             foreach (Entry entry in entries)
             {
                 bool centralTap = entry.Note.Kind == ChartNoteKind.CenterTap;
@@ -207,12 +245,19 @@ namespace REmind.Charting
                             return;
                         }
                     }
+                    // A lost interval can be picked up again anywhere before its
+                    // next point, but only by a press no other note consumes.
+                    if (recoverable == null && !centralHold && !entry.Held &&
+                        (entry.JoinAttempted || startOffset > 0d) &&
+                        chartTimeMs - userOffsetMs < end.TimeMs)
+                        recoverable = entry;
                 }
                 else
                 {
                     entry.Held = false;
                     double endOffset = chartTimeMs - userOffsetMs - end.TimeMs;
-                    if (index + 1 == note.Points.Count - 1 && entry.Joined)
+                    if (index + 1 == note.Points.Count - 1 &&
+                        (entry.Joined || entry.Recovered))
                     {
                         ChartJudgementGrade grade = judge(note, index + 1,
                             endOffset);
@@ -220,7 +265,8 @@ namespace REmind.Charting
                         {
                             ChartJudgementGrade intervalGrade =
                                 (ChartJudgementGrade)Math.Max((int)grade,
-                                    (int)entry.JoinGrade);
+                                    (int)(entry.Joined ? entry.JoinGrade
+                                        : RecoveredGrade));
                             Emit(entry, index, intervalGrade, endOffset,
                                 end.TimeMs,
                                 chartTimeMs, false);
@@ -232,7 +278,13 @@ namespace REmind.Charting
                     // Releasing outside the End window breaks the interval.
                     entry.Joined = false;
                     entry.PendingMidJoin = false;
+                    entry.Recovered = false;
                 }
+            }
+            if (recoverable != null)
+            {
+                recoverable.Recovered = true;
+                recoverable.Held = true;
             }
         }
 
@@ -297,7 +349,9 @@ namespace REmind.Charting
                     ? ChartJudgementGrade.PerfectPlus
                     : (!isEnd || note.Kind == ChartNoteKind.CenterHold) && entry.Joined && entry.Held
                         ? entry.JoinGrade
-                        : ChartJudgementGrade.Miss;
+                        : !isEnd && entry.Recovered && entry.Held
+                            ? RecoveredGrade
+                            : ChartJudgementGrade.Miss;
                 Emit(entry, index, grade, timeMs - userOffsetMs - target,
                     target, timeMs, grade == ChartJudgementGrade.Miss);
                 if (currentGeneration != generation) return;
@@ -308,8 +362,10 @@ namespace REmind.Charting
                 }
                 entry.SegmentIndex++;
                 bool rejoinedAtMid = entry.PendingMidJoin;
-                entry.Joined = autoPlay || (entry.Joined && entry.Held) ||
+                entry.Joined = autoPlay ||
+                    ((entry.Joined || entry.Recovered) && entry.Held) ||
                     rejoinedAtMid;
+                entry.Recovered = false;
                 entry.JoinAttempted = entry.Joined;
                 if (!rejoinedAtMid && entry.Joined)
                     entry.JoinGrade = ChartJudgementGrade.PerfectPlus;

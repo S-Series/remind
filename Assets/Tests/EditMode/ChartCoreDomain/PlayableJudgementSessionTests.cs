@@ -250,6 +250,138 @@ namespace REmind.Charting.Tests
             Assert.That(results.Count, Is.EqualTo(1));
         }
 
+        [Test]
+        public void Hold_ReleasedThenPressedAgainIsHeldButStaysMiss()
+        {
+            var results = new List<ChartJudgementResolution>();
+            var session = Create(HoldChart(), results);
+            session.Input(0, 0d, true);
+            session.Input(0, 300d, false);
+            Assert.That(session.GetLongNoteHoldState("hold", 400d),
+                Is.EqualTo(LongNoteHoldState.Dropped));
+            session.Input(0, 500d, true);
+            Assert.That(session.GetLongNoteHoldState("hold", 600d),
+                Is.EqualTo(LongNoteHoldState.Holding));
+            session.Input(0, 1000d, false);
+
+            Assert.That(results.Count, Is.EqualTo(1));
+            Assert.That(results[0].Grade, Is.EqualTo(ChartJudgementGrade.Miss));
+            Assert.That(session.PendingNoteCount, Is.Zero);
+        }
+
+        [Test]
+        public void Hold_MissedStartPickedUpLateIsHeldButStaysMiss()
+        {
+            var results = new List<ChartJudgementResolution>();
+            var session = Create(HoldChart(), results);
+            Assert.That(session.GetLongNoteHoldState("hold", -500d),
+                Is.EqualTo(LongNoteHoldState.Waiting));
+            Assert.That(session.GetLongNoteHoldState("hold", 150d),
+                Is.EqualTo(LongNoteHoldState.Waiting),
+                "The Start input window is still open.");
+            Assert.That(session.GetLongNoteHoldState("hold", 151d),
+                Is.EqualTo(LongNoteHoldState.Dropped));
+            session.Input(0, 400d, true);
+            Assert.That(session.GetLongNoteHoldState("hold", 400d),
+                Is.EqualTo(LongNoteHoldState.Holding));
+            session.Input(0, 1000d, false);
+
+            Assert.That(results.Count, Is.EqualTo(1));
+            Assert.That(results[0].Grade, Is.EqualTo(ChartJudgementGrade.Miss));
+        }
+
+        [Test]
+        public void Hold_PickedUpButLetGoAgainStillMisses()
+        {
+            var results = new List<ChartJudgementResolution>();
+            var session = Create(HoldChart(), results);
+            session.Input(0, 400d, true);
+            session.Input(0, 700d, false);
+            Assert.That(session.GetLongNoteHoldState("hold", 700d),
+                Is.EqualTo(LongNoteHoldState.Dropped));
+            session.ProcessAutomatic(session.NextAutomaticTime(false), false);
+
+            Assert.That(results.Count, Is.EqualTo(1));
+            Assert.That(results[0].Grade, Is.EqualTo(ChartJudgementGrade.Miss));
+        }
+
+        [Test]
+        public void Hold_PressBeforeItsStartWindowDoesNotPickItUp()
+        {
+            var results = new List<ChartJudgementResolution>();
+            var session = Create(HoldChart(), results);
+            session.Input(0, -400d, true);
+            Assert.That(session.GetLongNoteHoldState("hold", -400d),
+                Is.EqualTo(LongNoteHoldState.Waiting));
+        }
+
+        [Test]
+        public void Hold_AutoPlayHoldsFromTheStart()
+        {
+            var session = Create(HoldChart(), new List<ChartJudgementResolution>());
+            Assert.That(session.GetLongNoteHoldState("hold", -1d, true),
+                Is.EqualTo(LongNoteHoldState.Waiting));
+            Assert.That(session.GetLongNoteHoldState("hold", 0d, true),
+                Is.EqualTo(LongNoteHoldState.Holding));
+        }
+
+        [Test]
+        public void LongScratch_PickedUpInsideIntervalMissesItThenContinues()
+        {
+            var results = new List<ChartJudgementResolution>();
+            var session = Create(LongScratchChart(), results);
+            session.Input((int)ChartLane.GroundLeft, 500d, true);
+            session.ProcessAutomatic(1000d, false);
+            session.ProcessAutomatic(2000d, false);
+            session.Input((int)ChartLane.GroundLeft, 3000d, false);
+
+            Assert.That(results.Count, Is.EqualTo(3));
+            Assert.That(results[0].Grade, Is.EqualTo(ChartJudgementGrade.Miss));
+            Assert.That(results[1].Grade,
+                Is.EqualTo(ChartJudgementGrade.PerfectPlus));
+            Assert.That(results[2].Grade, Is.EqualTo(ChartJudgementGrade.Perfect));
+        }
+
+        [Test]
+        public void DroppedLong_DoesNotTakeAPressAnotherNoteAccepts()
+        {
+            var document = new ChartDocument(4800, 4, 120);
+            document.Notes.Add(new ChartDocumentNote("long", ChartNoteKind.LongScratch,
+                (int)ChartLane.GroundLeft, 0, 2400));
+            document.Notes.Add(new ChartDocumentNote("inside", ChartNoteKind.Scratch,
+                (int)ChartLane.GroundLeft, 1200));
+            document.Notes.Add(new ChartDocumentNote("after", ChartNoteKind.Scratch,
+                (int)ChartLane.GroundLeft, 2640));
+            ChartCompileResult compiled = ChartCompiler.Compile(document);
+            Assert.That(compiled.Succeeded, Is.True);
+            var results = new List<ChartJudgementResolution>();
+            var session = Create(compiled.Snapshot, results);
+
+            session.Input((int)ChartLane.GroundLeft, 500d, true);
+            Assert.That(results.Count, Is.EqualTo(1));
+            Assert.That(results[0].Note.Id, Is.EqualTo("inside"));
+            Assert.That(session.GetLongNoteHoldState("long", 500d),
+                Is.EqualTo(LongNoteHoldState.Dropped));
+
+            // Past the End time the Long can no longer be picked up.
+            session.Input((int)ChartLane.GroundLeft, 600d, false);
+            session.Input((int)ChartLane.GroundLeft, 1050d, true);
+            Assert.That(results.Count, Is.EqualTo(2));
+            Assert.That(results[1].Note.Id, Is.EqualTo("after"));
+            Assert.That(session.GetLongNoteHoldState("long", 1050d),
+                Is.EqualTo(LongNoteHoldState.Dropped));
+        }
+
+        private static PlayableChartSnapshot HoldChart()
+        {
+            var document = new ChartDocument(4800, 4, 120);
+            document.Notes.Add(new ChartDocumentNote("hold", ChartNoteKind.Hold,
+                0, 0, 2400));
+            ChartCompileResult result = ChartCompiler.Compile(document);
+            Assert.That(result.Succeeded, Is.True);
+            return result.Snapshot;
+        }
+
         private static PlayableJudgementSession Create(
             PlayableChartSnapshot chart,
             List<ChartJudgementResolution> results)
