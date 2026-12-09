@@ -16,24 +16,35 @@ using UnityEngine.UI;
 
 namespace REmind.Gameplay.Tests
 {
-    public sealed class MusicSelectScrollTests
+    public sealed class MusicSelectScrollTests : EditModeIsolatedFixture
     {
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
-        private bool enteredPlayMode;
+
+        // Entering Play Mode reloads the domain. Inside the test body that loses the closure
+        // object holding locals captured by Press(), so enter before the body starts.
+        [UnitySetUp]
+        public IEnumerator EnterPlayModeBeforeTest()
+        {
+            yield return new EnterPlayMode();
+        }
 
         [UnityTest]
         public IEnumerator MusicSelectWrapsInBothDirectionsAndFillsItsViewport()
         {
-            if (!Application.isPlaying)
-            {
-                enteredPlayMode = true;
-                yield return new EnterPlayMode();
-            }
             Assert.That(Application.isPlaying, Is.True);
-            yield return SceneManager.LoadSceneAsync("MusicSelect");
+            // An EditMode test does not wait on a yielded AsyncOperation, so wait for the scene itself.
+            SceneManager.LoadSceneAsync("MusicSelect");
+            MusicSelectController controller = null;
+            float loadDeadline = Time.realtimeSinceStartup + 30f;
+            while (!controller && Time.realtimeSinceStartup < loadDeadline)
+            {
+                yield return null;
+                controller = UnityEngine.Object.FindFirstObjectByType<MusicSelectController>();
+            }
+            Assert.That(controller, Is.Not.Null, "Active scene: " + SceneManager.GetActiveScene().name);
             yield return null;
-            var controller = UnityEngine.Object.FindFirstObjectByType<MusicSelectController>();
             var viewport = Get<RectTransform>(controller, "trackContainer");
+            Assert.That(viewport, Is.Not.Null);
             var tracks = Get<MusicTrackRow[]>(controller, "tracks");
             var order = Get<List<int>>(controller, "visibleOrder");
             Assert.That(order.Count, Is.GreaterThanOrEqualTo(3));
@@ -138,14 +149,6 @@ namespace REmind.Gameplay.Tests
                 UnityEngine.Object.DestroyImmediate(settings);
             }
             yield return new ExitPlayMode();
-            enteredPlayMode = false;
-        }
-
-        [UnityTearDown]
-        public IEnumerator ExitAfterFailure()
-        {
-            if (enteredPlayMode && Application.isPlaying) yield return new ExitPlayMode();
-            enteredPlayMode = false;
         }
 
         private static IEnumerator WaitForCenter(MusicSelectController controller, RectTransform viewport)
