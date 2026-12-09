@@ -323,6 +323,13 @@ namespace REmind.Gameplay.Input.Judgement
 
         public void ClearRegisteredNoteViews() { noteViews.Clear(); }
 
+        public LongNoteHoldState GetLongNoteHoldState(string noteId,
+            double chartTimeMs)
+        {
+            return session?.GetLongNoteHoldState(noteId, chartTimeMs,
+                IsAutoPlayEnabled) ?? LongNoteHoldState.Waiting;
+        }
+
         public void ClearInitialization()
         {
             pendingInputs.Clear();

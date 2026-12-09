@@ -41,6 +41,7 @@ namespace REmind.Gameplay.Demo
         private PreparedGameplayChart preparedChart;
         private ScratchMotionPath legacyLinePath = ScratchMotionPath.Empty;
         private PlayableChartView chartView;
+        private System.Func<string, double, LongNoteHoldState> longNoteHoldState;
         public bool IsReady { get; private set; }
         public string LastError { get; private set; }
 
@@ -132,9 +133,12 @@ namespace REmind.Gameplay.Demo
                         ? AppRoot.Current.Settings.VisualOffsetMs : 0d;
                 double chartTimeMs = gameManager.CorePlayMs -
                     preparedChart.ChartOffsetMs - visualOffsetMs;
-                cameraPosition.z += (float)(
-                    preparedChart.Snapshot.ScrollMap.FloorPositionAtTime(
-                        chartTimeMs) * EffectiveSpeedMultiplier);
+                double floorPosition = preparedChart.Snapshot.ScrollMap
+                    .FloorPositionAtTime(chartTimeMs);
+                cameraPosition.z += (float)(floorPosition * EffectiveSpeedMultiplier);
+                chartView?.UpdateLongBodies(floorPosition,
+                    gameManager.CorePlayMs - preparedChart.ChartOffsetMs,
+                    longNoteHoldState ??= judgementSystem.GetLongNoteHoldState);
 
                 PathCameraState pathCamera = EvaluatePathCamera(chartTimeMs);
                 if (pathCamera.IsDriven)

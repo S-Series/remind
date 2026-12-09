@@ -18,6 +18,23 @@ namespace REmind.Presentation
         private readonly List<GameObject> generatedLineSegments = new List<GameObject>();
         private readonly Dictionary<FourPointGraphic, bool> hiddenLineSources =
             new Dictionary<FourPointGraphic, bool>();
+        private readonly List<LongBody> longBodies = new List<LongBody>();
+
+        // World units a let-go body stays visible past the judgement line.
+        private const float DroppedTailLength = 6f;
+        private const float DroppedBrightness = 0.4f;
+
+        private sealed class LongBody
+        {
+            public string NoteId;
+            public GameObject View;
+            public NoteLength Length;
+            public NoteLength.RibbonPoint[] Points; // y is the distance from the Start.
+            public float StartY;
+            public float FullLength;
+            public float Clip;
+            public float Brightness = 1f;
+        }
 
         public PlayableChartView(Transform noteField, Material knobPathMaterial,
             double speedMultiplier, PlayableChartSnapshot chart)
@@ -37,6 +54,7 @@ namespace REmind.Presentation
             }
 
             BuildKnobFieldLines();
+            longBodies.Clear();
 
             IReadOnlyList<PlayableNoteSnapshot> notes = chart.Notes;
             for (int noteIndex = 0; noteIndex < notes.Count; noteIndex++)
@@ -80,9 +98,21 @@ namespace REmind.Presentation
                             note.Lane >= 4 && note.Lane < 8 ? -2f : 0f);
                         if ((note.Kind == ChartNoteKind.Hold || note.Kind == ChartNoteKind.LongScratch) &&
                             TryBuildBoxLongRibbon(ribbon, note.Points[0],
-                                note.Points[note.Points.Count - 1], note.Lane))
+                                note.Points[note.Points.Count - 1], note.Lane,
+                                out NoteLength.RibbonPoint[] bodyPoints))
+                        {
+                            longBodies.Add(new LongBody
+                            {
+                                NoteId = note.Id,
+                                View = noteObject,
+                                Length = ribbon.GetComponent<NoteLength>(),
+                                Points = bodyPoints,
+                                StartY = (float)note.Points[0].FloorPosition,
+                                FullLength = bodyPoints[bodyPoints.Length - 1].y
+                            });
                             break;
-                        if (BendLongRibbon(ribbon, start, end, note.Lane)) continue;
+                        }
+                        if (BendLongRibbon(ribbon, start, end, note.Lane, out _)) continue;
                         if (note.Kind == ChartNoteKind.CenterHold)
                         {
                             FloorNoteGeometry.SetSegmentLength(ribbon,
@@ -169,8 +199,68 @@ namespace REmind.Presentation
             return points;
         }
 
-        private bool BendLongRibbon(GameObject ribbon, PlayableNotePoint start, PlayableNotePoint end, int lane)
+        /// <summary>
+        /// Keeps a held Long body cut at the judgement line and lets a let-go
+        /// body pass it dimmed. <paramref name="lineFloorPosition"/> is the
+        /// floor position currently on the line.
+        /// </summary>
+        public void UpdateLongBodies(double lineFloorPosition, double chartTimeMs,
+            Func<string, double, LongNoteHoldState> stateOf)
         {
+            float line = (float)lineFloorPosition;
+            float tail = DroppedTailLength / (float)speedMultiplier;
+            foreach (LongBody body in longBodies)
+            {
+                if (!body.View || !body.View.activeSelf) continue;
+                float clip = 0f, brightness = 1f;
+                if (line > body.StartY)
+                {
+                    LongNoteHoldState state = stateOf(body.NoteId, chartTimeMs);
+                    clip = Mathf.Clamp(line - body.StartY -
+                        (state == LongNoteHoldState.Holding ? 0f : tail), 0f, body.FullLength);
+                    if (state == LongNoteHoldState.Dropped) brightness = DroppedBrightness;
+                }
+                if (clip != body.Clip)
+                {
+                    body.Clip = clip;
+                    Transform ribbon = body.Length.transform;
+                    Vector3 position = ribbon.localPosition;
+                    position.y = body.StartY + clip;
+                    ribbon.localPosition = position;
+                    body.Length.SetRibbon(body.FullLength - clip, ClipPoints(body.Points, clip));
+                }
+                if (brightness != body.Brightness)
+                {
+                    body.Brightness = brightness;
+                    body.Length.SetRibbonBrightness(brightness);
+                }
+            }
+        }
+
+        private static NoteLength.RibbonPoint[] ClipPoints(NoteLength.RibbonPoint[] source, float clip)
+        {
+            if (clip <= 0f) return source;
+            var result = new List<NoteLength.RibbonPoint>(source.Length);
+            for (int i = 1; i < source.Length; i++)
+            {
+                NoteLength.RibbonPoint a = source[i - 1], b = source[i];
+                if (b.y <= clip) continue;
+                if (result.Count == 0)
+                {
+                    float t = Mathf.InverseLerp(a.y, b.y, clip);
+                    result.Add(new NoteLength.RibbonPoint(Mathf.Lerp(a.x1, b.x1, t),
+                        Mathf.Lerp(a.x2, b.x2, t), clip));
+                }
+                result.Add(b);
+            }
+            // Fully clipped: the zero length hides the ribbon, the points are unused.
+            return result.Count < 2 ? source : result.ToArray();
+        }
+
+        private bool BendLongRibbon(GameObject ribbon, PlayableNotePoint start, PlayableNotePoint end, int lane,
+            out NoteLength.RibbonPoint[] ribbonPoints)
+        {
+            ribbonPoints = null;
             if (chart.KnobPaths.Count == 0 || !ribbon.TryGetComponent(out NoteLength length)) return false;
             float startX = LineOffset(start.TimeMs);
             ribbon.transform.localPosition = new Vector3(NoteFieldLayout.LaneX(lane) + startX, (float)start.FloorPosition,
@@ -184,13 +274,16 @@ namespace REmind.Presentation
             foreach (Vector2 point in KnobLineSamples())
                 if (point.y > start.FloorPosition && point.y < end.FloorPosition) Add(point.x, point.y);
             Add(LineOffset(end.TimeMs), (float)end.FloorPosition);
-            length.SetRibbon((float)(end.FloorPosition - start.FloorPosition), points.ToArray());
+            ribbonPoints = points.ToArray();
+            length.SetRibbon((float)(end.FloorPosition - start.FloorPosition), ribbonPoints);
             return true;
         }
 
         private bool TryBuildBoxLongRibbon(GameObject ribbon,
-            PlayableNotePoint start, PlayableNotePoint end, int lane)
+            PlayableNotePoint start, PlayableNotePoint end, int lane,
+            out NoteLength.RibbonPoint[] ribbonPoints)
         {
+            ribbonPoints = null;
             if (!ribbon.TryGetComponent(out NoteLength length)) return false;
             Transform cap = ribbon.transform.Find("Start Cap");
             if (!cap || !cap.GetComponent<MeshRenderer>()) return false;
@@ -199,13 +292,19 @@ namespace REmind.Presentation
             if (ribbon.TryGetComponent(out BoxCollider2D capCollider))
                 capCollider.enabled = false;
 
-            if (BendLongRibbon(ribbon, start, end, lane)) return true;
+            if (BendLongRibbon(ribbon, start, end, lane, out ribbonPoints)) return true;
 
             ribbon.transform.localPosition = new Vector3(
                 NoteFieldLayout.LaneX(lane), (float)start.FloorPosition,
                 ribbon.transform.localPosition.z);
-            length.SetStraightLength(
-                (float)Math.Abs(end.FloorPosition - start.FloorPosition));
+            float bodyLength = (float)Math.Abs(end.FloorPosition - start.FloorPosition);
+            length.SetStraightLength(bodyLength);
+            float halfWidth = length.DefaultHalfWidth;
+            ribbonPoints = new[]
+            {
+                new NoteLength.RibbonPoint(-halfWidth, halfWidth, 0f),
+                new NoteLength.RibbonPoint(-halfWidth, halfWidth, bodyLength)
+            };
             return true;
         }
 

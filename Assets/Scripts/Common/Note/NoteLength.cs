@@ -30,6 +30,16 @@ public sealed class NoteLength : MonoBehaviour
     [Header("Editor Preview")]
     [SerializeField] private GameObject unlinkedPreviewRibbon;
 
+    private static readonly int[] TintProperties =
+    {
+        Shader.PropertyToID("_Color"),
+        Shader.PropertyToID("_TopColor"),
+        Shader.PropertyToID("_SideTopColor"),
+        Shader.PropertyToID("_SideBottomColor"),
+        Shader.PropertyToID("_EdgeColor")
+    };
+
+    private Color[] ribbonBaseTints;
     private float currentLength;
     private GameObject ribbonObject;
     private MeshFilter ribbonMeshFilter;
@@ -148,6 +158,43 @@ public sealed class NoteLength : MonoBehaviour
         {
             ribbonCollider.enabled = enabled &&
                 currentLength > Mathf.Epsilon;
+        }
+    }
+
+    /// <summary>생성 리본의 색을 원래 색 대비 배율로 어둡게 하거나 되돌립니다.</summary>
+    public void SetRibbonBrightness(float brightness)
+    {
+        if (!ribbonMaterial)
+        {
+            return;
+        }
+
+        if (ribbonBaseTints == null)
+        {
+            ribbonBaseTints = new Color[TintProperties.Length];
+
+            for (int i = 0; i < TintProperties.Length; i++)
+            {
+                if (ribbonMaterial.HasProperty(TintProperties[i]))
+                {
+                    ribbonBaseTints[i] =
+                        ribbonMaterial.GetColor(TintProperties[i]);
+                }
+            }
+        }
+
+        for (int i = 0; i < TintProperties.Length; i++)
+        {
+            if (!ribbonMaterial.HasProperty(TintProperties[i]))
+            {
+                continue;
+            }
+
+            Color tint = ribbonBaseTints[i];
+            tint.r *= brightness;
+            tint.g *= brightness;
+            tint.b *= brightness;
+            ribbonMaterial.SetColor(TintProperties[i], tint);
         }
     }
 

@@ -37,6 +37,7 @@ public sealed class ManualTestPlayScene : MonoBehaviour
     private PlayableChartSnapshot chart;
     private PlayableChartView chartView;
     private PlayableJudgementSession judgement;
+    private Func<string, double, LongNoteHoldState> longNoteHoldState;
     private PreparedEffectPlan effects;
     private EffectRunner effectRunner;
     private EffectCameraMixer effectCamera;
@@ -156,6 +157,7 @@ public sealed class ManualTestPlayScene : MonoBehaviour
             musicSource.timeSamples = 0;
             musicSource.PlayScheduled(clock.OriginDspTime);
             MoveCamera(correctionMs);
+            UpdateLongBodies(correctionMs);
             playing = true;
             inputMap.Enable();
         }
@@ -185,6 +187,7 @@ public sealed class ManualTestPlayScene : MonoBehaviour
             ProcessFrame(chartTime);
             effectCamera.Apply();
             MoveCamera(chartTime);
+            UpdateLongBodies(chartTime);
             if (effectRunner.Failure != null)
                 RequestExit(effectRunner.Failure.Message, true);
             else if (effectRunner.TransitionRequested)
@@ -287,6 +290,10 @@ public sealed class ManualTestPlayScene : MonoBehaviour
             : (float)chart.ScratchCameraTiltMap.EvaluateAtTime(chartTime);
         cameraMotion.localRotation = originalCameraRotation * Quaternion.Euler(0f, (float)path.YawDegrees, roll);
     }
+
+    private void UpdateLongBodies(double chartTime) =>
+        chartView.UpdateLongBodies(chart.ScrollMap.FloorPositionAtTime(chartTime), chartTime,
+            longNoteHoldState ??= (id, time) => judgement.GetLongNoteHoldState(id, time));
 
     private GameObject PrefabFor(ChartNoteKind kind) => kind switch
     {
