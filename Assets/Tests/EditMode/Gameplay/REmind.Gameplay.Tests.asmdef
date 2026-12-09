@@ -1,6 +1,6 @@
 {
   "name": "REmind.Gameplay.Tests",
-  "references": ["REmind.Gameplay", "REmind.ChartCore", "REmind.Common", "REmind.NoteRules", "REmind.Presentation", "Unity.InputSystem"],
+  "references": ["REmind.Gameplay", "REmind.ChartCore", "REmind.Common", "REmind.NoteRules", "REmind.Presentation", "Unity.InputSystem", "UnityEngine.UI", "Unity.TextMeshPro"],
   "includePlatforms": ["Editor"],
   "autoReferenced": false,
   "defineConstraints": ["UNITY_INCLUDE_TESTS"],
