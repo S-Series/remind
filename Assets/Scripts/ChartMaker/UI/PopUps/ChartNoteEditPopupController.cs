@@ -17,6 +17,7 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
 
     private ChartNoteSelectionController selectionController;
     private ChartPlacementController placementController;
+    private FileToChart fileLoader;
     private GameObject selectedNoteObject;
     private NoteType selectedNoteType = NoteType.Unknown;
     private VisualElement rootElement;
@@ -69,7 +70,8 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
     public void Initialize(
         VisualElement root,
         ChartNoteSelectionController selection,
-        ChartPlacementController placement)
+        ChartPlacementController placement,
+        FileToChart loader)
     {
         if (isInitialized || root == null || !selection || !placement)
         {
@@ -78,6 +80,7 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
 
         selectionController = selection;
         placementController = placement;
+        fileLoader = loader;
         rootElement = root;
         editWindow = root.Q<VisualElement>("note-edit-window");
         titleBar = root.Q<VisualElement>("note-edit-title-bar");
@@ -845,14 +848,13 @@ public sealed class ChartNoteEditPopupController : MonoBehaviour
 
     private void HandleReloadEffectRequested()
     {
-        FileToChart loader = FindFirstObjectByType<FileToChart>();
-        if (!loader)
+        if (!fileLoader)
         {
             SetError("Chart file loader is unavailable.");
             return;
         }
 
-        if (!loader.TryReloadEffectParameters(out string error))
+        if (!fileLoader.TryReloadEffectParameters(out string error))
         {
             SetError(error);
             return;

@@ -2687,9 +2687,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     {
         if (!chartCore)
         {
-            chartCore = ChartCore.Instance != null
-                ? ChartCore.Instance
-                : FindFirstObjectByType<ChartCore>();
+            chartCore = ChartCore.Instance;
         }
     }
 

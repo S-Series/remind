@@ -68,11 +68,6 @@ public sealed class ChartAction : MonoBehaviour,
             inputCamera = Camera.main;
         }
 
-        if (!chartScroll)
-        {
-            chartScroll = FindFirstObjectByType<ChartScroll>();
-        }
-
         if (!inputCamera)
         {
             Debug.LogError("ChartAction requires an input camera.", this);

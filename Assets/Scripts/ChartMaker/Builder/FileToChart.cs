@@ -21,11 +21,6 @@ public sealed class FileToChart : MonoBehaviour
 
     private void Awake()
     {
-        if (!placementController)
-        {
-            placementController = FindFirstObjectByType<ChartPlacementController>();
-        }
-
         if (!chartToFile)
         {
             chartToFile = GetComponent<ChartToFile>();
@@ -263,9 +258,7 @@ public sealed class FileToChart : MonoBehaviour
     {
         if (!chartCore)
         {
-            chartCore = ChartCore.Instance != null
-                ? ChartCore.Instance
-                : FindFirstObjectByType<ChartCore>();
+            chartCore = ChartCore.Instance;
         }
     }
 

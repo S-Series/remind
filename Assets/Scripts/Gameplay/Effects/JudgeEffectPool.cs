@@ -161,11 +161,6 @@ namespace REmind.Gameplay.Effects
 
         private void CollectReferences()
         {
-            if (judgementSystem == null)
-            {
-                judgementSystem = FindFirstObjectByType<NoteJudgementSystem>();
-            }
-
             if (effectPrefab == null)
             {
                 effectPrefab = GetComponentInChildren<JudgeEffect>(true);

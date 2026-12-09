@@ -21,11 +21,6 @@ namespace REmind.Gameplay.Effects
                 audioSource = GetComponent<AudioSource>();
             }
 
-            if (!judgementSystem)
-            {
-                judgementSystem = FindFirstObjectByType<NoteJudgementSystem>();
-            }
-
             if (!audioSource || !judgementSystem)
             {
                 Debug.LogError(
