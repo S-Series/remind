@@ -24,7 +24,6 @@ public static class SettingsPopupPrefabBuilder
     private const string BootstrapScene = "Assets/Scenes/Bootstrap.unity";
     private const string GameScene = "Assets/Scenes/Game.unity";
     private const string MusicSelectScene = "Assets/Scenes/MusicSelect.unity";
-    private const string LegacyOverlayName = "SettingsOverlay";
     private static readonly Color PanelColor = new(0.055f, 0.075f, 0.14f, 0.96f);
     private static readonly Color InnerColor = new(0.075f, 0.10f, 0.18f, 0.91f);
     private static readonly Color ButtonColor = new(0.13f, 0.17f, 0.29f, 0.98f);
@@ -225,9 +224,6 @@ public static class SettingsPopupPrefabBuilder
             throw new InvalidOperationException(
                 "Bootstrap AppRoot has no overlay Canvas and GraphicRaycaster.");
 
-        // The popup replaces the old hand-placed overlay; its items moved into GameSettingsItems.
-        Transform legacy = appRoot.transform.Find(LegacyOverlayName);
-        if (legacy) UnityEngine.Object.DestroyImmediate(legacy.gameObject);
         Transform existing = appRoot.transform.Find("SettingsPopup");
         if (existing) UnityEngine.Object.DestroyImmediate(existing.gameObject);
 

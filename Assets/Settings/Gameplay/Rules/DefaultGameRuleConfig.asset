@@ -26,6 +26,7 @@ MonoBehaviour:
     perfect: 1
     great: 1
     miss: -10
+  healthDeltaReferenceNoteCount: 200
   maxScore: 1000000
   scoreWeight:
     perfectPlus: 1

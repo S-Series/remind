@@ -238,6 +238,10 @@ public abstract class GameRule : MonoBehaviour
         return Mathf.Clamp(BaseInitialHealth, 0, GetMaxHealth(context));
     }
 
+    /// <summary>
+    /// Authored delta before note-count scaling. Play uses the
+    /// ApplyHealthDelta overload that takes the judgement count.
+    /// </summary>
     public int GetHealthDelta(JudgeResult result, RuleContext context)
     {
         if (RequiredConfig.SpecialHardGauge != null)
@@ -267,8 +271,17 @@ public abstract class GameRule : MonoBehaviour
     {
         SpecialHardGaugeSettings special = RequiredConfig.SpecialHardGauge;
         if (special == null)
-            return Math.Max(0d, Math.Min(currentHealth +
-                GetHealthDelta(result, context), GetMaxHealth(context)));
+        {
+            double scale = RequiredConfig.GetHealthDeltaScale(judgementCount);
+            // Unscaled rules keep the exact integer path.
+            double scaled = scale == 1d
+                ? GetHealthDelta(result, context)
+                : ModifyFractionalHealthDelta(
+                    CalculateBaseHealthDelta(result, context) * scale,
+                    result, context);
+            return Math.Max(0d, Math.Min(currentHealth + scaled,
+                GetMaxHealth(context)));
+        }
 
         double delta = ModifyFractionalHealthDelta(special.GetDelta(result,
             currentHealth, GetMaxHealth(context), judgementCount), result,

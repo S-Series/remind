@@ -48,7 +48,7 @@ Game: MusicCatalog → 선택한 난이도의 RuntimePackage
 | 씬/화면 | 구성과 소유권 |
 | --- | --- |
 | Bootstrap | `AppRoot` 초기화, `BootstrapLoadingController` 표시 완료 후 새 입력 대기 |
-| Home | 주 메뉴, `CharacterOverlay.prefab`·`SettingsOverlay.prefab` 모달과 선택 복원 |
+| Home | 주 메뉴, `CharacterOverlay.prefab`·`SettingsPopup.prefab` 모달과 선택 복원 |
 | MusicSelect | 카탈로그·곡/난이도 선택·미리듣기·즐겨찾기 |
 | Game | 채보 준비·오디오·입력·판정·점수/체력·표시·Pause/Result 전환 |
 | Result | 1회 전달된 `GameResultSnapshot`과 카탈로그·로컬 진행 표시 |
