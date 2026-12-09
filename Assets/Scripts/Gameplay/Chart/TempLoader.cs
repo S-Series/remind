@@ -83,13 +83,7 @@ namespace REmind.Gameplay.Chart
 
             if (NoteField == null)
             {
-                GameObject noteFieldObject = GameObject.Find("NoteField");
-                NoteField = noteFieldObject != null ? noteFieldObject.transform : null;
-            }
-
-            if (NoteField == null)
-            {
-                Debug.LogError("NoteField was not found.", this);
+                Debug.LogError("NoteField is not assigned.", this);
                 return;
             }
 
