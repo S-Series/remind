@@ -250,13 +250,21 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   정의한다. `MenuNavigationController`는 활성 범위와 선택 복원만 맡고,
   방향 이동·Submit은 `InputSystemUIInputModule`/`Selectable`에 맡긴다.
   실제 플레이 중 Pause 진입만 Gameplay 입력에서 처리한다.
-- Settings는 별도 씬을 열지 않는다. `SettingsOverlay.prefab` 인스턴스는
-  Bootstrap의 영속 `AppRoot` Canvas 아래에 둔다. Home은 `AppRoot`에 열기를
-  요청하고 Option도 같은 Settings 모달을 연다. 현재 `MenuNavigationController`의
-  모달 Scope로 Push/Pop한다.
-  씬이 바뀌면 오버레이와 씬 소유 탐색 참조를 정리한다. 설정 데이터는
-  `LocalGameSettingsStore`가 소유하며 Prefab은 표시와 입력만 맡는다.
-  기존 Settings 씬은 제거했다.
+- Settings는 별도 씬을 열지 않는다. 공용 `SettingsPopup.prefab` 인스턴스 하나를
+  Bootstrap의 영속 `AppRoot` Canvas 아래에 두고 Home(Option 포함), Music Select
+  (`O` 키·우상단 버튼), Game 일시정지(Settings 버튼)가 모두 `AppRoot.TryOpenSettings`로
+  같은 팝업을 연다. 화면에 `MenuNavigationController`가 있으면 그 위에 모달 Scope를
+  Push/Pop하고, 없으면(Music Select) 팝업 자신의 탐색 컨트롤러를 쓴다.
+  팝업이 열린 동안과 닫힌 직후 1프레임은 `AppRoot.IsSettingsOpen`이 아래 화면의
+  Esc·단축키를 막는다. 씬이 바뀌면 팝업과 탐색 참조를 정리한다.
+  설정 행은 Prefab에 직접 배치하지 않는다. `GameSettingsItems`가 행 목록(분류·이름·
+  설명·값 표시·변경 동작)을 데이터로 등록하고 팝업은 그 목록으로 행을 생성한다.
+  새 설정은 이 목록에 한 항목을 추가해 만든다.
+  설정 값·검증·버전 이행은 `GameSettings`가 소유하고, 저장 위치는
+  `IGameSettingsStorage` 뒤에 둔다(현재 `LocalFileGameSettingsStorage`). 나중에
+  클라우드 저장으로 바꿀 때는 저장소 구현만 교체한다.
+  이전 `SettingsOverlay.prefab`·`SettingsMenuController`는 Bootstrap에서 빠졌고
+  삭제 대기 중이다. 기존 Settings 씬은 제거했다.
 - Character 선택 화면은 `CharacterOverlay.prefab`으로 Bootstrap의 영속 `AppRoot`
   Canvas 아래에 둔다. Home의 Character 버튼은 현재 메뉴 탐색 범위 위에 모달
   Scope를 연다. 두 모달의 `OverlayPresentation`은 비축척 시간으로 패널의

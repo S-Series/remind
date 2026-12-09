@@ -109,7 +109,7 @@ Home 선택을 복원한다.
 | 점수·콤보·체력 | `GameplaySessionState`가 GameRule 결과를 반영 |
 | 판정 통계·최대 콤보와 결과 확정 | `GameFlowController` → `GameResultSnapshot` |
 | 영구 진행·즐겨찾기 | `AppRoot`가 소유한 `LocalPlayerDataStore` |
-| 사용자 음량·판정 보정·키 | `AppRoot`가 소유한 `LocalGameSettingsStore` |
+| 사용자 음량·판정/화면 보정·노트 속도·타이밍 표시·키 | `AppRoot`가 소유한 `GameSettings` (저장은 `IGameSettingsStorage`) |
 | 씬 전환 상태 / 표시 | `SceneTransitionController` / `CrystalTransitionPlayer` |
 
 Resume은 세션을 유지하고 Restart는 성공한 시작 경계에서 판정·Effect·집계를
