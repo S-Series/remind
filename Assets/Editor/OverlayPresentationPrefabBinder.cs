@@ -9,16 +9,12 @@ public static class OverlayPresentationPrefabBinder
 {
     private const string CharacterPath =
         "Assets/Prefabs/UI/CharacterOverlay.prefab";
-    private const string SettingsPath =
-        "Assets/Prefabs/UI/SettingsOverlay.prefab";
 
     [MenuItem("ReMind/Bind Overlay Presentation")]
     public static void Bind()
     {
         BindPrefab<CharacterOverlayController>(CharacterPath,
             "04_CharacterDetails");
-        BindPrefab<SettingsMenuController>(SettingsPath,
-            "SettingsPanel");
         AssetDatabase.SaveAssets();
         Debug.Log("OVERLAY_PRESENTATION_PREFABS_BOUND");
     }
