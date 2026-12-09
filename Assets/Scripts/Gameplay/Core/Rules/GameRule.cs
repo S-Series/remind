@@ -243,6 +243,9 @@ public abstract class GameRule : MonoBehaviour
         if (RequiredConfig.SpecialHardGauge != null)
             throw new InvalidOperationException(
                 "Special Hard health needs the judgement count and current health.");
+        if (RequiredConfig.StormGauge != null)
+            throw new InvalidOperationException(
+                "Storm health needs its session gauge state.");
         int delta = CalculateBaseHealthDelta(result, context);
 
         for (int i = 0; i < modifiers.Count; i++)
@@ -267,8 +270,41 @@ public abstract class GameRule : MonoBehaviour
             return Math.Max(0d, Math.Min(currentHealth +
                 GetHealthDelta(result, context), GetMaxHealth(context)));
 
-        double delta = special.GetDelta(result,
-            currentHealth, GetMaxHealth(context), judgementCount);
+        double delta = ModifyFractionalHealthDelta(special.GetDelta(result,
+            currentHealth, GetMaxHealth(context), judgementCount), result,
+            context);
+        double changedHealth = currentHealth + delta;
+        return Math.Max(0d, Math.Min(changedHealth, GetMaxHealth(context)));
+    }
+
+    /// <summary>Null unless the active rule is a Storm gauge.</summary>
+    public StormGauge CreateStormGauge(int noteCount, double chartLengthMs,
+        double startTimeMs, RuleContext context)
+    {
+        StormGaugeSettings storm = RequiredConfig.StormGauge;
+        return storm == null ? null : new StormGauge(storm,
+            GetInitialHealth(context), GetMaxHealth(context), noteCount,
+            chartLengthMs, startTimeMs);
+    }
+
+    /// <summary>
+    /// Storm replaces the life delta: the gauge supplies the scaled value
+    /// (including miss pressure) and the same modifiers as other gauges apply,
+    /// so a chart effect's damage multiplier works the same for every character.
+    /// </summary>
+    public double ApplyStormJudgement(StormGauge gauge, JudgeResult result,
+        RuleContext context)
+    {
+        if (gauge == null) throw new ArgumentNullException(nameof(gauge));
+        double delta = gauge.TakeJudgementDelta(result,
+            context.EvaluationTimeMs);
+        return gauge.ApplyDelta(
+            ModifyFractionalHealthDelta(delta, result, context));
+    }
+
+    private double ModifyFractionalHealthDelta(double delta,
+        JudgeResult result, RuleContext context)
+    {
         for (int i = 0; i < modifiers.Count; i++)
         {
             if (modifiers[i] is IPreciseHealthDeltaModifier precise)
@@ -284,8 +320,7 @@ public abstract class GameRule : MonoBehaviour
                     context) - rounded;
             }
         }
-        double changedHealth = currentHealth + delta;
-        return Math.Max(0d, Math.Min(changedHealth, GetMaxHealth(context)));
+        return delta;
     }
 
     public double GetScoreWeight(JudgeResult result, RuleContext context)

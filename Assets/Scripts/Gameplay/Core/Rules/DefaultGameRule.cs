@@ -36,7 +36,9 @@ public sealed class DefaultGameRule : GameRule
 
     private bool HasClearHealth(double health)
     {
-        return GaugeType == HealthGaugeType.Hard
+        // Storm, like Hard, clears with any gauge left, but only fails at the end.
+        return GaugeType == HealthGaugeType.Hard ||
+               GaugeType == HealthGaugeType.Storm
             ? health > 0d
             : health >= 70d;
     }

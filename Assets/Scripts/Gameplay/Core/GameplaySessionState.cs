@@ -20,7 +20,9 @@ namespace REmind.Gameplay
         private Func<PlayableNoteSnapshot, RuleContext> contextFactory;
         private bool bound;
         private int totalNoteCount;
+        private double chartLengthMs;
         private int attemptGeneration;
+        private StormGauge stormGauge;
 
         public event Action StateChanged;
 
@@ -33,6 +35,8 @@ namespace REmind.Gameplay
         public bool HasPreparedChart { get; private set; }
         public bool IsReadyForPlayback => HasPreparedChart && bound;
         public int TotalNoteCount => totalNoteCount;
+        /// <summary>Live Storm gauge, or null when the rule is not Storm.</summary>
+        public StormGauge StormGauge => stormGauge;
 
         private void Awake()
         {
@@ -50,8 +54,34 @@ namespace REmind.Gameplay
             Unbind();
         }
 
+        private void Update()
+        {
+            // Storm drains with chart time between judgements. Paused playback
+            // holds SongTimeMs, so nothing drains while paused.
+            if (stormGauge == null || !gameManager || !gameManager.GamePlay ||
+                gameManager.PlaybackState != PlaybackState.Playing)
+            {
+                return;
+            }
+
+            if (stormGauge.Advance(gameManager.GamePlay.SongTimeMs))
+            {
+                CurrentHealth = stormGauge.Value;
+                NotifyStateChanged();
+            }
+        }
+
         public bool TryConfigureChart(
             int noteCount,
+            out string error)
+        {
+            return TryConfigureChart(noteCount, 0d, out error);
+        }
+
+        /// <param name="lengthMs">Song time of the final judgement; scales Storm drain. 0 = unknown.</param>
+        public bool TryConfigureChart(
+            int noteCount,
+            double lengthMs,
             out string error)
         {
             if (noteCount < 0)
@@ -85,6 +115,8 @@ namespace REmind.Gameplay
             try
             {
                 totalNoteCount = noteCount;
+                chartLengthMs = double.IsNaN(lengthMs) ||
+                    double.IsInfinity(lengthMs) ? 0d : Math.Max(0d, lengthMs);
                 HasPreparedChart = true;
                 ResetForFreshSession();
                 error = null;
@@ -104,6 +136,8 @@ namespace REmind.Gameplay
             unchecked { attemptGeneration++; }
             HasPreparedChart = false;
             totalNoteCount = 0;
+            chartLengthMs = 0d;
+            stormGauge = null;
             CurrentHealth = 0d;
             CurrentCombo = 0;
             CurrentScore = 0d;
@@ -221,6 +255,13 @@ namespace REmind.Gameplay
 
             bool completesChart = totalNoteCount > 0 &&
                 JudgedNoteCount + 1 >= totalNoteCount;
+            if (stormGauge != null)
+            {
+                // Drain up to the judgement's own chart time first, so the
+                // low-health Miss rule sees the gauge as it was at that moment.
+                stormGauge.Advance(judgementEvent.EvaluationTimeMs);
+                CurrentHealth = stormGauge.Value;
+            }
             RuleContext before = new RuleContext(
                 CurrentHealth,
                 CurrentCombo,
@@ -230,11 +271,14 @@ namespace REmind.Gameplay
                 completesChart,
                 judgementEvent.EvaluationTimeMs);
 
-            double nextHealth = gameRule.ApplyHealthDelta(
-                CurrentHealth,
-                judgementEvent.Result,
-                before,
-                totalNoteCount);
+            double nextHealth = stormGauge != null
+                ? gameRule.ApplyStormJudgement(stormGauge,
+                    judgementEvent.Result, before)
+                : gameRule.ApplyHealthDelta(
+                    CurrentHealth,
+                    judgementEvent.Result,
+                    before,
+                    totalNoteCount);
             double nextScore = gameRule.ClampScore(
                 CurrentScore + gameRule.CalculateScoreDelta(
                     judgementEvent.Result,
@@ -282,10 +326,13 @@ namespace REmind.Gameplay
                 return;
             }
 
-            ResetForFreshSession();
+            ResetForFreshSessionAt(songTimeMs);
         }
 
-        private void ResetForFreshSession()
+        // Tests find this by name through reflection, so it has no overloads.
+        private void ResetForFreshSession() => ResetForFreshSessionAt(0d);
+
+        private void ResetForFreshSessionAt(double startTimeMs)
         {
             unchecked { attemptGeneration++; }
             RuleContext initial = new RuleContext(
@@ -296,7 +343,13 @@ namespace REmind.Gameplay
                 false,
                 false,
                 0d);
-            CurrentHealth = gameRule.GetInitialHealth(initial);
+            // Created here (not at configure time) so it uses the rule
+            // committed for this attempt. Resume never reaches this.
+            stormGauge = gameRule.CreateStormGauge(totalNoteCount,
+                chartLengthMs, startTimeMs, initial);
+            CurrentHealth = stormGauge != null
+                ? stormGauge.Value
+                : gameRule.GetInitialHealth(initial);
             CurrentCombo = 0;
             CurrentScore = 0d;
             JudgedNoteCount = 0;

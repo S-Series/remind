@@ -15,6 +15,8 @@ public sealed class GameRuleConfig : ScriptableObject
     [SerializeField] private JudgeHealthDeltaSettings healthDelta = new JudgeHealthDeltaSettings();
     [SerializeField] private bool useSpecialHardGauge;
     [SerializeField] private SpecialHardGaugeSettings specialHardGauge;
+    [Tooltip("Used only when Gauge Type is Storm.")]
+    [SerializeField] private StormGaugeSettings stormGauge = new StormGaugeSettings();
 
     [Header("Score")]
     [SerializeField, Min(0)] private int maxScore = 1_000_000;
@@ -39,6 +41,8 @@ public sealed class GameRuleConfig : ScriptableObject
     public JudgeHealthDeltaSettings HealthDelta => healthDelta;
     public SpecialHardGaugeSettings SpecialHardGauge =>
         useSpecialHardGauge ? specialHardGauge : null;
+    public StormGaugeSettings StormGauge =>
+        gaugeType == HealthGaugeType.Storm ? stormGauge : null;
     public int MaxScore => maxScore;
     public JudgeScoreWeightSettings ScoreWeight => scoreWeight;
     public RankThresholdSettings RankThresholds => rankThresholds;
@@ -85,6 +89,13 @@ public sealed class GameRuleConfig : ScriptableObject
                     "Special Hard health values require a positive Hard gauge.");
             specialHardGauge.Validate();
         }
+        if (gaugeType == HealthGaugeType.Storm)
+        {
+            if (stormGauge == null || maxHealth == 0)
+                throw new InvalidOperationException(
+                    "Storm gauge values require a positive max health.");
+            stormGauge.Validate();
+        }
     }
 
     private void OnValidate()
@@ -98,6 +109,11 @@ public sealed class GameRuleConfig : ScriptableObject
         if (healthDelta == null)
         {
             healthDelta = new JudgeHealthDeltaSettings();
+        }
+
+        if (stormGauge == null)
+        {
+            stormGauge = new StormGaugeSettings();
         }
 
         if (scoreWeight == null)

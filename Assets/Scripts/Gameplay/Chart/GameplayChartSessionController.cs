@@ -189,8 +189,15 @@ namespace REmind.Gameplay.Chart
                     invalidationError);
             }
 
+            double lastJudgementMs = 0d;
+            foreach (JudgementTarget target in
+                prepared.Snapshot.JudgementTargets)
+                lastJudgementMs = Math.Max(lastJudgementMs,
+                    target.TargetTimeMs + prepared.ChartOffsetMs);
+
             if (!sessionState.TryConfigureChart(
                     prepared.Snapshot.JudgementUnitCount,
+                    lastJudgementMs,
                     out string stateError))
             {
                 return FailInvalidating(stateError);
@@ -207,11 +214,6 @@ namespace REmind.Gameplay.Chart
                     "The prepared Snapshot could not initialize judgement.");
             }
 
-            double lastJudgementMs = 0d;
-            foreach (JudgementTarget target in
-                prepared.Snapshot.JudgementTargets)
-                lastJudgementMs = Math.Max(lastJudgementMs,
-                    target.TargetTimeMs + prepared.ChartOffsetMs);
             if (gameManager.GamePlay.CurrentSong != null &&
                 !gameManager.GamePlay.SetCompletionTimeMs(
                     lastJudgementMs + 1000d))
