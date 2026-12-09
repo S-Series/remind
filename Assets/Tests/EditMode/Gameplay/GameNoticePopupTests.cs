@@ -20,10 +20,9 @@ using UnityEngine.UI;
 
 namespace REmind.Gameplay.Tests
 {
-    public sealed class GameNoticePopupTests
+    public sealed class GameNoticePopupTests : EditModeIsolatedFixture
     {
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
-        private bool enteredPlayMode;
 
         private static void Set(object target, string field, object value) =>
             target.GetType().GetField(field, Hidden).SetValue(target, value);
@@ -276,21 +275,11 @@ namespace REmind.Gameplay.Tests
             Assert.That(h.Text("bodyText"), Is.EqualTo("게임을 초기화하지 못했습니다. 게임을 다시 실행해주세요."));
         }
 
-        [UnityTearDown]
-        public IEnumerator ExitAfterFailure()
-        {
-            if (enteredPlayMode && Application.isPlaying) yield return new ExitPlayMode();
-            enteredPlayMode = false;
-        }
-
+        // Runs after the base set-up, which guarantees Edit Mode, so every test enters Play Mode fresh.
         [UnitySetUp]
         public IEnumerator EnterPlayModeForLifecycleChecks()
         {
-            if (!Application.isPlaying)
-            {
-                enteredPlayMode = true;
-                yield return new EnterPlayMode();
-            }
+            yield return new EnterPlayMode();
             Assert.That(Application.isPlaying, Is.True);
         }
 

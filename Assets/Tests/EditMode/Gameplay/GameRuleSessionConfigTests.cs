@@ -8,7 +8,9 @@ using UnityEngine;
 
 namespace REmind.Gameplay.Tests
 {
-    public sealed class GameRuleSessionConfigTests
+    // Session copies are destroyed immediately only in Edit Mode, so this fixture must not
+    // inherit a Play Mode left behind by an earlier fixture.
+    public sealed class GameRuleSessionConfigTests : EditModeIsolatedFixture
     {
         [Test]
         public void FourGradeWindowsIncludeEarlyMissBoundary()

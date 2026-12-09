@@ -12,22 +12,13 @@ using UnityEngine.UI;
 
 namespace REmind.Gameplay.Tests
 {
-    public sealed class HomeMenuActionsTests
+    public sealed class HomeMenuActionsTests : EditModeIsolatedFixture
     {
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
-        private bool enteredPlayMode;
-
-        [UnityTearDown]
-        public IEnumerator LeavePlayModeAfterFailure()
-        {
-            if (enteredPlayMode && Application.isPlaying) yield return new ExitPlayMode();
-            enteredPlayMode = false;
-        }
 
         [UnityTest]
         public IEnumerator StoryClickAndSubmit_ShowPendingNoticeAndKeepKeyboardNavigation()
         {
-            enteredPlayMode = true;
             yield return new EnterPlayMode();
             var root = new GameObject("Home Pending Story Test");
             root.SetActive(false);
@@ -91,7 +82,6 @@ namespace REmind.Gameplay.Tests
             yield return null;
             Assert.That(root == null, Is.True);
             yield return new ExitPlayMode();
-            enteredPlayMode = false;
         }
     }
 }
