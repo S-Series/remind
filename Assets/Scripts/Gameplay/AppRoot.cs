@@ -36,12 +36,12 @@ namespace REmind.Gameplay
         private GameAttemptStartSnapshot activeAttempt;
         private GameResultSnapshot pendingResult;
         private LocalPlayerDataStore playerData;
-        private LocalGameSettingsStore settings;
+        private GameSettings settings;
         private bool hasFocus = true;
         private bool applicationPaused;
         private bool voicePlaybackActive;
         [SerializeField] private SceneTransitionController sceneTransition;
-        [SerializeField] private SettingsMenuController settingsOverlay;
+        [SerializeField] private SettingsPopupController settingsPopup;
         [SerializeField] private CharacterOverlayController characterOverlay;
         [SerializeField] private CharacterCatalog characterCatalog;
         [SerializeField] private ItemCatalog itemCatalog;
@@ -63,7 +63,7 @@ namespace REmind.Gameplay
         }
         public string PlayerDataError => playerDataError;
         public string EquippedCharacterId => playerData?.EquippedCharacterId;
-        public LocalGameSettingsStore Settings => settings;
+        public GameSettings Settings => settings;
         public float MusicGain => settings.MusicVolume *
             (voicePlaybackActive && settings.ReduceBgmDuringVoice ? 0.4f : 1f);
         public bool IsTransitioning => sceneTransition &&
@@ -79,20 +79,26 @@ namespace REmind.Gameplay
         public bool TryTransitionToScene(string sceneName) =>
             sceneTransition && sceneTransition.TransitionTo(sceneName);
 
+        /// <summary>True while the settings popup owns input, including the frame it closed.</summary>
+        public bool IsSettingsOpen => settingsPopup && settingsPopup.BlocksInput;
+
+        /// <summary>
+        /// Opens the shared settings popup. Pass the screen's navigation when it
+        /// has one (Home, Pause); null lets the popup drive its own (Music Select).
+        /// </summary>
         public bool TryOpenSettings(MenuNavigationController navigation)
         {
-            if (duplicate || IsTransitioning || !settingsOverlay || !navigation ||
+            if (duplicate || IsTransitioning || !settingsPopup || settings == null ||
                 characterOverlay && characterOverlay.IsOverlayOpen)
                 return false;
-            if (settingsOverlay.IsOverlayOpen) return true;
-            settingsOverlay.OpenOverlay(navigation);
-            return settingsOverlay.IsOverlayOpen;
+            if (settingsPopup.IsOpen) return true;
+            return settingsPopup.Open(settings, navigation, ApplyAudioPreferences);
         }
 
         public bool TryOpenCharacter(MenuNavigationController navigation)
         {
             if (duplicate || IsTransitioning || !characterOverlay || !navigation ||
-                settingsOverlay && settingsOverlay.IsOverlayOpen)
+                settingsPopup && settingsPopup.IsOpen)
                 return false;
             if (characterOverlay.IsOverlayOpen) return true;
             characterOverlay.OpenOverlay(navigation);
@@ -502,9 +508,9 @@ namespace REmind.Gameplay
                 Debug.LogError("Player startup data failed: " +
                     exception, this);
             }
-            settings = LocalGameSettingsStore.Load(
-                System.IO.Path.Combine(Application.persistentDataPath,
-                    "player-settings-v1.json"));
+            // Local file for now; a cloud backend replaces only the storage.
+            settings = GameSettings.Load(
+                LocalFileGameSettingsStorage.InPersistentData());
             ApplyAudioPreferences();
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using NUnit.Framework;
@@ -19,7 +19,7 @@ namespace REmind.Gameplay.Tests
             GameObject instance = null;
             try
             {
-                LocalGameSettingsStore settings = LocalGameSettingsStore.Load(path);
+                GameSettings settings = GameSettings.LoadFile(path);
                 settings.SetLaneBinding(0, "<Keyboard>/a");
                 settings.SetMusicVolume(0.4f);
                 settings.SetJudgementOffsetMs(25d);
@@ -53,7 +53,7 @@ namespace REmind.Gameplay.Tests
                 isOn.SetValue(toggle, true);
                 Assert.IsFalse((bool)isOn.GetValue(toggle), "A refused change must restore the toggle.");
                 Assert.AreEqual(savedBeforeEnable, File.ReadAllText(path));
-                LocalGameSettingsStore reloaded = LocalGameSettingsStore.Load(path);
+                GameSettings reloaded = GameSettings.LoadFile(path);
                 Assert.IsFalse(reloaded.SpaceTapEnabled);
                 Assert.AreEqual("<Keyboard>/a", reloaded.GetLaneBinding(0));
                 Assert.AreEqual(0.4f, reloaded.MusicVolume);
@@ -68,7 +68,7 @@ namespace REmind.Gameplay.Tests
                     BindingFlags.Instance | BindingFlags.NonPublic).Invoke(controller, null);
                 Assert.IsTrue((bool)isOn.GetValue(toggle));
                 isOn.SetValue(toggle, false);
-                LocalGameSettingsStore afterOff = LocalGameSettingsStore.Load(path);
+                GameSettings afterOff = GameSettings.LoadFile(path);
                 Assert.IsFalse(afterOff.SpaceTapEnabled);
                 Assert.AreEqual("<Keyboard>/a", afterOff.GetLaneBinding(0));
                 Assert.AreEqual(0.7f, afterOff.MusicVolume);
