@@ -20,6 +20,19 @@ public sealed class StormGauge
     public double MaxValue { get; }
     public StormGaugeScale Scale { get; }
 
+    /// <summary>Gauge lost per second of chart time, after the length scale.</summary>
+    public double DrainPerSecond => drainPerMs * 1000d;
+    public bool IsLowHealth => Value <= settings.LowHealthThreshold;
+    /// <summary>Multiplier a Miss would get at the last advanced chart time.</summary>
+    public double CurrentMissMultiplier => MissMultiplierAt(lastAdvanceMs);
+
+    // Readouts of the last judgement, for tuning displays only.
+    public JudgeResult? LastJudgement { get; private set; }
+    /// <summary>Pressure multiplier the last Miss used; 1 for other results.</summary>
+    public double LastMissMultiplier { get; private set; } = 1d;
+    /// <summary>Change the last ApplyDelta really made, after clamping.</summary>
+    public double LastAppliedDelta { get; private set; }
+
     public StormGauge(StormGaugeSettings settings, double initialValue,
         double maxValue, int noteCount, double chartLengthMs,
         double startTimeMs)
@@ -43,6 +56,11 @@ public sealed class StormGauge
         pressure * Math.Pow(0.5d,
             Math.Max(0d, chartTimeMs - lastPressureMs) / halfLifeMs);
 
+    /// <summary>Pressure multiplier a Miss at the given chart time would get.</summary>
+    public double MissMultiplierAt(double chartTimeMs) =>
+        Math.Min(settings.MaxPressureMultiplier,
+            1d + settings.PressureMultiplierPerPoint * PressureAt(chartTimeMs));
+
     /// <summary>Apply time drain up to chart time. Earlier times are ignored.</summary>
     public bool Advance(double chartTimeMs)
     {
@@ -61,6 +79,8 @@ public sealed class StormGauge
     public double TakeJudgementDelta(JudgeResult result, double chartTimeMs)
     {
         double time = double.IsNaN(chartTimeMs) ? lastAdvanceMs : chartTimeMs;
+        LastJudgement = result;
+        LastMissMultiplier = 1d;
         switch (result)
         {
             case JudgeResult.PerfectPlus:
@@ -70,11 +90,11 @@ public sealed class StormGauge
                 AddPressure(time, settings.PressurePerGreat);
                 return settings.GetHitValue(result) * Scale.NoteScale;
             case JudgeResult.Miss:
-                double baseMiss = Value <= settings.LowHealthThreshold
+                double baseMiss = IsLowHealth
                     ? settings.LowHealthMiss
                     : settings.Miss;
-                double multiplier = Math.Min(settings.MaxPressureMultiplier,
-                    1d + settings.PressureMultiplierPerPoint * PressureAt(time));
+                double multiplier = MissMultiplierAt(time);
+                LastMissMultiplier = multiplier;
                 AddPressure(time, settings.PressurePerMiss);
                 return baseMiss * Scale.NoteScale * multiplier;
             default:
@@ -84,7 +104,9 @@ public sealed class StormGauge
 
     public double ApplyDelta(double delta)
     {
+        double previous = Value;
         if (!double.IsNaN(delta)) Value = Clamp(Value + delta);
+        LastAppliedDelta = Value - previous;
         return Value;
     }
 

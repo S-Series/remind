@@ -42,6 +42,12 @@ namespace REmind.Gameplay
         {
             contextFactory = CreateRuleContext;
             ResolveReferences();
+            // Tuning readout; editor and development builds only.
+            if (Application.isPlaying && Debug.isDebugBuild &&
+                !GetComponent<StormGaugeDebugOverlay>())
+            {
+                gameObject.AddComponent<StormGaugeDebugOverlay>();
+            }
         }
 
         private void OnEnable()
