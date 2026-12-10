@@ -17,7 +17,7 @@ MonoBehaviour:
     perfectWindowMs: 80
     greatWindowMs: 130
     missWindowMs: 175
-  gaugeType: 0
+  gaugeType: 3
   maxHealth: 100
   initialHealth: 0
   clearHealth: 70
@@ -27,6 +27,31 @@ MonoBehaviour:
     great: 1
     miss: -10
   healthDeltaReferenceNoteCount: 200
+  useSpecialHardGauge: 0
+  specialHardGauge:
+    rfReferenceCount: 1000
+    perfect: 0.25
+    great: -0.5
+    miss: -7.5
+    damageReductionThresholdPercent: 30
+    damageMultiplierBelowThreshold: 0.5
+  stormGauge:
+    referenceNoteCount: 1000
+    referenceLengthSeconds: 120
+    minScale: 0.25
+    maxScale: 4
+    drainPerSecond: 0.15
+    perfectPlus: 0.25
+    perfect: 0.2
+    great: 0.1
+    miss: -0.9
+    lowHealthMiss: -0.5
+    lowHealthThreshold: 35
+    pressureHalfLifeMs: 800
+    pressureMultiplierPerPoint: 0.5
+    maxPressureMultiplier: 3
+    pressurePerMiss: 1
+    pressurePerGreat: 0
   maxScore: 1000000
   scoreWeight:
     perfectPlus: 1

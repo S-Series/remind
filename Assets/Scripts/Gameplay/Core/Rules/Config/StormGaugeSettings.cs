@@ -18,13 +18,13 @@ public sealed class StormGaugeSettings
 
     [Header("Values at the reference chart")]
     [Tooltip("Gauge lost per second of chart time.")]
-    [SerializeField, Min(0f)] private float drainPerSecond = 1.5f;
-    [SerializeField] private float perfectPlus = 2.5f;
-    [SerializeField] private float perfect = 2f;
-    [SerializeField] private float great = 1f;
-    [SerializeField] private float miss = -9f;
+    [SerializeField, Min(0f)] private float drainPerSecond = 0.15f;
+    [SerializeField] private float perfectPlus = 0.25f;
+    [SerializeField] private float perfect = 0.2f;
+    [SerializeField] private float great = 0.1f;
+    [SerializeField] private float miss = -0.9f;
     [Tooltip("Miss value used while the gauge is at or below lowHealthThreshold.")]
-    [SerializeField] private float lowHealthMiss = -5f;
+    [SerializeField] private float lowHealthMiss = -0.5f;
     [SerializeField, Min(0f)] private float lowHealthThreshold = 35f;
 
     [Header("Miss pressure (inertia)")]
