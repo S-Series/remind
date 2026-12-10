@@ -1,8 +1,8 @@
 ---
 owner: claude        # claude | codex | gemini | human
-status: review       # todo | in-progress | blocked | review | done
-branch: agent/claude-test-env-unify
-updated: 2026-12-09
+status: done       # todo | in-progress | blocked | review | done
+branch: main
+updated: 2026-12-10
 ---
 
 # EditMode 테스트 실패 정리 (테스트 환경 통일)

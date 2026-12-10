@@ -1,8 +1,8 @@
 ---
 owner: claude
 status: review
-branch: agent/claude-normal-gauge-scale
-updated: 2026-12-09
+branch: main
+updated: 2026-12-10
 ---
 
 # Normal 게이지 노트 수 보정
@@ -33,7 +33,7 @@ Normal 게이지만 노트 수 보정이 없어서 노트 70개 미만 채보는
 
 ## Next
 
-- 미검증: 실제 플레이 체감
+- main에 병합됨(2026-12-09). 미검증: 실제 플레이 체감
 - `GameRule.GetHealthDelta(int)`는 보정 전 값을 돌려준다. 플레이 경로는 `ApplyHealthDelta(double, ..., judgementCount)`만 쓴다.
 
 ## Blockers

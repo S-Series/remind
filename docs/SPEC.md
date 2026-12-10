@@ -41,6 +41,10 @@ Unity Editor가 열려 있으면 batch 실행은 거절된다. 결과는 매번 
 .\Tools\Run-EffectBaseline.ps1 -CoreOnly
 ```
 
+EditMode 기준선(2026-12-09 15:20 실행): 605개 중 604 통과. 실패 1개는 의도된 빈 채보
+`EffectBaselineTests.Acceptance("GameScene_WiresFullSongAndFlow")`이며 고칠 대상이 아니다.
+실패가 2개 이상이면 회귀로 본다. 최신 수치는 `Assets/Docs/TASKS.md` 맨 위 현황에 적는다.
+
 수동 Test Play 스모크(격리 체크아웃에서): `Assets/Docs/MIGRATION.md`의 `ManualTestPlaySmoke.Run` 명령.
 판정 성능 기준선: `Tools/Performance/README.md`.
 Unity MCP 연결: `Tools/UnityMcp/README.md`.
@@ -52,7 +56,7 @@ Unity MCP 연결: `Tools/UnityMcp/README.md`.
 | 무엇을 만드는가 | `Assets/Docs/PRODUCT.md`, `GameOverview.md` |
 | 목표 구조 | `Assets/Docs/ARCHITECTURE.md`, `GameplayStructure.md` |
 | 구조 개편 상태 | `Assets/Docs/MIGRATION.md`, `ChartCoreRefactoring.md` |
-| 순서와 현재 작업 | `Assets/Docs/ROADMAP.md`, `TASKS.md`, `Milestones.md` |
+| 순서와 현재 작업 | `Assets/Docs/ROADMAP.md`, `TASKS.md`, `Milestones.md`. 에이전트용 요약은 `handoff/current-state.md` |
 | 채보 포맷 | `Assets/Docs/ChartFormat.md` |
 | 판정과 리듬 규칙 | `Assets/Docs/RhythmSystem.md` |
 | 곡·해금·인벤토리 | `Assets/Docs/MusicContent.md`, `Inventory.md` |

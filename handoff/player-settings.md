@@ -1,8 +1,8 @@
 ---
 owner: claude
-status: review
-branch: agent/claude-player-settings
-updated: 2026-12-09
+status: done
+branch: main
+updated: 2026-12-10
 ---
 
 # 플레이어 설정 저장소 + 공용 설정 팝업
@@ -20,7 +20,8 @@ updated: 2026-12-09
 
 ## Next
 
-- 실제 화면 확인(미검증): 팝업 레이아웃, 일시정지 Settings 버튼 위치, 곡 선택 설정 버튼 위치, `<` `>` 글리프, 키보드 이동·Esc 닫기.
+- 2026-12-10 마스터 실플레이로 설정창 정상 확인. main에 병합됨. 구 설정창 삭제도 커밋됨.
+- 실제 화면 세부: 팝업 레이아웃, 일시정지 Settings 버튼 위치, 곡 선택 설정 버튼 위치, `<` `>` 글리프, 키보드 이동·Esc 닫기.
 - `PlayableGameSmokeRunner` 설정 단계 미실행.
 - 노트 속도·판정 보정·레인 키는 일시정지 중 바꿔도 Restart로는 반영되지 않고 다음 곡부터 적용된다.
 - 구 설정창(`SettingsMenuController`, `SettingsOverlay.prefab`, `SettingsOverlayPrefabBuilder`, `SettingsSpaceTapTests`)은 삭제했다. 작업 트리에 미커밋. 삭제 후 EditMode 593 중 592 통과(테스트 1개가 같이 빠져 총수가 1 줄었다). Space Tap 끄기 전용 동작은 `GameSettingsItemsTests`가 검증한다.

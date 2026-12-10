@@ -1,8 +1,8 @@
 ---
 owner: claude
-status: review
+status: done
 branch: main
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # 멀티 에이전트 인수인계 구조 도입

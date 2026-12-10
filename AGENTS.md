@@ -417,6 +417,9 @@ Claude, Codex, Gemini가 같은 저장소에서 일한다. 이 `AGENTS.md`가 �
 
 - 기준 브랜치는 `main`. `main`에 직접 커밋하지 않는 것이 원칙이며, 브랜치는 `main`에서 딴다.
 - 커밋과 push는 마스터가 직접 한다(10절의 자동 commit / 자동 push 금지와 같다). 에이전트는 변경을 작업 트리에 남기고, 필요하면 커밋 단위별 파일 목록과 메시지를 추천한다.
+- 마스터가 그 자리에서 커밋을 지시한 경우에만 에이전트가 커밋한다. 이때도 작업 단위로 나누고, push는 따로 지시받기 전에는 하지 않는다.
+- 마스터 PC의 git은 PATH에 없다. GitHub Desktop에 들어 있는 git을 쓴다. 작업 폴더의 줄바꿈은 CRLF다.
+- GitHub 원격 브랜치 삭제는 에이전트 권한으로 되지 않는다. 마스터가 직접 한다.
 - 커밋 메시지는 영어 Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`). 문서 본문은 한국어.
 - force-push, 다른 사람 브랜치의 히스토리 재작성, 공유 `git stash` 사용은 금지.
 
@@ -444,7 +447,14 @@ git worktree remove .worktrees/<slug>
 - Unity 주의: worktree마다 `Library`를 새로 임포트하므로 첫 실행이 오래 걸린다. 같은 프로젝트 폴더를 Unity Editor 두 개가 동시에 열 수 없다. 원본 폴더의 `Library`를 복사하지 않는다.
 - worktree의 브랜치 이름을 handoff 파일의 `branch`에 적는다.
 
-### 13.6 Forbidden (Multi-Agent)
+### 13.6 Working Agreements
+
+- 작업을 시작하기 전에 `handoff/current-state.md`를 읽는다. 현재 상태, 다음 작업, 마스터 결정 대기 항목이 있다.
+- 관련된 코드 삭제와 리팩터링은 에이전트 판단에 맡긴다(마스터 위임, 2026-12-09). 10절의 "명시적인 이유"는 여전히 필요하므로 무엇을 왜 지웠는지 handoff 파일에 적는다. 커밋과 push는 이 위임에 포함되지 않는다.
+- EditMode 기준선은 "실패 1개 = 의도된 빈 채보"다(`docs/SPEC.md` 4절). 이 테스트를 고치거나 지우지 않는다.
+- 마스터에게 하는 보고는 한국어로 짧게 한다. 핵심 한 줄을 먼저 쓰고, 경고와 숫자는 줄이지 않는다.
+
+### 13.7 Forbidden (Multi-Agent)
 
 - 다른 에이전트의 `in-progress` 작업 수정
 - 마스터 허락 없는 commit / push / force-push

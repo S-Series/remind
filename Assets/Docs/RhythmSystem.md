@@ -3,6 +3,7 @@
 > 상태: 현행 코드의 시간·입력·판정 계약
 > 검토 기준: 2026-09-29, Unity 6000.3.15f1
 > Floor 좌우 이행/Knob 경로/Camera 범위 대조: 2026-10-23.
+> 화면 보정·타이밍 표시·게이지 절 추가: 2026-12-10.
 > 구현 변경 시 관련 공용·Game 테스트와 이 문서를 함께 갱신한다.
 
 ## 1. 적용 범위와 원본
@@ -78,12 +79,16 @@ deltaMs = inputChartTimeMs - userOffsetMs - targetChartTimeMs
 | `musicStartCorrectionMs` | 제작용 `.rd` | 같은 song time에서 chart time을 앞쪽으로 진행시킨다. 노트의 대응 오디오 시각은 빨라진다. |
 | `chartOffsetMs` | 내보낸 Runtime Package | `song = chart + offset`. 노트의 대응 오디오 시각이 늦어진다. |
 | `userOffsetMs` | Game 사용자 설정 | 계산에서 입력 시각을 그만큼 빼므로 입력을 더 이르게 평가한다. |
-| Visual Offset | 후속 요구 | 현행 Game 설정으로 구현됐다고 간주하지 않는다. 추가하더라도 판정과 분리한다. |
+| `visualOffsetMs` (화면 보정) | Game 사용자 설정 `GameSettings` | 화면(카메라·경로)만 옮긴다. 범위 ±200ms. 판정 계산에는 들어가지 않는다. |
 
 예: 목표 chart time 1000ms, chartOffset 0, 입력 song time 1020ms,
 사용자 보정 +20ms이면 delta는 0이다. delta가 음수면 Early, 양수면 Late다.
 설정 UI의 판정 보정은 -200~+200ms이며 5ms 단위로 조절한다.
 이전 초안의 “양수 User Offset은 입력을 늦춘다”는 설명은 현행 코드와 반대다.
+
+노트 속도(`noteSpeed` 1~20, 기본 7.5)와 타이밍 표시(`timingDisplay` Off / EarlyLate / Milliseconds,
+기본 EarlyLate)는 표시만 바꾸며 판정에 영향이 없다. 노트 속도·판정 보정·레인 키는 곡 진입 때 읽으므로
+일시정지 중에 바꾸면 다음 곡부터 반영된다.
 
 ## 5. 판정 창과 후보 선택
 
@@ -199,5 +204,23 @@ EffectBaselineTests 및 Editor 브리지에 있다. 소수 시각, 판정 경계
 
 실제 10키 동시 입력, 고스팅, 청음·보정 체감, 전체 길이 재생, 포커스 전환과
 하드웨어 성능은 별도 검수다. 기본 판정 창은 위와 같이 확정되어 있으며,
-Visual Offset·입력 검사 화면·추가 입력 장치·포커스 정책 등의 출시 범위는
+입력 검사 화면·추가 입력 장치·포커스 정책 등의 출시 범위는
 [ROADMAP.md](ROADMAP.md)의 D1에서 결정한다. 현재 검증 결과는 [TASKS.md](TASKS.md)를 따른다.
+
+## 10. 판정 결과와 게이지
+
+판정 등급이 게이지에 주는 값은 `GameRuleConfig`(기본 에셋
+`Assets/Settings/Gameplay/Rules/DefaultGameRuleConfig.asset`, 캐릭터 `gaugeRule`이 덮어씀)가 원본이다.
+아래 숫자는 2026-12-10 기준 값의 설명이며, 바뀌면 에셋이 우선한다.
+
+- **Normal:** 판정별 증감에 `기준 노트 수 / 채보 노트 수`를 곱한다. 기본 에셋의 기준 노트 수는 200이다
+  (전부 맞히면 총 +200). 기준 노트 수 0이면 보정하지 않는다. Special Hard와 폭풍은 이 값을 쓰지 않는다.
+- **폭풍(`HealthGaugeType.Storm`):** 라이프 게이지 자리를 대체한다. 시작 100, 곡 끝에 0보다 크면 클리어.
+  기준 채보는 노트 1000개·120초이며 노트 배율과 길이 배율(각 0.25~4)로 보정한다.
+  - 시간 감소: 초당 0.15 (기준 길이에서 곡 전체 18)
+  - 판정: Perfect+ +0.25, Perfect +0.2, Great +0.1, Miss -0.9, 체력 35 이하에서 Miss -0.5
+  - Miss 관성: 반감기 800ms, k 0.5, 상한 ×3. 짧은 시간에 Miss가 이어지면 더 깎인다.
+  - 이 값으로는 사실상 실패가 나지 않는다(Miss만으로 약 110회). 재튜닝 예정이다.
+  - 보정식은 `handoff/storm-gauge.md`, 화면 확인은 디버그 오버레이(`F3`, 에디터·Development Build)를 쓴다.
+- 롱노트를 다시 잡은 구간의 결과는 Miss이므로 게이지에도 Miss로 들어간다(6.1절).
+

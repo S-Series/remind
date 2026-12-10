@@ -1,8 +1,8 @@
 ---
 owner: claude        # claude | codex | gemini | human
-status: review       # todo | in-progress | blocked | review | done
-branch: agent/claude-remove-v8-effect-reader
-updated: 2026-12-09
+status: done       # todo | in-progress | blocked | review | done
+branch: main
+updated: 2026-12-10
 ---
 
 # v8 paired Effect 파일 리더 삭제

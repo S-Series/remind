@@ -1,8 +1,8 @@
 ---
 owner: claude        # claude | codex | gemini | human
-status: review       # todo | in-progress | blocked | review | done
-branch: agent/claude-w9-find-cleanup
-updated: 2026-12-09
+status: done       # todo | in-progress | blocked | review | done
+branch: main
+updated: 2026-12-10
 ---
 
 # W9 레거시·전역 상태 정리 (Find 계열 호출)
