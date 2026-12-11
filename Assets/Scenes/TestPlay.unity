@@ -1302,7 +1302,7 @@ MonoBehaviour:
   hitSource: {fileID: 8700000004}
   hitTrimStartMs: 55
   tapNotePrefab: {fileID: 6876239654305119859, guid: 97dc9947b2aca1643b70b4a1d65cf3c7, type: 3}
-  scratchNotePrefab: {fileID: 7673451636091737856, guid: cb527a7e42ec7ff4aa3c5a525eff110e, type: 3}
+  scratchNotePrefab: {fileID: 7861649489109115994, guid: e6cb0ebdac4a5fd47ade33d4a2c4bae7, type: 3}
   longTapNotePrefab: {fileID: 7776203619334446337, guid: b87bece9a7106c94aa32193dc3b6b261, type: 3}
   longScratchNotePrefab: {fileID: 7776203619334446337, guid: e66778238f9f45aaa645930faaa814c7, type: 3}
   airNotePrefab: {fileID: 4323845340148559310, guid: 15f317622222cd9499706e263ced05ac, type: 3}

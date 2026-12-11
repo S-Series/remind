@@ -55,13 +55,13 @@ public static class PlayableGameSceneBuilder
 
         var presenterFields = new SerializedObject(presenter);
         presenterFields.FindProperty("playOnReady").boolValue = false;
-        SetPrefab(presenterFields, "tapNotePrefab", "Ingame/Tap");
-        SetPrefab(presenterFields, "scratchNotePrefab", "Legacy/InGame/Scratch");
-        SetPrefab(presenterFields, "longTapNotePrefab", "Ingame/Long_IG");
-        SetPrefab(presenterFields, "longScratchNotePrefab", "Ingame/FloorLong_IG");
-        SetPrefab(presenterFields, "airNotePrefab", "Ingame/Air");
-        SetPrefab(presenterFields, "centerTapNotePrefab", "Ingame/Floor");
-        SetPrefab(presenterFields, "centerHoldNotePrefab", "Ingame/Floor");
+        SetPrefab(presenterFields, "tapNotePrefab", "InGame/Tap_IG");
+        SetPrefab(presenterFields, "scratchNotePrefab", "InGame/Floor_IG");
+        SetPrefab(presenterFields, "longTapNotePrefab", "InGame/Long_IG");
+        SetPrefab(presenterFields, "longScratchNotePrefab", "InGame/FloorLong_IG");
+        SetPrefab(presenterFields, "airNotePrefab", "InGame/Air_IG");
+        SetPrefab(presenterFields, "centerTapNotePrefab", "InGame/Floor_IG");
+        SetPrefab(presenterFields, "centerHoldNotePrefab", "InGame/Floor_IG");
         presenterFields.ApplyModifiedPropertiesWithoutUndo();
 
         var judgementFields = new SerializedObject(judgement);
