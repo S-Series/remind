@@ -427,6 +427,7 @@ Claude, Codex, Gemini가 같은 저장소에서 일한다. 이 `AGENTS.md`가 �
 
 - 작업별 상세 기록은 `handoff/<slug>.md`에 남긴다. 공동 작업 이력은 [handoff/work-log.md](handoff/work-log.md)에 누적한다.
 - 작업을 시작하거나 담당자·상태가 바뀌면 작업별 파일을 갱신하고 공동 기록 끝에 날짜, 담당, 작업 링크, 상태, 결과 또는 다음 확인을 한 줄 추가한다. 같은 에이전트의 여러 대화는 구분 가능한 역할명을 함께 적는다. 이전 행은 보존한다.
+- 새 세션을 시작할 때 `handoff/` 밖의 저장소(코드·에셋·문서)를 전체 스캔하지 않는다. `handoff/`를 읽어 무엇이 바뀌었는지 파악하고, 실제로 작업할 부분의 파일만 그때 읽는다(토큰 절약). 그래서 공동 기록의 한 줄은 그것만 읽고도 무엇이 바뀌었는지 알 수 있게 쓴다.
 - 병렬 작업은 각 worktree에 자기 행만 추가하고 병합 때 양쪽 이력을 유지한다. 상세 기록과 다르면 작업별 파일을 기준으로 정정 행을 추가한다.
 - 새 작업은 `handoff/_TEMPLATE.md`를 복사한다. front-matter: `owner`(claude | codex | gemini | human), `status`, `branch`, `updated`.
 - 상태 흐름: `todo -> in-progress -> blocked / review -> done`. 자세한 뜻은 `handoff/README.md`.
