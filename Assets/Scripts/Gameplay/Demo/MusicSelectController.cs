@@ -47,6 +47,9 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private TMP_Text selectedTitle;
         [SerializeField] private TMP_Text selectedArtist;
         [SerializeField] private TMP_Text selectedBestScore;
+        [SerializeField] private Image selectedRank;
+        [SerializeField] private Sprite[] rankSprites = new Sprite[5];
+        [SerializeField] private ClearLampDisplay clearLamp = new ClearLampDisplay();
         [SerializeField] private GameObject[] categoryIndicators;
         [SerializeField] private Color optionNormal = new(0.05f, 0.08f, 0.17f, 0.78f);
         [SerializeField] private Color optionSelected = new(0.20f, 0.29f, 0.47f, 0.98f);
@@ -725,20 +728,33 @@ namespace REmind.Gameplay.Demo
             return first;
         }
 
+        private void ShowRecord(MusicTrackRow track)
+        {
+            ChartProgressSnapshot progress = default;
+            bool hasRecord = track && !track.Access.IsMasked && AppRoot.Current &&
+                AppRoot.Current.TryGetChartProgress(track.MusicId, track.DifficultyId, out progress);
+            if (track)
+            {
+                if (AppRoot.Current)
+                    track.ApplyPlayerData(track.Favorite, hasRecord, progress.BestScore);
+                selectedBestScore.text = track.BestScore;
+            }
+            clearLamp.Show(progress.BestLamp);
+            if (selectedRank)
+            {
+                selectedRank.sprite = hasRecord && (uint)progress.BestRank < rankSprites.Length
+                    ? rankSprites[(int)progress.BestRank] : null;
+                selectedRank.enabled = selectedRank.sprite;
+            }
+        }
+
         private void Refresh(int step = 0)
         {
             foreach (MusicTrackRow row in tracks) row.RefreshAccess();
             ApplyAvailableDifficulties();
             if (AppRoot.Current)
                 foreach (MusicTrackRow row in tracks)
-                {
-                    bool hasRecord = AppRoot.Current.TryGetBestRecord(
-                        row.MusicId, row.DifficultyId,
-                        out double score, out _);
-                    row.ApplyPlayerData(
-                        AppRoot.Current.IsFavorite(row.MusicId),
-                        hasRecord, score);
-                }
+                    row.SetFavorite(AppRoot.Current.IsFavorite(row.MusicId));
             int first = BuildVisibleOrder();
             for (int attempts = 0; first >= 0 &&
                  !visibleOrder.Contains(selected) &&
@@ -762,6 +778,7 @@ namespace REmind.Gameplay.Demo
                 selectedTitle.text = "표시할 곡이 없습니다";
                 selectedArtist.text = "다른 분류를 선택하세요";
                 selectedBestScore.text = "0";
+                ShowRecord(null);
                 SetArtwork(null);
             }
             else
@@ -787,7 +804,7 @@ namespace REmind.Gameplay.Demo
                 presentedMusicId = track.MusicId;
                 selectedTitle.text = track.Title;
                 selectedArtist.text = track.Artist;
-                selectedBestScore.text = track.BestScore;
+                ShowRecord(track);
                 if (presentedPreview != track.PreviewAudio)
                     StartPreview(track);
             }

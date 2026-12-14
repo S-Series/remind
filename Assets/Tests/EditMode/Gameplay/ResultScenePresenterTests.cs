@@ -20,7 +20,7 @@ namespace REmind.Gameplay.Tests
                 var cases = new[]
                 {
                     (Auto: true, AllPerfect: true, Failed: false, Cleared: true, Caption: "AUTO PLAY"),
-                    (Auto: false, AllPerfect: true, Failed: false, Cleared: true, Caption: "ALL PERFECT"),
+                    (Auto: false, AllPerfect: true, Failed: false, Cleared: true, Caption: "PURE MEMORIZED"),
                     (Auto: false, AllPerfect: false, Failed: true, Cleared: false, Caption: "FAILED"),
                     (Auto: false, AllPerfect: false, Failed: false, Cleared: true, Caption: "CLEAR"),
                     (Auto: false, AllPerfect: false, Failed: false, Cleared: false, Caption: "FINISHED")
@@ -103,6 +103,28 @@ namespace REmind.Gameplay.Tests
                     Assert.That(((Behaviour)image).enabled, Is.False);
                 }
             }
+        }
+
+        [TestCase("Result", "Bedge")]
+        [TestCase("MusicSelect", "Medal")]
+        public void AuthoredLampUsesAllFiveMedalsInAchievementOrder(string sceneName, string imageName)
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene(
+                "Assets/Scenes/" + sceneName + ".unity");
+            try
+            {
+                Type owner = sceneName == "Result" ? typeof(ResultScenePresenter) : typeof(MusicSelectController);
+                var presenter = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren(owner, true)).Single();
+                var data = new UnityEditor.SerializedObject(presenter);
+                var lamp = data.FindProperty("clearLamp");
+                Assert.AreEqual(imageName, lamp.FindPropertyRelative("image").objectReferenceValue.name);
+                var sprites = lamp.FindPropertyRelative("medals");
+                Assert.AreEqual(5, sprites.arraySize);
+                for (int i = 0; i < sprites.arraySize; i++)
+                    Assert.AreEqual("medal_" + i, sprites.GetArrayElementAtIndex(i).objectReferenceValue.name);
+            }
+            finally { UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene); }
         }
 
         private sealed class Fixture : IDisposable

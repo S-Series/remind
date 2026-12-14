@@ -143,6 +143,8 @@ namespace REmind.Gameplay.Demo
             if (favoriteOnImage != null) favoriteOnImage.gameObject.SetActive(track.Favorite);
         }
 
+        public void SetFavorite(bool favorite) => Favorite = favorite;
+
         public void ToggleFavorite() => Favorite = !Favorite;
 
         public void RefreshAccess()

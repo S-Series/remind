@@ -1246,6 +1246,21 @@ MonoBehaviour:
   selectedTitle: {fileID: 1881708117}
   selectedArtist: {fileID: 2004451285}
   selectedBestScore: {fileID: 857778800}
+  selectedRank: {fileID: 998914396}
+  rankSprites:
+  - {fileID: 21300000, guid: 6b013e34eae34e63a876931aece513bb, type: 3}
+  - {fileID: 21300000, guid: 8ceee7506ed740fca77ec2f05d9de29d, type: 3}
+  - {fileID: 21300000, guid: 2dbe3bc5d0e54330aadd3f05efca4e62, type: 3}
+  - {fileID: 21300000, guid: 4d65406868b24024bb3ff54e5f1abf04, type: 3}
+  - {fileID: 21300000, guid: 7a2e2a15868c4298879bf76a6fc3a64e, type: 3}
+  clearLamp:
+    image: {fileID: 1251176570}
+    medals:
+    - {fileID: 627425696, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 1861717260, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 1009185848, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 1777445624, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 2001262328, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
   categoryIndicators:
   - {fileID: 0}
   - {fileID: 3000000033}

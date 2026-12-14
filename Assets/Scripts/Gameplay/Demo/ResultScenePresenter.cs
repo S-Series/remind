@@ -22,6 +22,7 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private TMP_Text rankValue;
         [SerializeField] private TMP_Text rankCaption;
         [SerializeField] private Image rankImage;
+        [SerializeField] private ClearLampDisplay clearLamp = new ClearLampDisplay();
         [SerializeField] private Sprite[] rankSprites = new Sprite[5];
         [SerializeField] private TMP_Text clearTypeValue;
         [SerializeField] private TMP_Text[] judgementCounts = new TMP_Text[4];
@@ -106,11 +107,14 @@ namespace REmind.Gameplay.Demo
             Set(rankValue, result.Rank.ToString());
             if (rankImage)
             {
-                rankImage.sprite = rankSprites[(int)result.Rank];
+                rankImage.sprite = (uint)result.Rank < rankSprites.Length
+                    ? rankSprites[(int)result.Rank] : null;
                 rankImage.enabled = rankImage.sprite;
             }
+            clearLamp.Show(result.Lamp);
             string caption = result.IsAutoPlay ? "AUTO PLAY" :
-                result.IsAllPerfect ? "ALL PERFECT" :
+                result.Lamp == ClearLamp.PM ? "PURE MEMORIZED" :
+                result.Lamp == ClearLamp.AM ? "ALL MEMORIZED" :
                 result.IsFailed ? "FAILED" : result.IsCleared ? "CLEAR" : "FINISHED";
             Set(rankCaption, caption);
             Set(clearTypeValue, caption);
@@ -216,6 +220,7 @@ namespace REmind.Gameplay.Demo
                 rankImage.sprite = null;
                 rankImage.enabled = false;
             }
+            clearLamp.Show(ClearLamp.None);
             Set(rankCaption, string.Empty);
             Set(clearTypeValue, "—");
             for (int index = 0; index < 4; index++)

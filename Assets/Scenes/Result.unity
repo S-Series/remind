@@ -9641,6 +9641,14 @@ MonoBehaviour:
   rankValue: {fileID: 0}
   rankCaption: {fileID: 0}
   rankImage: {fileID: 762944380}
+  clearLamp:
+    image: {fileID: 1546391608}
+    medals:
+    - {fileID: 627425696, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 1861717260, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 1009185848, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 1777445624, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
+    - {fileID: 2001262328, guid: 1740c55e204b0ab4090e99a5c87476db, type: 3}
   rankSprites:
   - {fileID: 21300000, guid: 6b013e34eae34e63a876931aece513bb, type: 3}
   - {fileID: 21300000, guid: 8ceee7506ed740fca77ec2f05d9de29d, type: 3}
