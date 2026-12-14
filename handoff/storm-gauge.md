@@ -36,7 +36,7 @@ updated: 2026-12-14
 - 폭풍 캐릭터(RequiredGaugeType = Storm) 만들기. 이름·초상화·소유 방식은 마스터 결정. Storm용 에셋은 12-14에 만듦
 - [폭풍 게이지 바](storm-gauge-bar.md)는 구현했다. 실플레이로 배치와 동작을 확인한다.
 - 2026-12-10 마스터 실플레이로 정상 동작 확인. main에 병합·커밋됨.
-- 12-14 변경은 미커밋. EditMode 635개 중 634 통과, 의도된 빈 채보 1개 실패. 최신 두 제품 빌드와 실플레이는 미검증. `non` 복구 시 `CharacterAbilityStatsTests`의 시작 체력 기대값도 0으로 돌린다.
+- 12-14 변경은 `e245596`에 커밋됨(push 전). EditMode 635개 중 634 통과, 의도된 빈 채보 1개 실패. 최신 두 제품 빌드와 실플레이는 미검증. `non` 복구 시 `CharacterAbilityStatsTests`의 시작 체력 기대값도 0으로 돌린다.
 
 ## Blockers
 

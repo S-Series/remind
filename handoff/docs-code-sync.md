@@ -15,7 +15,7 @@ updated: 2026-12-14
 
 ## Next
 
-- 마스터 검토 후 커밋. `TASKS.md`, `RhythmSystem.md`, `current-state.md`, `storm-gauge.md`에는 기존 미커밋 작업도 있다. 새 인수인계 파일을 함께 확인한다.
+- `3a5f802`에 커밋됨(push 전). 대조 당시 기능 변경은 미커밋이었고, 지금은 `ff3a4b3`, `e245596`에 있다.
 - 최신 제품 빌드와 실플레이는 미검증이다. 이번 문서 작업에서는 Unity를 다시 실행하지 않았다.
 
 ## Blockers

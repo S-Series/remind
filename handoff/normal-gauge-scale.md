@@ -30,7 +30,7 @@ Normal 게이지만 노트 수 보정이 없어서 노트 70개 미만 채보는
 - `DefaultGameRuleConfig.asset`: 기준 노트 수 200
 - EditMode 테스트 `NormalGaugeNoteScaleTests` (12개)
 - EditMode 전체 2026-12-09: 606개 중 605 통과. 실패 1개는 의도된 빈 채보(`GameScene_WiresFullSongAndFlow`)
-- 초기 테스트는 `b25dee3`에 커밋됐다. 12-14 틱 가중치 테스트 추가분은 미커밋이다.
+- 초기 테스트는 `b25dee3`에 커밋됐다. 12-14 틱 가중치 테스트 추가분은 `e245596`에 커밋됐다.
 - `Assets/Docs/ARCHITECTURE.md` 한 줄
 
 ## Next

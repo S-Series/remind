@@ -32,4 +32,4 @@ updated: 2026-12-14
 ## 검증
 
 - 검증(2026-12-14 12:07, 마스터 PC, Unity 6000.3.15f1, `Tools\Run-EffectBaseline.ps1`): EditMode 635개 중 634 통과. 실패 1개는 의도된 빈 채보 `EffectBaselineTests.Acceptance("GameScene_WiresFullSongAndFlow")`. `StoryUnlockConditionTests` 8/8, `PlayerDataStoryUnlockFactsTests` 3/3 통과. 이 실행에는 작업 트리의 다른 미커밋 변경(롱노트 틱, 폭풍 게이지 바)도 함께 들어 있었다.
-- 미검증: 빌드. 이 코드는 아직 어떤 화면에서도 호출하지 않으므로 실제 플레이로 확인할 동작은 없다.
+- `ff3a4b3`에 커밋됨(push 전). 미검증: 빌드. 이 코드는 아직 어떤 화면에서도 호출하지 않으므로 실제 플레이로 확인할 동작은 없다.

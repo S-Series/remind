@@ -18,7 +18,7 @@ Game 씬에는 게이지 표시가 없었다(`GameFlowController.hudText`가 비
 
 ## Done
 
-- 위 3개 변경, 미커밋
+- 위 3개 변경. `e245596`에 커밋됨(push 전)
 
 ## Next
 
