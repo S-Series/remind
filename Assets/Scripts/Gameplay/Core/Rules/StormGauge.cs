@@ -22,6 +22,7 @@ public sealed class StormGauge
 
     /// <summary>Gauge lost per second of chart time, after the length scale.</summary>
     public double DrainPerSecond => drainPerMs * 1000d;
+    public double LowHealthThreshold => settings.LowHealthThreshold;
     public bool IsLowHealth => Value <= settings.LowHealthThreshold;
     /// <summary>Multiplier a Miss would get at the last advanced chart time.</summary>
     public double CurrentMissMultiplier => MissMultiplierAt(lastAdvanceMs);
@@ -76,7 +77,9 @@ public sealed class StormGauge
     /// Scaled delta for one judgement before rule modifiers. Updates miss
     /// pressure, so call it exactly once per judgement.
     /// </summary>
-    public double TakeJudgementDelta(JudgeResult result, double chartTimeMs)
+    /// <param name="weight">Share of a full note this result carries (Long ticks are lighter).</param>
+    public double TakeJudgementDelta(JudgeResult result, double chartTimeMs,
+        double weight = 1d)
     {
         double time = double.IsNaN(chartTimeMs) ? lastAdvanceMs : chartTimeMs;
         LastJudgement = result;
@@ -85,18 +88,18 @@ public sealed class StormGauge
         {
             case JudgeResult.PerfectPlus:
             case JudgeResult.Perfect:
-                return settings.GetHitValue(result) * Scale.NoteScale;
+                return settings.GetHitValue(result) * Scale.NoteScale * weight;
             case JudgeResult.Great:
-                AddPressure(time, settings.PressurePerGreat);
-                return settings.GetHitValue(result) * Scale.NoteScale;
+                AddPressure(time, settings.PressurePerGreat * weight);
+                return settings.GetHitValue(result) * Scale.NoteScale * weight;
             case JudgeResult.Miss:
                 double baseMiss = IsLowHealth
                     ? settings.LowHealthMiss
                     : settings.Miss;
                 double multiplier = MissMultiplierAt(time);
                 LastMissMultiplier = multiplier;
-                AddPressure(time, settings.PressurePerMiss);
-                return baseMiss * Scale.NoteScale * multiplier;
+                AddPressure(time, settings.PressurePerMiss * weight);
+                return baseMiss * Scale.NoteScale * multiplier * weight;
             default:
                 return 0d;
         }

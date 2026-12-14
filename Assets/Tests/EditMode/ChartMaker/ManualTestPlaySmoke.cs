@@ -138,7 +138,9 @@ namespace REmind.ChartMaker.Tests
                         break;
                     case 4:
                         if (!PlayerField<bool>("finished")) return;
-                        Require(PlayerField<int>("judgedCount") == (FloorLongMode ? 9 : 4),
+                        // Every result of the chart, Long ticks included.
+                        Require(PlayerField<int>("judgedCount") ==
+                                PlayerField<PlayableChartSnapshot>("chart").JudgementUnitCount,
                             "Final Tap/Floor/Hold results were omitted");
                         Call(player, "StartAttempt");
                         Require(PlayerField<int>("judgedCount") == 0, "Restart retained results");

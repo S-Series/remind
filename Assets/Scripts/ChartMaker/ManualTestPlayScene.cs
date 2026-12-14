@@ -233,8 +233,9 @@ public sealed class ManualTestPlayScene : MonoBehaviour
             }
             else
             {
-                judgement.ProcessAutomatic(automaticTime, false);
-                lastIrreversibleTimeMs = Math.Max(lastIrreversibleTimeMs, automaticTime);
+                // Long ticks alone do not make earlier inputs late.
+                if (judgement.ProcessAutomatic(automaticTime, false))
+                    lastIrreversibleTimeMs = Math.Max(lastIrreversibleTimeMs, automaticTime);
             }
         }
         inputs.RemoveRange(0, consumed);
@@ -269,7 +270,7 @@ public sealed class ManualTestPlayScene : MonoBehaviour
         feedback = result.Grade == ChartJudgementGrade.PerfectPlus
             ? "Perfect+" : result.Grade.ToString();
         judgedCount++;
-        if ((result.Grade == ChartJudgementGrade.PerfectPlus ||
+        if (!result.IsTick && (result.Grade == ChartJudgementGrade.PerfectPlus ||
              result.Grade == ChartJudgementGrade.Perfect) && hitSource)
         {
             AudioClip clip = preparedHitClip ? preparedHitClip : hitSource.clip;

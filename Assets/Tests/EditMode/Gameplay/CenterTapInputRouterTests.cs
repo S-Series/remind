@@ -106,10 +106,17 @@ namespace REmind.Gameplay.Tests
                 session.ProcessAutomatic(0d, false);
                 time = 500d;
                 fixture.Keys(Key.Space);
-                session.ProcessAutomatic(AfterHoldMissWindowMs, false);
-                ChartJudgementResolution hold = results.Find(r => r.Note != null && r.Note.Id == "hold");
-                Assert.That(hold.Note, Is.Not.Null, "The migrated Floor Long was never resolved.");
-                Assert.That(hold.Grade, Is.EqualTo(grade));
+                for (double next = session.NextAutomaticTime(false); next <= AfterHoldMissWindowMs;
+                    next = session.NextAutomaticTime(false))
+                    session.ProcessAutomatic(next, false);
+                // Shift held the Long up to 500 ms. Space must not keep it:
+                // the ticks at 625, 750, 875 and the End all miss.
+                List<ChartJudgementResolution> afterSwap = results.FindAll(r =>
+                    r.Note != null && r.Note.Id == "hold" && r.TargetTimeMs > 500d);
+                Assert.That(afterSwap.Count, Is.EqualTo(4), "The migrated Floor Long was never resolved.");
+                Assert.That(afterSwap[3].IsNoteComplete, Is.True);
+                foreach (ChartJudgementResolution hold in afterSwap)
+                    Assert.That(hold.Grade, Is.EqualTo(grade), "target " + hold.TargetTimeMs);
             }
         }
 

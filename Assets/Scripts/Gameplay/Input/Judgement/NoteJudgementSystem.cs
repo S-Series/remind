@@ -224,9 +224,11 @@ namespace REmind.Gameplay.Input.Judgement
                     judgementTimeMs = autoTime;
                     if (IsAutoPlayEnabled)
                         UsedAutoPlayInCurrentAttempt = true;
-                    session.ProcessAutomatic(autoTime, IsAutoPlayEnabled);
+                    bool closedInputWindow = session.ProcessAutomatic(
+                        autoTime, IsAutoPlayEnabled);
                     if (generation != frameGeneration) break;
-                    lastAutomaticTimeMs = autoTime;
+                    // Long ticks alone do not make earlier inputs late.
+                    if (closedInputWindow) lastAutomaticTimeMs = autoTime;
                 }
                 if (generation == frameGeneration &&
                     frameRunner != null && LastTimelineError == null &&
@@ -438,7 +440,7 @@ namespace REmind.Gameplay.Input.Judgement
                 resolution.TargetTimeMs + chartOffsetMs,
                 resolution.EvaluationTimeMs,
                 resolution.IsAutomaticMiss, resolution.IsNoteComplete,
-                resolution.TargetKind));
+                resolution.TargetKind, resolution.IsTick));
         }
 
         private void NotifyEffectFrameCompleted(EffectRunner runner)

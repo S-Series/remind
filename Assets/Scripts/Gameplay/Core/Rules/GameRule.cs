@@ -266,8 +266,9 @@ public abstract class GameRule : MonoBehaviour
         return ClampHealth(changedHealth, GetMaxHealth(context));
     }
 
+    /// <param name="weight">Share of a full note this result carries (Long ticks are lighter).</param>
     public double ApplyHealthDelta(double currentHealth, JudgeResult result,
-        RuleContext context, int judgementCount)
+        RuleContext context, int judgementCount, double weight = 1d)
     {
         SpecialHardGaugeSettings special = RequiredConfig.SpecialHardGauge;
         if (special == null)
@@ -279,14 +280,14 @@ public abstract class GameRule : MonoBehaviour
                 : ModifyFractionalHealthDelta(
                     CalculateBaseHealthDelta(result, context) * scale,
                     result, context);
-            return Math.Max(0d, Math.Min(currentHealth + scaled,
+            return Math.Max(0d, Math.Min(currentHealth + scaled * weight,
                 GetMaxHealth(context)));
         }
 
         double delta = ModifyFractionalHealthDelta(special.GetDelta(result,
             currentHealth, GetMaxHealth(context), judgementCount), result,
             context);
-        double changedHealth = currentHealth + delta;
+        double changedHealth = currentHealth + delta * weight;
         return Math.Max(0d, Math.Min(changedHealth, GetMaxHealth(context)));
     }
 
@@ -306,11 +307,11 @@ public abstract class GameRule : MonoBehaviour
     /// so a chart effect's damage multiplier works the same for every character.
     /// </summary>
     public double ApplyStormJudgement(StormGauge gauge, JudgeResult result,
-        RuleContext context)
+        RuleContext context, double weight = 1d)
     {
         if (gauge == null) throw new ArgumentNullException(nameof(gauge));
         double delta = gauge.TakeJudgementDelta(result,
-            context.EvaluationTimeMs);
+            context.EvaluationTimeMs, weight);
         return gauge.ApplyDelta(
             ModifyFractionalHealthDelta(delta, result, context));
     }

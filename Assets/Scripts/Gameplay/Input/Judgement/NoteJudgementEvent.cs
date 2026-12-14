@@ -20,12 +20,16 @@ namespace REmind.Gameplay.Input.Judgement
         public bool IsAutomaticMiss { get; }
         public bool IsNoteComplete { get; }
         public JudgementTargetKind? TargetKind { get; }
+        /// <summary>A Long note hold check between two of its points.</summary>
+        public bool IsTick { get; }
+        /// <summary>Share of score and gauge this result carries; 1 for a full note.</summary>
+        public double Weight => LongNoteTickRule.Weight(IsTick);
 
         public NoteJudgementEvent(PlayableNoteSnapshot note, int segmentIndex,
             JudgeResult result, TimingSide timingSide, double offsetMs,
             double effectiveHitTimeMs, double evaluationTimeMs,
             bool isAutomaticMiss, bool? isNoteComplete = null,
-            JudgementTargetKind? targetKind = null)
+            JudgementTargetKind? targetKind = null, bool isTick = false)
         {
             ChartNote = note;
             SegmentIndex = segmentIndex;
@@ -38,6 +42,7 @@ namespace REmind.Gameplay.Input.Judgement
             IsNoteComplete = isNoteComplete ?? (segmentIndex < 0 ||
                 (note != null && segmentIndex == note.Points.Count - 2));
             TargetKind = targetKind;
+            IsTick = isTick;
         }
     }
 }

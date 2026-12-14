@@ -97,8 +97,10 @@ namespace REmind.Gameplay.Effects
 
         private void HandleNoteJudged(NoteJudgementEvent judgementEvent)
         {
-            if (judgementEvent.Result == JudgeResult.PerfectPlus ||
-                judgementEvent.Result == JudgeResult.Perfect)
+            // Long ticks come every sixteenth note; a sound on each would drown the song.
+            if (!judgementEvent.IsTick &&
+                (judgementEvent.Result == JudgeResult.PerfectPlus ||
+                 judgementEvent.Result == JudgeResult.Perfect))
             {
                 Play();
             }

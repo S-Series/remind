@@ -79,7 +79,9 @@ namespace REmind.Gameplay.Effects
 
         private void HandleNoteJudged(NoteJudgementEvent judgementEvent)
         {
-            if (judgementEvent.IsAutomaticMiss || pool == null)
+            // A Long tick has no input, so there is no timing to report.
+            if (judgementEvent.IsAutomaticMiss || judgementEvent.IsTick ||
+                pool == null)
             {
                 return;
             }

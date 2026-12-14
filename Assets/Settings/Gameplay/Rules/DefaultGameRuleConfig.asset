@@ -17,7 +17,7 @@ MonoBehaviour:
     perfectWindowMs: 80
     greatWindowMs: 130
     missWindowMs: 175
-  gaugeType: 3
+  gaugeType: 0
   maxHealth: 100
   initialHealth: 0
   clearHealth: 70
@@ -40,12 +40,12 @@ MonoBehaviour:
     referenceLengthSeconds: 120
     minScale: 0.25
     maxScale: 4
-    drainPerSecond: 0.15
-    perfectPlus: 0.25
-    perfect: 0.2
-    great: 0.1
-    miss: -0.9
-    lowHealthMiss: -0.5
+    drainPerSecond: 0.75
+    perfectPlus: 1.25
+    perfect: 1
+    great: 0.5
+    miss: -4.5
+    lowHealthMiss: -2.5
     lowHealthThreshold: 35
     pressureHalfLifeMs: 800
     pressureMultiplierPerPoint: 0.5

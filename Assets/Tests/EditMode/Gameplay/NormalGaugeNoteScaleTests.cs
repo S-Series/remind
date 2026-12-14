@@ -31,6 +31,20 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void LongTickWeightScalesTheDeltaBeforeClamping()
+        {
+            using (var fixture = new Fixture(0))
+            {
+                Assert.That(fixture.Rule.ApplyHealthDelta(50d,
+                    JudgeResult.Perfect, Context, 50, 0.25d), Is.EqualTo(50.25d));
+                Assert.That(fixture.Rule.ApplyHealthDelta(50d,
+                    JudgeResult.Miss, Context, 50, 0.25d), Is.EqualTo(47.5d));
+                Assert.That(fixture.Rule.ApplyHealthDelta(1d,
+                    JudgeResult.Miss, Context, 50, 0.25d), Is.Zero);
+            }
+        }
+
+        [Test]
         public void DeltasScaleByReferenceOverNoteCount()
         {
             using (var fixture = new Fixture(200))

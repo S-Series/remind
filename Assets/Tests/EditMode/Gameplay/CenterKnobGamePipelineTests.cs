@@ -201,8 +201,10 @@ namespace REmind.Gameplay.Tests
                 var results = new List<NoteJudgementEvent>(); fixture.Judgement.NoteJudged += results.Add;
                 fixture.Queue(8, 870d); fixture.Queue(8, 2000d, false); fixture.Judgement.ProcessFrame(2000d);
                 Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
+                // The late Start lands on the first tick; the End is its own release grade.
                 Assert.That(results[0].Result, Is.EqualTo(JudgeResult.Great));
-                Assert.That(results[results.Count - 1].Result, Is.EqualTo(JudgeResult.Great));
+                Assert.That(results[0].IsTick, Is.True);
+                Assert.That(results[results.Count - 1].Result, Is.EqualTo(JudgeResult.Perfect));
                 Assert.That(fixture.State.CurrentScore, Is.GreaterThan(0d).And.LessThan(1_000_000d));
             }
         }
@@ -230,7 +232,8 @@ namespace REmind.Gameplay.Tests
                 typeof(NoteJudgementSystem).GetMethod("HandlePlaybackStateChanged", Private)
                     .Invoke(fixture.Judgement, new object[] { PlaybackState.Paused });
                 fixture.Manager.StopGame(); fixture.Judgement.ResetJudgements();
-                Assert.That(fixture.State.TryConfigureChart(fixture.Chart.JudgementUnitCount, out string error), Is.True, error);
+                Assert.That(fixture.State.TryConfigureChart(fixture.Chart.JudgementUnitCount,
+                    fixture.Chart.JudgementWeightTotal, 0d, out string error), Is.True, error);
                 SetField(fixture.Manager.GamePlay, "<State>k__BackingField", PlaybackState.Playing);
                 results.Clear(); fixture.Judgement.ProcessFrame(1200d);
                 Assert.That(results.Count, Is.GreaterThan(0));
@@ -296,7 +299,8 @@ namespace REmind.Gameplay.Tests
                 Chart = RuntimeChartPackageCodec.Import(RuntimeChartPackageCodec.Export(
                     document, "test", "normal", "", "", 0d, 1d, null)).Snapshot;
                 Assert.That(Chart, Is.Not.Null);
-                Assert.That(State.TryConfigureChart(Chart.JudgementUnitCount, out string error), Is.True, error);
+                Assert.That(State.TryConfigureChart(Chart.JudgementUnitCount,
+                    Chart.JudgementWeightTotal, 0d, out string error), Is.True, error);
                 Assert.That(Judgement.Initialize(Chart), Is.True);
                 SetField(playback, "<State>k__BackingField", PlaybackState.Playing);
             }

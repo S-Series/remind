@@ -2319,13 +2319,16 @@ public static class REmindBaselineChecks
             Require(compiled.Succeeded &&
                     compiled.Snapshot.JudgementSegments.Count == 3 &&
                     judgement.Initialize(compiled.Snapshot) &&
-                    state.TryConfigureChart(3, out error),
+                    // 3 intervals of 2 beats: 7 sixteenth ticks inside each.
+                    compiled.Snapshot.JudgementUnitCount == 24 &&
+                    compiled.Snapshot.JudgementWeightTotal == 8.25d &&
+                    state.TryConfigureChart(24, 8.25d, 0d, out error),
                 "Could not prepare three Long Scratch scoring intervals: " +
                 error);
             judgement.SetAutoPlayEnabled(true);
             judgement.ProcessFrame(4500d);
-            Require(state.JudgedNoteCount == 3 &&
-                    state.CurrentCombo == 3 && state.IsCleared &&
+            Require(state.JudgedNoteCount == 24 &&
+                    state.CurrentCombo == 24 && state.IsCleared &&
                     Math.Abs(state.CurrentScore - rule.MaxScore) < 1d,
                 "Long Scratch intervals were not each counted in " +
                 "score, combo and clear state.");

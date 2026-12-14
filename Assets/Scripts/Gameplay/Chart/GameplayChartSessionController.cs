@@ -197,6 +197,7 @@ namespace REmind.Gameplay.Chart
 
             if (!sessionState.TryConfigureChart(
                     prepared.Snapshot.JudgementUnitCount,
+                    prepared.Snapshot.JudgementWeightTotal,
                     lastJudgementMs,
                     out string stateError))
             {
@@ -281,7 +282,8 @@ namespace REmind.Gameplay.Chart
 
         private void HandleNoteJudged(NoteJudgementEvent judgementEvent)
         {
-            if (!judgementEvent.IsAutomaticMiss && laneHitEffectPlayer)
+            if (!judgementEvent.IsAutomaticMiss && !judgementEvent.IsTick &&
+                laneHitEffectPlayer)
                 laneHitEffectPlayer.Play(judgementEvent.Lane);
         }
 

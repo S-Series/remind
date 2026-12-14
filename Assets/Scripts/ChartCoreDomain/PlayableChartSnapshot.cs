@@ -187,8 +187,16 @@ namespace REmind.Charting
                 : Array.Empty<PlayableEffectEvent>());
             KnobPathMap = new KnobPathMap(knobPaths ?? Array.Empty<PlayableKnobPath>(), TimingMap);
             foreach (PlayableNoteSnapshot note in Notes)
-                JudgementUnitCount += note.Kind == ChartNoteKind.Knob
-                    ? note.KnobTargets.Count : Math.Max(1, note.Points.Count - 1);
+            {
+                int points = note.Kind == ChartNoteKind.Knob
+                    ? note.KnobTargets.Count
+                    : Math.Max(1, note.Points.Count - 1);
+                int ticks = LongNoteTickRule.CountTicks(note,
+                    TimingMap.PositionUnitsPerBeat);
+                JudgementUnitCount += points + ticks;
+                JudgementWeightTotal += points +
+                    ticks * LongNoteTickRule.TickWeight;
+            }
         }
 
         public TimingMap TimingMap { get; }
@@ -199,7 +207,10 @@ namespace REmind.Charting
         public IReadOnlyList<JudgementTarget> JudgementTargets { get; }
         public IReadOnlyList<JudgementSegment> JudgementSegments { get; }
         public IReadOnlyList<PlayableEffectEvent> EffectEvents { get; }
+        /// <summary>How many results a full play produces, Long ticks included.</summary>
         public int JudgementUnitCount { get; }
+        /// <summary>Sum of the weights of those results; what a full score is divided by.</summary>
+        public double JudgementWeightTotal { get; }
         public KnobPathMap KnobPathMap { get; }
         public IReadOnlyList<PlayableKnobPath> KnobPaths => KnobPathMap.Paths;
     }

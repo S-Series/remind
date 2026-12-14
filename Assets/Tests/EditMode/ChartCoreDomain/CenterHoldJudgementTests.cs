@@ -40,9 +40,12 @@ namespace REmind.Charting.Tests
         public void MigratedLongUsesTheExistingLeftReleaseRuleAndOneScoreUnit()
         {
             var d=Document();var results=new List<ChartJudgementResolution>();var session=Session(d,results);
-            session.Input(8,0,true);session.ProcessAutomatic(1000,false);Assert.That(results,Is.Empty);
-            session.Input(8,1000,false);Assert.That(results.Count,Is.EqualTo(1));
-            Assert.That(results[0].Note.Kind,Is.EqualTo(ChartNoteKind.LongScratch));Assert.That(Compile(d).JudgementUnitCount,Is.EqualTo(1));
+            // Seven sixteenth ticks are held on the way; only the release scores the End.
+            session.Input(8,0,true);while(session.NextAutomaticTime(false)<1000)session.ProcessAutomatic(session.NextAutomaticTime(false),false);
+            Assert.That(results.Count,Is.EqualTo(7));Assert.That(results.All(x=>x.IsTick&&x.Grade==ChartJudgementGrade.PerfectPlus),Is.True);
+            session.Input(8,1000,false);Assert.That(results.Count(x=>!x.IsTick),Is.EqualTo(1));
+            Assert.That(results[0].Note.Kind,Is.EqualTo(ChartNoteKind.LongScratch));Assert.That(Compile(d).JudgementUnitCount,Is.EqualTo(8));
+            Assert.That(Compile(d).JudgementWeightTotal,Is.EqualTo(2.75d));
         }
 
         [TestCase(0)] [TestCase(2400)]
@@ -66,7 +69,7 @@ namespace REmind.Charting.Tests
         public void ExistingLeftTapInsideMigratedLongRemainsValidAndIsNotBlanketRejected()
         {
             var d=Document();d.Notes.Add(new ChartDocumentNote("left interior tap",ChartNoteKind.Scratch,8,1200));
-            var s=Compile(d);Assert.That(s.Notes.Count,Is.EqualTo(2));Assert.That(s.JudgementUnitCount,Is.EqualTo(2));
+            var s=Compile(d);Assert.That(s.Notes.Count,Is.EqualTo(2));Assert.That(s.JudgementUnitCount,Is.EqualTo(9));
             Assert.That(RuntimeChartPackageCodec.Import(Export(d)).Snapshot.Notes.Count,Is.EqualTo(2));
         }
 
@@ -101,8 +104,8 @@ namespace REmind.Charting.Tests
             d.Notes.Add(new ChartDocumentNote("main",ChartNoteKind.Hold,0,0,2400));
             var results=new List<ChartJudgementResolution>();var session=Session(d,results);
             session.Input(8,0,true);session.Input(9,0,true);session.Input(0,0,true);session.ProcessAutomatic(1000,false);
-            Assert.That(results.Count,Is.EqualTo(2));session.Input(0,1000,false);Assert.That(results.Count,Is.EqualTo(3));
-            Assert.That(RuntimeChartPackageCodec.Import(Export(d)).Snapshot.JudgementUnitCount,Is.EqualTo(3));
+            Assert.That(results.Count(x=>!x.IsTick),Is.EqualTo(2));session.Input(0,1000,false);Assert.That(results.Count(x=>!x.IsTick),Is.EqualTo(3));
+            Assert.That(RuntimeChartPackageCodec.Import(Export(d)).Snapshot.JudgementUnitCount,Is.EqualTo(10));
         }
     }
 }

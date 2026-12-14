@@ -20,6 +20,9 @@ namespace REmind.Gameplay
         private Func<PlayableNoteSnapshot, RuleContext> contextFactory;
         private bool bound;
         private int totalNoteCount;
+        // Sum of result weights. Long ticks weigh less than a note, so score
+        // and gauge scale by this instead of the plain result count.
+        private double totalJudgementWeight;
         private double chartLengthMs;
         private int attemptGeneration;
         private StormGauge stormGauge;
@@ -35,6 +38,13 @@ namespace REmind.Gameplay
         public bool HasPreparedChart { get; private set; }
         public bool IsReadyForPlayback => HasPreparedChart && bound;
         public int TotalNoteCount => totalNoteCount;
+        /// <summary>
+        /// Note count the gauge rules scale by: the weight total as a whole
+        /// number, so a chart full of Long ticks is not counted as that many notes.
+        /// </summary>
+        private int WeightedNoteCount => totalNoteCount <= 0 ? 0
+            : Math.Max(1, (int)Math.Round(totalJudgementWeight,
+                MidpointRounding.AwayFromZero));
         /// <summary>Live Storm gauge, or null when the rule is not Storm.</summary>
         public StormGauge StormGauge => stormGauge;
 
@@ -90,9 +100,28 @@ namespace REmind.Gameplay
             double lengthMs,
             out string error)
         {
+            return TryConfigureChart(noteCount, noteCount, lengthMs, out error);
+        }
+
+        /// <param name="noteCount">Number of results a full play produces.</param>
+        /// <param name="judgementWeight">Sum of the weights of those results.</param>
+        /// <param name="lengthMs">Song time of the final judgement; scales Storm drain. 0 = unknown.</param>
+        public bool TryConfigureChart(
+            int noteCount,
+            double judgementWeight,
+            double lengthMs,
+            out string error)
+        {
             if (noteCount < 0)
             {
                 error = "Gameplay note count cannot be negative.";
+                return false;
+            }
+
+            if (double.IsNaN(judgementWeight) || judgementWeight < 0d ||
+                judgementWeight > noteCount)
+            {
+                error = "Gameplay judgement weight must be between 0 and the note count.";
                 return false;
             }
 
@@ -121,6 +150,7 @@ namespace REmind.Gameplay
             try
             {
                 totalNoteCount = noteCount;
+                totalJudgementWeight = judgementWeight;
                 chartLengthMs = double.IsNaN(lengthMs) ||
                     double.IsInfinity(lengthMs) ? 0d : Math.Max(0d, lengthMs);
                 HasPreparedChart = true;
@@ -142,6 +172,7 @@ namespace REmind.Gameplay
             unchecked { attemptGeneration++; }
             HasPreparedChart = false;
             totalNoteCount = 0;
+            totalJudgementWeight = 0d;
             chartLengthMs = 0d;
             stormGauge = null;
             CurrentHealth = 0d;
@@ -277,19 +308,22 @@ namespace REmind.Gameplay
                 completesChart,
                 judgementEvent.EvaluationTimeMs);
 
+            // A Long tick moves score and gauge by its share of a full note.
+            double weight = judgementEvent.Weight;
             double nextHealth = stormGauge != null
                 ? gameRule.ApplyStormJudgement(stormGauge,
-                    judgementEvent.Result, before)
+                    judgementEvent.Result, before, weight)
                 : gameRule.ApplyHealthDelta(
                     CurrentHealth,
                     judgementEvent.Result,
                     before,
-                    totalNoteCount);
+                    WeightedNoteCount,
+                    weight);
             double nextScore = gameRule.ClampScore(
-                CurrentScore + gameRule.CalculateScoreDelta(
-                    judgementEvent.Result,
-                    before,
-                    totalNoteCount));
+                CurrentScore + (totalJudgementWeight > 0d
+                    ? gameRule.MaxScore / totalJudgementWeight * weight *
+                        gameRule.GetScoreWeight(judgementEvent.Result, before)
+                    : 0d));
             int nextCombo = gameRule.ApplyComboBehavior(
                 CurrentCombo,
                 judgementEvent.Result,
@@ -351,7 +385,7 @@ namespace REmind.Gameplay
                 0d);
             // Created here (not at configure time) so it uses the rule
             // committed for this attempt. Resume never reaches this.
-            stormGauge = gameRule.CreateStormGauge(totalNoteCount,
+            stormGauge = gameRule.CreateStormGauge(WeightedNoteCount,
                 chartLengthMs, startTimeMs, initial);
             CurrentHealth = stormGauge != null
                 ? stormGauge.Value
