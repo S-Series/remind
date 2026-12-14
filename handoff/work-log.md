@@ -38,3 +38,4 @@
 | 2026-12-14 | claude · 메뉴 통합 | [곡 선택·결과 화면을 메뉴 통합 시스템에 올리기](menu-nav-select-result.md) | blocked | 조사와 설계안까지. 코드 변경 없음. 정리 묶음 커밋과 마스터의 배치·키 결정 뒤 MusicSelectController, ResultMenuActions, 두 씬을 고친다 |
 | 2026-12-14 | claude · 화면 흐름 | [화면 작은 정리 묶음](ui-small-cleanup.md) | review | F10 통일과 레인 키 거부, F 즐겨찾기, Enter 시작, 정렬·필터 라벨, 중복 버튼 2개 끔. 씬 3개는 글자로 수정, Unity 미실행 |
 | 2026-12-14 | claude · 화면 흐름 | [화면 작은 정리 묶음](ui-small-cleanup.md) | review | 마스터 지시로 커밋. EditMode 659 중 658 통과(실패 1 = 의도된 빈 채보), 컴파일 오류 0. 실플레이·화면 확인·빌드는 미확인(마스터가 나중에) |
+| 2026-12-14 | claude · 메뉴 통합 | [곡 선택·결과 화면을 메뉴 통합 시스템에 올리기](menu-nav-select-result.md) | review | 곡 선택(Play 노드, 좌우 난이도, Enter·Space 시작, Tab 검색창, 왼쪽 Shift 분류)과 결과(RETRY·MUSIC SELECT 한 줄)를 시스템에 연결. 씬은 MenuNavigationSceneBinder로 저장. EditMode 658/659(의도된 1개), 실플레이 미검증, 미커밋 |

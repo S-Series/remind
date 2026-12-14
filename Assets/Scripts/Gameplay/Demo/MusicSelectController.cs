@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using REmind.Common.UI;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -40,6 +42,13 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private Sprite categorySelectedSprite;
         [SerializeField] private DifficultySlot[] difficultySlots;
         [SerializeField] private GameNoticePopupController noticePopup;
+        [Header("Menu Navigation")]
+        [SerializeField] private MenuNavigationController navigation;
+        // Holds Play only: the arrow keys belong to the song list, so focus never moves.
+        [SerializeField] private NavigationScope selectScope;
+        [SerializeField] private NavigationScope categoryScope;
+        [SerializeField] private NavigationScope searchScope;
+        [SerializeField] private TMP_InputField searchField;
         [Header("Selection Presentation")]
         [SerializeField] private AudioSource previewAudioSource;
         [SerializeField, Min(0.01f)] private float previewFadeSeconds = 0.35f;
@@ -72,6 +81,11 @@ namespace REmind.Gameplay.Demo
         private int selectedDifficulty = 1;
         private int levelFilter;
         private int sort;
+        private string searchQuery = string.Empty;
+        private NavigationNode[] categoryNodes = Array.Empty<NavigationNode>();
+        private bool closeSearchRequested;
+        private int searchOpenedFrame = int.MinValue;
+        private int lastSearchFrame = int.MinValue;
         private int presentedTrack = -1;
         private Texture presentedArtwork;
         private bool presentedMasked;
@@ -94,6 +108,10 @@ namespace REmind.Gameplay.Demo
         private static readonly string[] Filters = { "모두", "Lv.8 이하", "Lv.10 이하", "Lv.11 이상" };
         private static readonly string[] Sorts = { "기본", "제목", "레벨" };
         private bool NoticeBlocksInput => noticePopup && noticePopup.BlocksInput;
+        private bool Searching => navigation && searchScope &&
+            navigation.ActiveScope == searchScope;
+        private bool ChoosingCategory => navigation && categoryScope &&
+            navigation.ActiveScope == categoryScope;
 
         private void Awake()
         {
@@ -110,6 +128,7 @@ namespace REmind.Gameplay.Demo
                 previewAudioSource.loop = false;
             }
             InitializeDifficultySlots();
+            InitializeNavigation();
             if (!catalog || !trackPrefab || !trackContainer)
             {
                 Debug.LogError("Music Select needs a catalog, track prefab and row container.", this);
@@ -178,22 +197,54 @@ namespace REmind.Gameplay.Demo
                 AppRoot.Current.IsSettingsOpen)) return;
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
-            if (keyboard.escapeKey.wasPressedThisFrame)
+            if (Searching)
             {
-                Back();
+                // Every other key is text while the search field is focused.
+                lastSearchFrame = Time.frameCount;
+                if (keyboard.escapeKey.wasPressedThisFrame)
+                {
+                    searchField.text = string.Empty;
+                    closeSearchRequested = true;
+                }
+                else if (keyboard.tabKey.wasPressedThisFrame &&
+                         Time.frameCount != searchOpenedFrame)
+                    closeSearchRequested = true;
                 return;
             }
+            // The key that closed the search must not also act on the song list.
+            if (Time.frameCount <= lastSearchFrame + 1) return;
+            if (ChoosingCategory)
+            {
+                if (keyboard.leftShiftKey.wasPressedThisFrame) CloseCategories();
+                return;
+            }
+            // Another scope (settings, notice) is on top of this screen.
+            if (navigation && navigation.ActiveScope != selectScope) return;
+            KeepFocusOnPlay();
+            // Enter and Esc arrive through the menu navigation (Play's onClick
+            // and selectScope's cancel). Everything below is a screen shortcut.
             if (keyboard.f10Key.wasPressedThisFrame)
             {
                 OpenSettings();
                 return;
             }
-            if (keyboard.enterKey.wasPressedThisFrame ||
+            if (keyboard.spaceKey.wasPressedThisFrame ||
                 keyboard.numpadEnterKey.wasPressedThisFrame)
             {
                 PlaySelectedSong();
                 return;
             }
+            if (keyboard.tabKey.wasPressedThisFrame)
+            {
+                OpenSearch();
+                return;
+            }
+            if (keyboard.leftShiftKey.wasPressedThisFrame)
+            {
+                OpenCategories();
+                return;
+            }
+            // Right Shift is kept free for the play option panel.
             if (keyboard.fKey.wasPressedThisFrame) ToggleFavorite();
             if (keyboard.rKey.wasPressedThisFrame) CycleSort();
             if (keyboard.tKey.wasPressedThisFrame) CycleLevelFilter();
@@ -201,8 +252,18 @@ namespace REmind.Gameplay.Demo
             if (keyboard.eKey.wasPressedThisFrame) SetCategory((category + 1) % 5);
             if (keyboard.upArrowKey.wasPressedThisFrame) MoveSelection(-1);
             if (keyboard.downArrowKey.wasPressedThisFrame) MoveSelection(1);
-            if (keyboard.leftShiftKey.wasPressedThisFrame) MoveDifficulty(-1);
-            if (keyboard.rightShiftKey.wasPressedThisFrame) MoveDifficulty(1);
+            if (keyboard.leftArrowKey.wasPressedThisFrame) MoveDifficulty(-1);
+            if (keyboard.rightArrowKey.wasPressedThisFrame) MoveDifficulty(1);
+        }
+
+        private void LateUpdate()
+        {
+            if (!closeSearchRequested) return;
+            closeSearchRequested = false;
+            if (!Searching) return;
+            // Popped after EventSystem.Update so this frame's key cannot reach Play.
+            lastSearchFrame = Time.frameCount;
+            navigation.Pop();
         }
 
         private void OnDisable()
@@ -221,12 +282,79 @@ namespace REmind.Gameplay.Demo
             SetArtwork(null);
         }
 
-        /// <summary>Opens the shared settings popup. Music Select has no menu navigation, so the popup brings its own.</summary>
+        /// <summary>Opens the shared settings popup over this screen's navigation.</summary>
         public void OpenSettings()
         {
             if (NoticeBlocksInput || !AppRoot.Current ||
-                !AppRoot.Current.TryOpenSettings(null))
+                !AppRoot.Current.TryOpenSettings(navigation))
                 Debug.LogWarning("The settings popup is unavailable.", this);
+        }
+
+        /// <summary>Moves focus to the category buttons. Choosing one or Esc returns to the list.</summary>
+        public void OpenCategories()
+        {
+            if (NoticeBlocksInput || !navigation || !categoryScope ||
+                navigation.ActiveScope != selectScope ||
+                category >= categoryNodes.Length || !categoryNodes[category]) return;
+            categoryScope.SetNodes(categoryNodes, categoryNodes[category]);
+            navigation.Push(categoryScope);
+        }
+
+        public void CloseCategories()
+        {
+            if (ChoosingCategory) navigation.Pop();
+        }
+
+        /// <summary>Focuses the search field. Enter or Tab keeps the text, Esc clears it.</summary>
+        public void OpenSearch()
+        {
+            if (NoticeBlocksInput || !navigation || !searchScope || !searchField ||
+                navigation.ActiveScope != selectScope) return;
+            closeSearchRequested = false;
+            searchOpenedFrame = lastSearchFrame = Time.frameCount;
+            navigation.Push(searchScope);
+        }
+
+        private void InitializeNavigation()
+        {
+            if (!navigation || !selectScope)
+                Debug.LogWarning("Music Select has no menu navigation: Enter, Esc, " +
+                    "search and the category list will not respond.", this);
+            if (categoryButtons != null)
+            {
+                categoryNodes = new NavigationNode[categoryButtons.Length];
+                for (int index = 0; index < categoryButtons.Length; index++)
+                {
+                    if (!categoryButtons[index]) continue;
+                    categoryNodes[index] =
+                        categoryButtons[index].GetComponent<NavigationNode>();
+                    // Runs after the scene's SetCategory call on the same click.
+                    categoryButtons[index].onClick.AddListener(CloseCategories);
+                }
+            }
+            if (!searchField) return;
+            searchField.onValueChanged.AddListener(_ =>
+            {
+                if (tracks.Length > 0) Refresh();
+            });
+            searchField.onEndEdit.AddListener(_ =>
+            {
+                if (!Searching) return;
+                // The Tab that opened the field can still be queued as text input.
+                if (Time.frameCount <= searchOpenedFrame + 1)
+                    searchField.ActivateInputField();
+                else closeSearchRequested = true;
+            });
+        }
+
+        private void KeepFocusOnPlay()
+        {
+            // A mouse click selects whatever it hit; Enter and Esc must keep reaching Play.
+            if (!navigation || !selectScope) return;
+            EventSystem events = EventSystem.current;
+            NavigationNode play = selectScope.FirstAvailableNode;
+            if (events && play && events.currentSelectedGameObject != play.gameObject)
+                navigation.FocusActive();
         }
 
         public void SelectTrack(int index)
@@ -710,7 +838,11 @@ namespace REmind.Gameplay.Demo
                 (levelFilter == 1 && row.Level <= 8 ||
                  levelFilter == 2 && row.Level <= 10 ||
                  levelFilter == 3 && row.Level >= 11);
-            return group && level;
+            // Masked songs show "???", so a text match would leak the real title.
+            bool text = searchQuery.Length == 0 || !row.Access.IsMasked &&
+                (row.Title.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 row.Artist.IndexOf(searchQuery, StringComparison.OrdinalIgnoreCase) >= 0);
+            return group && level && text;
         }
 
         private int BuildVisibleOrder()
@@ -759,6 +891,7 @@ namespace REmind.Gameplay.Demo
             if (sortFilterLabel)
                 sortFilterLabel.text = "정렬 (R)  " + Sorts[sort] +
                     "    필터 (T)  " + Filters[levelFilter];
+            searchQuery = searchField ? searchField.text.Trim() : string.Empty;
             foreach (MusicTrackRow row in tracks) row.RefreshAccess();
             ApplyAvailableDifficulties();
             if (AppRoot.Current)
@@ -785,7 +918,8 @@ namespace REmind.Gameplay.Demo
                 presentedMasked = false;
                 StopPreview();
                 selectedTitle.text = "표시할 곡이 없습니다";
-                selectedArtist.text = "다른 분류를 선택하세요";
+                selectedArtist.text = searchQuery.Length > 0
+                    ? "검색어를 바꿔 보세요" : "다른 분류를 선택하세요";
                 selectedBestScore.text = "0";
                 ShowRecord(null);
                 SetArtwork(null);

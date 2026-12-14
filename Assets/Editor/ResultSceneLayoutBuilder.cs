@@ -164,7 +164,7 @@ public static class ResultSceneLayoutBuilder
         UnityEventTools.AddPersistentListener(retry.onClick, actions.Retry);
         UnityEventTools.AddPersistentListener(next.onClick, actions.Next);
         UnityEventTools.AddPersistentListener(select.onClick, actions.MusicSelect);
-        actions.SetInitialSelection(next);
+        MenuNavigationSceneBinder.BindResultActions(scene, actions);
         ValidateSpriteSlots(rootLayout);
 
         EditorSceneManager.MarkSceneDirty(scene);

@@ -85,8 +85,8 @@ public static class ResultSceneDataBinder
             if (!actions) throw new InvalidOperationException("Result menu actions are missing.");
             BindAction(actionsRoot, "RETRY_Button", actions, actions.Retry);
             BindAction(actionsRoot, "NEXT_Button", actions, actions.Next);
-            Button back = BindAction(actionsRoot, "MUSIC_SELECT_Button", actions, actions.MusicSelect);
-            actions.SetInitialSelection(back);
+            BindAction(actionsRoot, "MUSIC_SELECT_Button", actions, actions.MusicSelect);
+            MenuNavigationSceneBinder.BindResultActions(scene, actions);
             EditorUtility.SetDirty(actions);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))

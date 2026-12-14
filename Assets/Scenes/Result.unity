@@ -2721,6 +2721,8 @@ GameObject:
   m_Component:
   - component: {fileID: 591921812}
   - component: {fileID: 591921813}
+  - component: {fileID: 591921815}
+  - component: {fileID: 591921814}
   m_Layer: 5
   m_Name: 11_Actions
   m_TagString: Untagged
@@ -2762,7 +2764,54 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74b1a001b115a184981ef29779056299, type: 3}
   m_Name: 
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Demo.ResultMenuActions
-  initialSelection: {fileID: 2070686411}
+--- !u!114 &591921814
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 591921811}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ec75b23adc24d70ba82db400a30d40d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: REmind.Common::REmind.Common.UI.NavigationScope
+  controller: {fileID: 591921815}
+  canvasGroup: {fileID: 0}
+  initialSelection: {fileID: 2070686412}
+  nodes:
+  - {fileID: 1386879813}
+  - {fileID: 1396544967}
+  - {fileID: 2070686412}
+  onCancel:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 591921813}
+        m_TargetAssemblyTypeName: REmind.Gameplay.Demo.ResultMenuActions, REmind.Gameplay
+        m_MethodName: MusicSelect
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+--- !u!114 &591921815
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 591921811}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 749e02f49826400f8278e0c5d8cf813d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: REmind.Common::REmind.Common.UI.MenuNavigationController
+  eventSystem: {fileID: 902067824}
+  initialScope: {fileID: 591921814}
 --- !u!1 &603897491
 GameObject:
   m_ObjectHideFlags: 0
@@ -5511,6 +5560,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1386879811}
   - component: {fileID: 1386879812}
+  - component: {fileID: 1386879813}
   m_Layer: 5
   m_Name: RETRY_Button
   m_TagString: Untagged
@@ -5597,6 +5647,27 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!114 &1386879813
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1386879810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19f580be23e4da3957761fc6529939f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: REmind.Common::REmind.Common.UI.NavigationNode
+  selectable: {fileID: 1386879812}
+  row: 0
+  column: 0
+  up: {fileID: 0}
+  down: {fileID: 0}
+  left: {fileID: 0}
+  right: {fileID: 0}
+  selectionGraphics: []
+  selectedColor: {r: 0.75, g: 0.9, b: 1, a: 1}
 --- !u!1 &1396544964
 GameObject:
   m_ObjectHideFlags: 0
@@ -5607,6 +5678,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1396544966}
   - component: {fileID: 1396544965}
+  - component: {fileID: 1396544967}
   m_Layer: 5
   m_Name: NEXT_Button
   m_TagString: Untagged
@@ -5693,6 +5765,27 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 250, y: 70}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1396544967
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1396544964}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19f580be23e4da3957761fc6529939f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: REmind.Common::REmind.Common.UI.NavigationNode
+  selectable: {fileID: 1396544965}
+  row: 0
+  column: 1
+  up: {fileID: 0}
+  down: {fileID: 0}
+  left: {fileID: 0}
+  right: {fileID: 0}
+  selectionGraphics: []
+  selectedColor: {r: 0.75, g: 0.9, b: 1, a: 1}
 --- !u!1 &1433533259
 GameObject:
   m_ObjectHideFlags: 0
@@ -9425,6 +9518,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2070686410}
   - component: {fileID: 2070686411}
+  - component: {fileID: 2070686412}
   m_Layer: 5
   m_Name: MUSIC_SELECT_Button
   m_TagString: Untagged
@@ -9511,6 +9605,27 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!114 &2070686412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2070686409}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e19f580be23e4da3957761fc6529939f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: REmind.Common::REmind.Common.UI.NavigationNode
+  selectable: {fileID: 2070686411}
+  row: 0
+  column: 2
+  up: {fileID: 0}
+  down: {fileID: 0}
+  left: {fileID: 0}
+  right: {fileID: 0}
+  selectionGraphics: []
+  selectedColor: {r: 0.75, g: 0.9, b: 1, a: 1}
 --- !u!1 &2071806504
 GameObject:
   m_ObjectHideFlags: 0
