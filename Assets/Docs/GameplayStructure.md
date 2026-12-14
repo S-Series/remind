@@ -53,6 +53,7 @@ Game: MusicCatalog → 선택한 난이도의 RuntimePackage
 | Game | 채보 준비·오디오·입력·판정·점수/체력·표시·Pause/Result 전환 |
 | Result | 1회 전달된 `GameResultSnapshot`과 카탈로그·로컬 진행 표시 |
 | ChartMaker | 독립 제작 제품의 편집/Preview 씬 |
+| TestPlay | ChartMaker의 수동 입력 씬. 왕복 중 `ChartMakerTestPlayTransfer`가 편집 데이터 복사본과 음원을 보관한다. |
 | 테스트 DemoPlay | `Assets/Tests/Fixtures/Scenes/DemoPlay.unity`의 회귀 하네스 |
 
 `AppRoot`와 자식 전환 표시기는 DontDestroyOnLoad 수명을 가진다. 곡 선택,
@@ -83,14 +84,15 @@ Home 선택을 복원한다.
 | `ResultScenePresenter` / `ResultMenuActions` | 결과 표시와 재시도·곡 선택 요청 |
 
 `Gameplay/Demo` 폴더에는 현행 제품 코드가 있다. 이름만으로 폴더 전체를 레거시로
-분류하지 않는다. 현재 `GameManager`의 Singleton 참조와 일부 fallback 탐색,
-판정 adapter의 View 등록은 남아 있는 결합이다. 공용 판정 코어는 Unity View를 모른다.
+분류하지 않는다. `GameManager`의 Singleton 참조와 판정 어댑터의 View 등록은 남아 있다.
+공용 판정 코어는 Unity View를 모른다.
 
 ## 5. 입력·Effect·판정 순서
 
 `NoteJudgementSystem.LateUpdate`가 현재 chart time까지 다음 이벤트를 병합한다.
-같은 시각에는 Effect order, 입력 sequence, 자동 판정/Miss 순서다. 활성 Effect와
-곡 기믹은 프레임 시각으로 한 번 갱신하고 프레임 완료 경계에서 전환 요청을 처리한다.
+같은 시각에는 Effect order, 입력 sequence, 자동 판정/Miss 순서다. 공용 세션은 입력으로 유지 상태를
+바꾸기 전에 이미 도래한 틱을 처리한다. 활성 Effect와 곡 기믹은 프레임 시각으로 한 번 갱신하고
+프레임 완료 경계에서 전환 요청을 처리한다.
 서로 다른 시각의 이벤트는 시간순이며 미래 규칙을 과거 입력에 소급하지 않는다.
 
 `GamePlay`의 입력 시간 변환과 사용자 보정 부호, 구간별 판정 창은

@@ -2,7 +2,7 @@
 owner: claude        # claude | codex | gemini | human
 status: done       # todo | in-progress | blocked | review | done
 branch: main
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 # EditMode 테스트 실패 정리 (테스트 환경 통일)
@@ -32,7 +32,7 @@ updated: 2026-12-10
 ## Next
 
 - ChartMaker 테스트(ColliderNotePicking 등)도 같은 플래그 패턴. 지금은 통과하지만 같은 베이스로 통일할지 마스터 결정.
-- 생성된 `EditModeIsolatedFixture.cs.meta`가 커밋에 포함되는지 확인.
+- `EditModeIsolatedFixture.cs.meta`는 `2dcb30d`에 포함됐다.
 
 ## Blockers
 

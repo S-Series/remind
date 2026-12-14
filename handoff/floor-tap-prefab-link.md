@@ -2,7 +2,7 @@
 owner: claude
 status: review
 branch: main
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Floor 단타 프리팹 연결 맞추기
@@ -19,8 +19,7 @@ ChartMaker 우측 미리보기와 실제 게임이 Floor 단타(Scratch)를 서�
 
 ## Next
 
-- 미검증: Unity 컴파일, EditMode, 실제 화면(Game, Test Play에서 Floor 단타 모양). 마스터 PC에서 확인 필요.
-- 커밋 안 함. 추천 커밋: `fix: use Floor_IG for floor taps in Game and TestPlay` (위 3개 파일 + 이 문서).
+- `1a2ff4b`로 main에 커밋됨. 12-14 전체 EditMode에 포함됐고 최신 결과는 의도된 빈 채보만 실패했다. Game·Test Play의 Floor 단타 모양은 미검증.
 - `Legacy/InGame/Scratch.prefab`은 이제 씬에서 쓰지 않는다. `FloorLineMidpointTests`가 아직 불러오므로 지우지 않았다.
 - `super_ambulance/Extra`의 Knob 경로가 42900/43200, 47700/48000, 52500/52800에서 끊겨 새로 시작한다. 의도인지 미확인.
 

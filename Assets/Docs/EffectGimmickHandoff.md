@@ -8,7 +8,7 @@
 [MIGRATION.md](MIGRATION.md)와 로컬 변경을 확인한다. 구현/확장 방법은
 [EffectGimmickGuide.md](EffectGimmickGuide.md)를 따른다.
 
-- 제작 형식은 `REmindChart` 형식 버전 1의 단일 `.rd`다. Effect 파라미터는
+- 제작 형식은 단일 `.rd`다(일반 v1, Knob 경로나 유한 Camera 포함 시 v3, 기존 v2 읽기 지원). Effect 파라미터는
   `eventDictionary[].parameters`에 있다. 별도 sidecar(`effect.{musicId}.{difficultyId}.json`)와
   이를 쓰던 형식 v8 리더는 2026-12-09에 삭제했다. 저장 복구는 `.rd.bak` 하나로 한다.
 - Game은 `.rmp.json`을 준비하며 ChartMaker 저장 코드에 의존하지 않는다.

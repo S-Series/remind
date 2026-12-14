@@ -277,9 +277,9 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   기존 Character 씬은 제거했다.
   NON의 월드 해금·통상 재화·히든 해금 raw stat 50과 basis 50은 중립 배율 100%를
   뜻하는 조정 가능한 개발값이다. 네 번째 stat은 미정이며 스킬·성장·실제 지급은
-  아직 연결하지 않았다. 기본 게이지는 시작 0/최대 100이다.
-  기본(Normal) 게이지의 판정별 증감은 노트 200개 기준 값이며, 채보마다
-  `200 / 노트 수`를 곱한다(`GameRuleConfig.healthDeltaReferenceNoteCount`, 0이면 보정 없음).
+  아직 연결하지 않았다. 기본 Normal은 시작 0/최대 100이다. `non`은 폭풍 캐릭터를 선택할 수 있을 때까지
+  `StormGameRuleConfig.asset`(시작 100)을 사용한다. 이후 `non`을 기본 에셋으로 되돌린다.
+  Normal의 보정 기준은 200이며 분모는 틱 가중치를 반영한 노트 수다. [게이지 규칙](RhythmSystem.md#10-판정-결과와-게이지) 참조.
 - Home의 MUSIC 버튼은 하이어라키에 저장된 `MusicSelect` 곡 선택 화면을 연다.
   Play를 누르면 선택한 곡·난이도와 현재 장착한 캐릭터의 정의·게이지 규칙을
   `AppRoot`에 기록하고 Game 씬으로
@@ -299,12 +299,12 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   요약으로 확정한다. `AppRoot`는 이 요약을 Result 씬으로 한 번 전달하고 즉시
   비운다. Result 씬은 곡 카탈로그에서 제목·아티스트·재킷·난이도를 읽어 표시한다.
   곡·난이도별 최고 점수, 클리어 이력, 플레이 횟수, 최고 콤보와 곡 즐겨찾기는
-  Game 전용 로컬 JSON에 저장한다. 저장 v1~v4는 기존 기록·즐겨찾기·캐릭터·곡 이용 상태를
-  보존해 v5로 읽는다. 미지원 미래 버전이나 복구 불가 저장은
+  Game 전용 로컬 JSON에 저장한다. v1~v5의 기존 데이터를 보존해 v6로 읽고,
+  시도 ID가 있는 결과는 `settlements`로 중복 정산을 막는다. 미지원 미래 버전이나 복구 불가 저장은
   새 빈 데이터로 덮어쓰지 않고 시작 오류를 표시한다. Music Select는 최고 점수·즐겨찾기를,
   Result는 확정된 결과와 저장된 진행 기록을 읽는다. Auto Play는 진행에 반영하지
   않는다. 곡·난이도 첫 클리어마다 기억 조각 1개를 기록·해금과 함께 저장한다.
-  v1~v4의 클리어 이력은 v5 인벤토리 잔액으로 한 번 이행하며, 이후 보유 수량은
+  v1~v4의 클리어 이력은 인벤토리 잔액으로 한 번 이행하며, v5부터 보유 수량은
   저장된 잔액을 읽는다. `AppRoot`의 소비 API는 같은 저장소를 사용한다.
   Result는 첫 클리어 보상만 표시하고 곡별 서사는 숨긴다.
   기존 `Music` 임시 씬은 제거했고 Home의 MUSIC 버튼은 `MusicSelect`를 연다.
@@ -365,7 +365,7 @@ Pause/Resume은 같은 시도를 유지하며 성공한 Retry만 새 시도를 �
 늦은 프레임의 현재 처리 시각을 별도로 보존한다. 한 프레임에서 여러 경계를 지나면:
 
 1. 다음 Effect·입력·자동 판정 경계 중 가장 이른 시각을 선택한다.
-2. 같은 시각이면 Effect의 명시 order, 입력의 sequence, 자동 판정/Miss 순으로 처리한다.
+2. 같은 시각이면 Effect의 명시 order, 입력의 sequence, 자동 판정/Miss 순으로 처리한다. 입력 처리 안에서 해당 시각까지의 유효한 롱노트 틱을 먼저 확정한다.
 3. 현재 프레임 시각까지 위 병합을 반복한다. 미래 Effect를 과거 입력보다 먼저 적용하지 않는다.
 4. 활성 Effect와 곡 기믹을 현재 프레임 시각으로 한 번 갱신한다.
 
@@ -378,9 +378,9 @@ Pause/Resume은 같은 시도를 유지하며 성공한 Retry만 새 시도를 �
 
 노트 배치의 Y/시간/scroll 계산은 Snapshot의 Timing/Scroll 결과를 공유한다. X 위치,
 prefab, Animator와 물리 입력은 앱별 표현이다. `PlayableJudgementSession`은
-Snapshot 지점과 구간을 공용 시간축에서 처리한다. Game의 `NoteJudgementSystem`은
+Snapshot 지점·구간과 `LongNoteTickRule`의 틱을 공용 시간축에서 처리한다. Game의 `NoteJudgementSystem`은
 입력 시각, 노트별 시간 창, `GameRule` 점수와 Effect 순서를 연결한다. Preview의
-자동 표시는 Snapshot target을 사용하며, 수동 입력을 도입할 때 공용 세션을 쓴다.
+자동 표시는 Snapshot target을 사용하며, `ManualTestPlayScene`은 Game과 같은 공용 판정 세션을 쓴다.
 
 ## 8. Effect / MusicGimmick
 

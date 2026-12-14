@@ -2,7 +2,7 @@
 owner: claude        # claude | codex | gemini | human
 status: done       # todo | in-progress | blocked | review | done
 branch: main
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 # v8 paired Effect 파일 리더 삭제
@@ -22,7 +22,7 @@ updated: 2026-12-10
 
 ## Next
 
-- 마스터 검토 후 커밋.
+- 리더 삭제는 `8eb6d67`에 커밋됐다.
 - 선택: 테스트 이름의 `EffectPair_`, `ProtectsOtherSidecar`를 v1 의미에 맞게 바꿀지 결정.
 
 ## Blockers

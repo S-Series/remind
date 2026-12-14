@@ -1,7 +1,7 @@
 # Effect / MusicGimmick 사용 및 확장 가이드
 
 > 적용 범위: ChartMaker Preview, ReMind Game, 테스트 DemoPlay 하네스
-> 데이터 형식: ChartMaker Editor JSON 형식 버전 1 (`.rd` 단일 파일)
+> 데이터 형식: 단일 `.rd`(일반 v1, Knob 경로나 유한 Camera 포함 시 v3, 기존 v2 읽기 지원)
 > 최종 검토: 2026-09-29
 
 이 문서는 Effect를 배치하고 안전하게 저장하는 방법, Preview와 실행 시의 공통

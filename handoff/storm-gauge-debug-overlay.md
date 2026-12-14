@@ -2,7 +2,7 @@
 owner: claude
 status: done
 branch: main
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 # 폭풍 게이지 디버그 오버레이
@@ -11,7 +11,7 @@ updated: 2026-12-10
 
 ## 표시 내용 (화면 왼쪽 위)
 
-- Value: 현재 값 / 최대. 35 이하면 `LOW` (Miss 기본값이 -5로 바뀌는 구간)
+- Value: 현재 값 / 최대. 현재 Storm 에셋은 체력 35 이하에서 `LOW`이며 보정 전 Miss는 -2.5다.
 - Drain/s: 길이 보정 후 초당 감소량과 길이 배율
 - Note scale: 노트 배율
 - Last: 마지막 판정, 실제로 바뀐 양(모디파이어 적용, 0~최대에서 잘린 뒤), Miss면 그때 쓴 관성 배율
@@ -31,8 +31,8 @@ updated: 2026-12-10
 
 ## Next
 
-- 2026-12-10 마스터 실플레이로 화면 표시 확인. EditMode 전체는 이 변경 뒤 미실행.
-- 실제 게임 HUD용 폭풍 게이지 바는 별도 작업
+- 2026-12-10 마스터 실플레이로 화면 표시 확인. 12-14 전체 EditMode 결과는 `current-state.md` 참조.
+- 게임 화면의 폭풍 게이지 바는 [별도 구현](storm-gauge-bar.md)했다. 실제 배치는 미검증.
 
 ## Blockers
 

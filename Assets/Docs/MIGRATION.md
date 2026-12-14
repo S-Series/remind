@@ -252,7 +252,9 @@ Tap/Air/Floor의 선택·해제, override 범위, alpha 복원과 공유 재질 
 확인했다. 실제 물리 입력·곡 전체 재생·최종 외관 승인은 이번 검증 범위에 포함하지 않는다.
 실행 근거와 최종 소스 해시는 [프리팹 통합 보고서](../../Logs/IntegrationBaseline/20261012-chartmaker-prefab/README.md)를 따른다.
 
-### 중앙 Floor / FloorLong 제작·판정 확장, EditMode 통합·독립 빌드 확인 (2026-10-11)
+### 과거 기록: 중앙 Floor / FloorLong 제작·판정 확장 (2026-10-11)
+
+> 이후 중앙 Floor는 좌측 Scratch 계열로 이행했다. 현행 규칙은 [RhythmSystem.md](RhythmSystem.md) 6절 참조.
 
 새 Floor 단타는 `CenterTap`, FloorLong은 `CenterHold`로 중앙 레인 `10`을 사용한다.
 기존 v1 좌우 Scratch/Long Scratch는 변환 없이 읽기·편집·저장하며 기존 일반 Hold도 유지한다.
@@ -381,7 +383,7 @@ Effect vertical slice는 ChartMaker Preview와 기존 `DemoPlay`에서 같은 �
 분류하지 않는다. 별도 `Game.unity`는 `i`와 `designant`의 선택·플레이·일시정지·
 실패·결과·재시도 흐름을 연결한다. 로컬 최고 점수·클리어·플레이 횟수·최고 콤보와
 즐겨찾기를 저장하고, Result에 기록 기반 진행을 표시한다. Game 설정도 별도 파일에
-저장한다. 첫 클리어 기억 조각은 현행 v5 인벤토리에 지급·저장한다. 정식 콘텐츠와 최종 UI
+저장한다. 첫 클리어 기억 조각은 진행 저장 v6의 인벤토리에 지급·저장한다. 정식 콘텐츠와 최종 UI
 시각 검수는 후속 작업이다.
 
 `Assets/Scenes/prev/DemoPlay.unity`는 이동 전 씬을 보관한 복사본이다. 현재 회귀
@@ -459,10 +461,10 @@ ChartDocument → ChartCompiler → Snapshot → Preview
   이동했다. `GameplayChartPreparation`과 `NoteJudgementSystem`은 Snapshot을
   사용한다. 호출·직렬화 참조가 없던 구형 `ChartLoadService`/`NoteData` 경로는 제거했다.
 - 입력 라우터가 press와 release를 발행한다. 공용 판정 세션은 단일 노트 입력,
-  Long의 Start→Mid→End 유지/해제, Mid의 재합류와 구간별 결과를 처리한다.
-- Long Scratch 입력 규칙은 Start=양입력, Mid=유지 중인지 확인, End=음입력으로
-  정했다. 앞 구간을 놓치면 그 구간은 Miss로 확정하며 각 Mid의 양입력으로 이후
-  구간에 다시 합류할 수 있다. 구간마다 점수·콤보·체력을 개별 집계한다.
+  Hold·LongScratch의 유지와 해제, 재합류, 16분음표 틱과 지점별 결과를 처리한다.
+  다시 잡은 토막 하나는 Miss이고 다음 틱부터 점수를 받는다. 틱은 점수·게이지에서 탭의 1/4,
+  콤보·판정 개수에서 1개다. [판정 규칙](RhythmSystem.md) 6절 참조.
+- Long Scratch는 Start에서 누르고 Mid에서 유지를 확인하며 End에서 뗀다.
   노트 종류별 `NoteJudgeWindowProfile` 파일을 사용한다. 일반 노트와 Long
   Scratch Start는 같은 레인 입력에서 ±40ms Perfect+, ±80ms Perfect,
   ±130ms Great, ±175ms Miss를 적용한다. 조기 입력 -175ms도 Miss다.
@@ -481,13 +483,13 @@ ChartDocument → ChartCompiler → Snapshot → Preview
   사용자 음악 음량은 곡별 볼륨에 곱하고, 판정 보정은 차트 준비 전에 판정
   세션에, 레인 키 경로는 Game 입력 액션의 런타임 복제본에 적용한다.
   ChartMaker의 입력 액션과 데이터는 이 설정을 읽지 않는다.
-  파일 내부 형식은 버전 3이며 기존 버전 1/2의 음량·보정·키 설정을 보존하고
-  Space Tap은 OFF로 읽는다. 중앙 입력 확장의 검증 상태는 이 문서 첫 절을 따른다.
+  내부 형식 v4는 v1~3을 이행한다. Space Tap은 기존 ON을 끌 수만 있고 좌우 Floor에는 적용되지 않는다.
+  노트 속도·화면 보정·타이밍 표시의 기존 파일 기본값은 7.5, 0ms, EarlyLate다.
   설정 UI는 `AppRoot`의 영속 Canvas 아래 `SettingsPopup.prefab` 모달이다
   (이전 `SettingsOverlay.prefab`은 삭제). Home은 AppRoot를 통해 열고 씬 이동 시 모달 탐색 참조를 정리한다.
   Character도 같은 영속 Canvas 아래 `CharacterOverlay.prefab`으로 배치했다.
-  Home은 오버레이를 열고 BEGIN/닫기에서 Home으로 돌아온다. 현 단계의 캐릭터
-  카드·프로필·스탯·스킬은 화면 시안이며 플레이 조건에 적용되지 않는다.
+  Home에서 캐릭터를 장착하면 플레이 시작 시 정의와 게이지 규칙을 고정한다. `non`은 폭풍 캐릭터 선택이
+  가능해질 때까지 Storm을 사용한다. 스탯 기반 추가 보상은 미연결이다.
   마스터 볼륨은 AudioListener, BGM은 곡/미리듣기, SFX와 히트 사운드 스타일은
   판정 효과음에 반영한다. 출력 장치는 OS 기본 장치를 사용한다. 음성 소스는 아직
   없어 Voice 볼륨과 음성 중 BGM 감소는 저장되며 음성 재생을 연결할 때 적용한다.
@@ -495,9 +497,9 @@ ChartDocument → ChartCompiler → Snapshot → Preview
   클리어 이력, 플레이 횟수, 최고 콤보와 곡 즐겨찾기를 소유한다. 실패한 플레이도
   횟수에 포함하고 첫 클리어는 저장 전 기록과 비교한다. Auto Play는 저장하지 않는다.
   Result의 기억 영역은 이 사실 기반 기록을 표시한다. 첫 클리어마다 기억 조각
-  1개를 기록·해금과 함께 저장한다. v1~v4의 클리어 이력은 v5 잔액으로 한 번
-  이행하고, 이후 보유 수량은 인벤토리에서 읽는다. 소비 API는 있으나 소비 UI,
-  그 외 보상과 곡별 서사 데이터는 아직 없다.
+  1개를 기록·해금과 함께 저장한다. v1~4는 클리어 이력에서 한 번 이행하고 v5부터는 저장된 잔액을 읽는다.
+  v6는 시도 ID별 정산 내역을 추가했다. 소비 UI와 추가 보상 정책은 미정이다.
+- 스토리 해금 조건과 `PlayerDataStoryUnlockFacts`는 구현했다. 항목 데이터·읽음 저장·화면 연결은 남아 있다.
 
 2026-10-11 인벤토리 통합은 [검증 기록](../../Logs/IntegrationBaseline/20261011-item-inventory/README.md)의
 동일 소스 고정본에서 Unity EditMode 전체 **355/355**, 별도 통합 probe **2/2**,
@@ -522,8 +524,8 @@ Game Windows 빌드 성공을 확인했다. 집중 검사 87개는 전체 355개
 
 1. **Preview 자동 표시와 실제 입력**
    Preview Auto Test는 Snapshot target 순서로 소리와 표시를 진행한다. 실제 입력을
-   받는 Game은 공용 판정 세션을 사용한다. Preview에 수동 입력 테스트가 생기면
-   같은 공용 세션을 연결해야 한다.
+   받는 Game과 ChartMaker의 별도 `TestPlay` 씬은 공용 판정 세션을 쓴다. 자동 재생은
+   틱을 표시하지 않으므로 틱·재합류 검수는 수동 Test Play에서 한다.
 2. **카메라 표시 차이**
    Effect offset/easing은 공용이지만 Camera Note의 기준 X, lane/prefab과 실제 Transform
    구성은 `Game.unity`에서 정적 연결까지만 검증했다. 실제 화면·입력 수동 대조가 남았다.

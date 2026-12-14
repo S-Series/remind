@@ -198,17 +198,17 @@ ChartMaker에서 제작한 콘텐츠가 실제 Game에서 안정적으로 재생
 
 ## 9. 첫 출시 범위 결정
 
-위 제품 목표는 유지한다. 다음 항목의 첫 출시 포함 여부와 수용 기준은 아직 별도
-결정이 필요하며, 현행 구현이나 초기 데모의 제외 목록만으로 확정하지 않는다.
+2026-12-14 기준으로 정해진 방향과 출시 전에 결정할 범위를 구분한다.
+화면별 세부 결정은 [화면 흐름 기록](../../handoff/ui-flow-decisions.md)을 따른다.
 
 | 결정 항목 | 결정해야 할 범위 |
 | --- | --- |
-| 메뉴별 제품 기능 | Story, Character, ReMind, Option 및 MusicSelect의 실제 역할 |
+| 메뉴별 제품 기능 | Story는 곡 클리어로 여는 이야기, ReMind는 기록·수집이다. 세부 표시 범위는 미정이다. |
 | 진행과 콘텐츠 | 해금, 기억 조각의 소비/추가 지급, 곡별 서사, 정식 곡·난이도 |
-| 연속 도전과 히든곡 | 첫 출시 포함 여부, 분기 조건·곡 사이 상태·성공/해금·재시도·기록 정책 |
+| 연속 도전과 히든곡 | 첫 출시 이후로 보류(W10). 분기·재시도·기록 정책은 미정이다. |
 | 선택형 제약 | 첫 출시 포함 여부, 조합/충돌·효과 우선순위·도전 점수·일반 기록과의 관계 |
-| 설정과 입력 | 빈 설정 카테고리, Voice, Visual Offset, 포커스 이탈 정책, 추가 입력 장치 |
-| ChartMaker Test Play | 실제 입력 검증 범위와 공용 GameRule 의미의 적용 |
+| 설정과 입력 | 화면 보정은 구현했다. Voice 재생, 포커스 이탈 정책, 추가 입력 장치 범위는 미정이다. |
+| ChartMaker Test Play | 별도 씬에서 실제 입력을 판정한다. Game 전용 규칙을 어디까지 재현할지는 미정이다. |
 | 배포 환경 | 지원 플랫폼, 최소 하드웨어, 해상도/화면 비율, 콘텐츠 배포 방식 |
 
 결정은 [ROADMAP.md](ROADMAP.md)의 D1에서 관리한다. 현재 완료 여부는
@@ -220,6 +220,7 @@ ChartMaker에서 제작한 콘텐츠가 실제 Game에서 안정적으로 재생
 | --- | --- |
 | 항상 지킬 개발 규칙 | [AGENTS.md](../../AGENTS.md) |
 | 제품 소개 | [GameOverview.md](GameOverview.md) |
+| 세계관·학원·등장인물·음악의 의미 | [WorldSetting.md](WorldSetting.md) |
 | 장기 책임 경계 / 현행 이전 상태 | [ARCHITECTURE.md](ARCHITECTURE.md), [MIGRATION.md](MIGRATION.md) |
 | 실제 Game 구성 / 시간·입력·판정 계약 | [GameplayStructure.md](GameplayStructure.md), [RhythmSystem.md](RhythmSystem.md) |
 | 제작 파일 / 곡 카탈로그 계약 | [ChartFormat.md](ChartFormat.md), [MusicContent.md](MusicContent.md) |

@@ -2,7 +2,7 @@
 owner: claude
 status: review
 branch: main
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 # Normal 게이지 노트 수 보정
@@ -10,6 +10,8 @@ updated: 2026-12-10
 Normal 게이지만 노트 수 보정이 없어서 노트 70개 미만 채보는 클리어할 수 없고, 노트가 많은 채보는 너무 쉽게 클리어됐다. 판정별 증감을 노트 수로 보정한다.
 
 ## 보정식
+
+12-14부터 보정용 노트 수는 `JudgementWeightTotal`을 반올림한 값이다. 아래 예시는 틱이 없는 채보 기준이다.
 
 - 배율 = `healthDeltaReferenceNoteCount / 채보 노트 수`. `healthDelta`의 네 값(Perfect+, Perfect, Great, Miss) 모두에 곱한다. 폭풍 게이지의 노트 배율과 같은 방식.
 - 기본 에셋(`DefaultGameRuleConfig.asset`) 기준 노트 수 = 200. 저장된 값 +1 / -10은 "노트 200개 채보에서의 값"이 된다.
@@ -28,7 +30,7 @@ Normal 게이지만 노트 수 보정이 없어서 노트 70개 미만 채보는
 - `DefaultGameRuleConfig.asset`: 기준 노트 수 200
 - EditMode 테스트 `NormalGaugeNoteScaleTests` (12개)
 - EditMode 전체 2026-12-09: 606개 중 605 통과. 실패 1개는 의도된 빈 채보(`GameScene_WiresFullSongAndFlow`)
-- 커밋 전. Unity가 건드린 폰트·MusicCatalog·ProjectSettings·.vscode·.slnx는 커밋에서 제외
+- 초기 테스트는 `b25dee3`에 커밋됐다. 12-14 틱 가중치 테스트 추가분은 미커밋이다.
 - `Assets/Docs/ARCHITECTURE.md` 한 줄
 
 ## Next

@@ -15,12 +15,12 @@ ChartMaker에서 **Preview**는 왼쪽 노트 배치·편집 화면이고, **In-
 확인하는 자동 재생이다. `Playback → Open Manual Test Play`는 ChartMaker를 닫고 미저장
 채보와 현재 음원, 시작 보정으로 Test Play 단독 씬을 실행한다. 돌아오면 채보·Undo/Redo·
 선택·저장 상태·스크롤과 확대율을 복원한다. 기본 키는
-`Z X C V`(Main), `M , . /`(Air), 좌우 Shift(Scratch·중앙 입력)다. 곡과 마지막
+`Z X C V`(Main), `M , . /`(Air), 좌우 Shift(왼쪽·오른쪽 Scratch)다. 곡과 마지막
 판정이 끝나면 Restart 또는 Back to ChartMaker를 선택할 수 있고, Esc로 바로 복귀한다.
 `Notes/Chart Maker`의 `_CM` 프리팹은 Preview에 쓰고, `Notes/Ingame`의
 `_IG` 프리팹은 In-Game, Manual Test Play, Game에 쓴다.
 
-## 18. ChartMaker Editor JSON 형식 버전 1
+## 18. ChartMaker Editor JSON 형식 버전 1~3
 
 ChartMaker의 기본 저장 형식은 UTF-8 JSON이며 전용 확장자는 `.rd`이다. 편집 원본은
 `measure`와 `position`을 유지하고, 테스트 플레이와 Gameplay에 전달하기 전에 공용
@@ -259,13 +259,15 @@ Native 텍스트 파일 리더는 2026-12-08~09에 삭제했다. 아래 Native �
 measure|position|main notes|scratch notes|air notes|target BPM|line speed|effect|camera
 ```
 
+> 아래 Native·TempChartData 변환은 삭제된 리더의 과거 동작이다. JSON `.rd` v1~3의 버전 번호와 구분한다.
+
 구버전 Powered Tap `T`는 일반 Tap으로 정규화한다. v1~v5 Camera `T`는
 `spin: None`, `offsetX: 0`으로 변환한다. v1~v4 파일에는 Line Speed 이벤트가
 없는 것으로 처리하여 기본 배율 `1`을 사용한다.
 
 ### 18.2 좌표 호환성
 
-native 포맷 v3~v6의 위치 좌표는 다음 규칙을 사용한다.
+현행 `.rd`의 편집 좌표는 다음 규칙을 사용한다.
 
 - 한 마디의 리듬 기준은 `240 pulses`다.
 - 한 pulse는 저장 정밀도 `20 position units`를 가진다.
@@ -274,14 +276,13 @@ native 포맷 v3~v6의 위치 좌표는 다음 규칙을 사용한다.
 - 좌표 변환은 `30 position units = 1 world unit`이다.
 - 3분할은 `1600`, 5분할은 `960`, 16분할은 `300` position units 간격이므로 모두 정수 좌표다.
 
-native v1, v2와 버전 헤더가 없는 파일은 기존 `1600 units/measure`로 해석한 뒤
+이전 Native 리더는 v1·v2와 헤더가 없는 파일을 `1600 units/measure`로 해석한 뒤
 로드 시 정확히 3배하여 현재 좌표로 변환한다. v3 파일은 위치 좌표를 그대로 읽고,
 별도 Scratch motion 필드를 v4 토큰으로 합친다. 레거시 이동 거리는 `00`~`99`로
 정규화하며, powered가 아니었던 Scratch는 이동량을 보존한 `N` motion으로 변환한다.
 이전 정수 좌표는 전부 손실 없이 변환되며 화면 위치와 BPM 기반 재생 시각은 변하지 않는다.
 
-레거시 `TempChartData` JSON의 `NotePos`도 기존 1600 단위로 해석한다. 이 경로는
-불러오기 호환용이며 저장할 때는 현재 ChartMaker Editor JSON으로 변환한다.
+레거시 `TempChartData` JSON의 `NotePos`도 1600 단위였다. 현재 파일 열기는 이 형식을 지원하지 않는다.
 
 ### 18.3 좌우 Floor, Knob 경로와 Camera 범위
 

@@ -4,7 +4,7 @@
 > 제작 형식은 [ChartFormat.md](ChartFormat.md), 진행 상태는 [TASKS.md](TASKS.md)를 따른다.
 
 `data.json` 형식 버전 1은 한 곡의 공통 정보만 소유한다. 난이도별 레벨·제작자·
-전용 재킷·노트·시간·Effect는 `.rd` 형식 버전 1이 소유한다.
+전용 재킷·노트·시간·Effect는 `.rd`가 소유한다. 일반 채보는 v1, Knob 경로나 유한 Camera가 있으면 v3로 저장한다. 기존 v2도 읽는다.
 Game은 ChartMaker가 검증해 출력한 실행 패키지를 받으며 `.rd`를 직접 읽지 않는다.
 
 Unity Project 창에서 우클릭해 `Remind > Music Folder`를 선택하면
@@ -137,13 +137,14 @@ Assets/Data/Music/i/
   출력하는 개발용 명령으로 남아 있다.
 - 결과의 곡·난이도별 최고 점수·랭크·클리어 이력·플레이 횟수·최고 콤보와 곡 즐겨찾기는
   `Application.persistentDataPath/player-progress-v1.json`에 저장한다.
-  파일 이름은 유지하고 내부 저장 형식은 버전 5다. `songAccess`에는 곡별 `musicId`, `isOwned`,
+  파일 이름은 유지하고 내부 저장 형식은 버전 6이다. `songAccess`에는 곡별 `musicId`, `isOwned`,
   `unlockedDifficultyIds`(해금 난이도 ID 목록)와 기존 전체 해금 값 `isUnlocked`를 저장한다.
   버전 1·2를 읽을 때 기록·즐겨찾기·캐릭터를 보존하며 곡 이용 상태는 빈 목록으로 시작한다.
-  버전 3의 `isUnlocked: true`는 버전 4·5에서도 전체 난이도 해금으로 유지한다. 다른 해금을 임의로 부여하지 않는다.
+  버전 3의 `isUnlocked: true`는 이후에도 전체 난이도 해금으로 유지한다.
   버전 3 이상에서 필수 곡 상태 목록이 없거나, 버전 4 이상에서 난이도 목록이 누락·손상된 경우 오류로 처리한다.
-  버전 1~4의 클리어 기록은 버전 5 이행 시 기억 조각 잔액으로 한 번 옮긴다.
-  이후 수량은 `inventory`의 `itemId`·정수 수량으로 저장하고, 버전 5에서 목록이 누락·손상되면 오류로 처리한다.
+  버전 1~4의 클리어 기록은 기억 조각 잔액으로 한 번 옮긴다. 버전 5부터 `inventory`의 저장 잔액을 사용하며 목록 누락·손상은 오류다.
+  버전 6은 시도 ID가 있는 결과의 중복 정산을 막기 위해 `settlements`를 저장한다. 버전 1~5는 빈 목록으로 이행한다.
+  같은 ID로 같은 결과를 다시 보내면 중복 반영하지 않고, 다른 결과를 보내면 거부한다. [인벤토리와 정산](Inventory.md) 참조.
   쓰기 전 임시 파일과 이전 파일 백업을 사용하며, 소유·해금 변경은 저장 성공 후 메모리에 반영한다.
   `LocalPlayerDataStore.SetSongOwned`는 해금을 보존해 소유만 변경한다. `SetSongUnlocked`는 소유를 유지하며
   전체 해금 또는 해금 초기화를 수행한다. 도전 성공 정산은 기존 해금 목록에 해당 난이도 이하를 추가한다.
@@ -156,7 +157,8 @@ Assets/Data/Music/i/
   함께 저장한다. 보유 수량은 저장된 잔액을 읽으며, 소비 후 재클리어해도 재지급하지 않는다.
   소비 API는 있으나 소비 UI와 추가 지급 정책은 아직 연결하지 않았다.
 - Game 설정은 `Application.persistentDataPath/player-settings-v1.json`에 별도 저장한다.
-  파일 이름과 달리 현행 내부 형식은 버전 2이며 버전 1 설정을 보존해 읽는다.
+  내부 형식은 버전 4다. `GameSettings`가 v1~3을 순서대로 이행한다. v1·2의 Space Tap은 꺼지고,
+  v3 이하의 노트 속도·화면 보정·타이밍 표시는 각각 7.5, 0ms, EarlyLate로 초기화한다.
   곡 metadata나 `.rd`에 사용자 음량·키·판정 보정을 복사해 저장하지 않는다.
 - `.rd`의 곡·난이도·타이밍 정보가 먼저 나오고, 긴 `notes`와
   `eventDictionary` 배열이 마지막에 나온다. 저장 중 실패에 대비한 `.rd.bak`은

@@ -3,23 +3,36 @@
 > 상태: Working Document  
 > 현재 작업과 바로 다음 작업만 기록한다.
 
-## 현황 — 2026-12-10 (로컬 `main`, 원격보다 앞섬)
+## 현황 — 2026-12-14 (로컬 `main` = 원격 `main`, `1a2ff4b`)
 
 > 이 절이 현재 작업 기준이다. 아래 날짜별 절은 당시 기록으로 보존한다.
 > 에이전트용 요약은 [`handoff/current-state.md`](../../handoff/current-state.md)에 있다.
 
-**12-08~12-10에 게이지·설정·롱노트 표시와 레거시 정리를 끝냈고, 마스터가 12-10 실제 플레이로
-폭풍 게이지·설정창·롱노트를 정상 확인했다. 지금 남은 것은 폭풍 수치 재튜닝, ChartMaker 수동 검수,
-기획 결정이다.**
+**12-14 로컬 작업 트리에 폭풍 수치·전용 에셋, 게이지 바, 롱노트 틱, 스토리 해금 조건이 미커밋으로 있다.**
+최신 EditMode는 의도된 빈 채보 1건만 실패했다. 실플레이 검수와 현재 소스 기준 두 제품 빌드가 남았다.
 
 - 브랜치는 로컬·원격 모두 `main`만 남겼다. 작업용 worktree와 `agent/*` 브랜치는 정리했다.
-- EditMode 마지막 전체 실행 기록: 2026-12-09 15:20, **605개 중 604 통과**
-  (`Logs/EffectBaselineResults/20261209-151628-6761733a`, git 미추적).
-  실패 1개는 의도된 빈 채보 `EffectBaselineTests.Acceptance("GameScene_WiresFullSongAndFlow")`다.
-  그 뒤 병합된 롱노트 처리(테스트 +9)와 폭풍 디버그 오버레이(테스트 +1)를 포함한 전체 실행 기록은 없다(미실행).
-- `Play`·`Chart` Windows 빌드는 12-08 W1에서 성공했다([W1Baseline.md](W1Baseline.md)). 그 뒤 변경분으로는 다시 빌드하지 않았다(미실행).
+- 12-10 커밋은 모두 push됐다. 12-14 09:30 기준 로컬 `main`과 `origin/main`이 같은 `1a2ff4b`다.
+- 2026-12-14 09:34 EditMode 전체 실행은 커밋 `1a2ff4b` 기준 **615개 중 612 통과, 실패 3**
+  (`Logs/EffectBaselineResults/20261214-093119-5f1e7016`, git 미추적).
+  - 의도된 실패 1: 빈 채보 `EffectBaselineTests.Acceptance("GameScene_WiresFullSongAndFlow")`. 고치지 않는다.
+  - 새 실패 2: `GameRuleSessionConfigTests.DefaultGaugeAssetStartsAtZeroWithExistingProvisionalRules`,
+    `...DevelopmentHardAssetHasExplicitGaugeRulesWithoutChangingNormal`. 커밋 `fa47d95`가
+    `DefaultGameRuleConfig.asset`의 `gaugeType`을 Storm(3)으로 바꿔 둔 것이 원인이다. 테스트가 맞고 에셋이 틀렸다.
+- 같은 날 09:40, 미커밋 12-14 폭풍 변경(Default를 Normal로 복구, `non`이 Storm 에셋 사용)이 들어간 작업 폴더로 다시 돌린 결과는
+  **615개 중 613 통과, 실패 2** (`Logs/EffectBaselineResults/20261214-093742-03a02a7a`). 위 새 실패 2개는 사라졌고,
+  `CharacterAbilityStatsTests.AuthoredNonUsesNeutralDevelopmentStatsAndBaseGauge`가 새로 실패한다
+  (`non`의 게이지 시작값 0을 기대, 실제 100). `non`의 임시 Storm 연결 때문이다. 실행 중에도 작업 폴더가 바뀌고 있었으므로 커밋 뒤 다시 돌려야 한다.
+- `Play`·`Chart` Windows 빌드: 2026-12-14 09:35~09:37 batchmode로 둘 다 성공(`Logs/ProductBuilds/`).
+  Game 빌드에 `REmind.ChartMaker.dll` 없음, ChartMaker 빌드에 `REmind.Gameplay.dll` 없음.
+  Game 빌드는 `1a2ff4b` 코드로 컴파일됐고, ChartMaker 빌드에는 미커밋 폭풍 수치 변경(`StormGaugeSettings.cs`)이 섞였다.
+  실행 파일을 직접 켜 보지는 않았다(미실행).
+- 같은 날 12:07, 12-14 미커밋 변경 전체(폭풍 50%·전용 에셋, 게이지 바, 롱노트 틱, 스토리 해금 조건)가 들어간 작업 폴더에서
+  **635개 중 634 통과, 실패 1**(의도된 빈 채보). `Logs/EffectBaselineResults/20261214-120703-8de80285/results.xml` 참조.
+  `AuthoredNonUsesNeutralDevelopmentStatsAndBaseGauge`는 임시 Storm 연결과 시작 체력 100을 확인하도록 바뀌어 통과했다.
+  폭풍 캐릭터를 선택할 수 있게 되면 `non`과 테스트 기대값을 Normal 시작 0으로 함께 복구한다.
 
-### 2026-12-08 ~ 2026-12-10 완료
+### 2026-12-08 ~ 2026-12-14 구현 및 검증 이력
 
 | 날짜 | 작업 | 검증 | 기록 |
 | --- | --- | --- | --- |
@@ -34,36 +47,43 @@
 | 12-09 | 롱노트 판정선 처리: 누르는 중 판정선에서 자르기, 놓치면 어둡게 흘리기, 다시 잡기 | EditMode + 12-10 실플레이 | `handoff/long-note-clip.md` |
 | 12-10 | 폭풍 게이지 디버그 오버레이(에디터·Development Build, `F3`) | 12-10 실플레이 | `handoff/storm-gauge-debug-overlay.md` |
 | 12-10 | 폭풍 수치를 전부 10%로: 초당 0.15, Perfect+ +0.25, Perfect +0.2, Great +0.1, Miss -0.9, 체력 35 이하 Miss -0.5. 관성(반감기 800ms, k 0.5, 상한 ×3)과 기준(노트 1000, 120초)은 유지 | 12-10 실플레이 | `handoff/storm-gauge.md` |
+| 12-11 | Game·TestPlay의 Floor 단타를 `Floor_IG`로 통일 (`1a2ff4b`) | 화면 미검수 | `handoff/floor-tap-prefab-link.md` |
+| 12-14 | 폭풍 수치 50% 확정. Storm 전용 시작 100, Default는 Normal 복구, `non`은 임시 Storm | EditMode | `handoff/storm-gauge.md` |
+| 12-14 | Game 씬 폭풍 게이지 바 | EditMode, 실제 배치 미검수 | `handoff/storm-gauge-bar.md` |
+| 12-14 | Hold·LongScratch 16분음표 틱, 점수·게이지 가중치 1/4 | EditMode | `handoff/long-note-ticks.md` |
+| 12-14 | 스토리 해금 조건과 플레이어 기록 조회 | 관련 테스트 11/11, 화면 미연결 | `handoff/story-unlock-conditions.md` |
 
-### 앞으로의 작업 체크리스트 (우선순위 순, 2026-12-10)
+### 앞으로의 작업 체크리스트 (2026-12-14)
 
 **[결정]** 표시는 마스터 결정이 있어야 시작할 수 있는 항목이다.
 
-1. [ ] **push (마스터).** 로컬 `main`이 원격보다 앞서 있다. 12-10 폭풍 변경과 문서 커밋까지 포함해 push한다.
-2. [ ] **폭풍 수치 재튜닝 [결정].** 10% 값은 사실상 실패가 나지 않는다. 시간 감소가 곡 전체에서 총 18이고,
-   Miss만으로 100을 깎으려면 약 110회가 필요하다(노트 1000개 기준). 마스터가 `F3` 오버레이로 보며 목표 난이도를 정한다.
-   함께 정할 값: 기준 길이 120초, 관성 반감기 800ms·k 0.5·상한 ×3(임의값).
-3. [ ] **ChartMaker 수동 검수 (마스터, W4).** Chart Data 팝업, 저장·열기, 노트 끌기, 박스 다중 선택, Manual Test Play 왕복.
-   결함마다 재현 절차를 남긴다.
-4. [ ] **EditMode 전체와 두 빌드 재실행.** 롱노트·오버레이 병합 뒤 전체 실행 기록이 없다. 마스터 PC에서 `Tools\Run-EffectBaseline.ps1`.
-5. [ ] **클리어 램프·랭크 [결정].** 현재 Perfect+ 점수 가중치가 Perfect와 같고(1.0), 최고 랭크는 S 95%이며 클리어 램프가 빈약하다.
+1. [ ] **실플레이 검수와 커밋(마스터).** 폭풍 감소·저체력·게이지 바 위치와 겹침, 롱노트 틱 콤보·재합류·이펙트, Floor 단타 표시를 확인한다. 커밋 시 혼합 변경과 폰트는 [주의 사항](../../handoff/current-state.md) 참조.
+2. [ ] **현재 소스로 재검증.** `Play`·`Chart` 빌드와 상대 제품 DLL 제외를 확인하고 커밋 후 EditMode를 다시 실행한다.
+3. [ ] **화면 정리.** 즐겨찾기 키, 정렬·필터 값 표시, Home·결과 중복 버튼, 설정 키 F10 통일. 현재 곡 선택은 O 키다.
+4. [ ] **스토리 읽기.** 항목 데이터·숨김 표시, 읽음 저장, 목록·본문, 결과 알림을 구현한다. [해금 조건](../../handoff/story-unlock-conditions.md)은 재사용한다.
+5. [ ] **곡별 옵션과 빠른 재시작 [결정].** 패널 키와 재시작 키·누르는 시간을 결정한다.
+6. [ ] **ChartMaker 수동 검수(마스터, W4).** Chart Data 팝업, 저장·열기, 노트 끌기, 박스 다중 선택, Manual Test Play 왕복을 확인하고 결함마다 재현 절차를 남긴다.
+7. [ ] **기록·수집과 판정 상세 [결정].** ReMind 메뉴의 항목 범위를 정한다. [화면 결정](../../handoff/ui-flow-decisions.md) 참조.
+
+### 추가 결정과 보류 항목
+
+1. [ ] **클리어 램프·랭크 [결정].** 현재 Perfect+ 점수 가중치가 Perfect와 같고(1.0), 최고 랭크는 S 95%이며 클리어 램프가 빈약하다.
    가중치, 상위 랭크, 램프 종류를 정한 뒤 구현한다.
-6. [ ] **시스템 게이지 골격 [결정].** 한 판에 하나, 클리어·실패에 관여 가능(12-08 확정).
+2. [ ] **시스템 게이지 골격 [결정].** 한 판에 하나, 클리어·실패에 관여 가능(12-08 확정).
    곡이 게이지를 지정하는 위치(`data.json` 난이도 항목의 `systemGaugeId` 추천)는 미확정이다.
-7. [ ] **폭풍 후속.** 폭풍 캐릭터(`RequiredGaugeType = Storm`)와 전용 `GameRuleConfig` 에셋, 게임 화면 게이지 바(현재는 Health 숫자만 바뀜).
-8. [ ] **상점·가격·재화 정책 [결정].** `TryPurchaseSong`(차감+소유 원자 저장)은 있다. 가격, 재화 획득, 상점 UI가 미정이다(W6).
-9. [ ] **`.rd.bak` 처리 [결정].** 아래 12-08 절의 정리 제안 1번. 삭제와 `.gitignore` 추가 여부.
-10. [ ] **`Test.cs`·DemoPlay fixture 유지 여부 [결정].** W9 남은 항목. `TempLoader`, static `ChartManager`도 같이 본다.
-11. [ ] **Normal 게이지 값 검토 [결정].** 기준 노트 200, 상하한 없음은 임의값이다. 실플레이 체감 미확인.
-12. [ ] **롱노트 구간/틱 판정.** 다시 잡은 구간이 지금은 Miss(`RecoveredGrade`, 임시)다. 구간·틱 단위 판정으로 바꿀 계획(시기 미정).
-13. [ ] **연속 도전·히든곡 (W10 보류).** 첫 출시 이후로 미룸(12-08).
-14. [ ] **Story 메뉴 (나중).** 메뉴는 유지하고 내용은 나중에 추가한다(12-08).
+3. [ ] **폭풍 후속 [결정].** 캐릭터 이름·초상화·소유 방식, 기준 길이 120초와 관성 반감기 800ms·k 0.5·상한 ×3을 검토한다.
+4. [ ] **상점·가격·재화 정책 [결정].** `TryPurchaseSong`(차감+소유 원자 저장)은 있다. 가격, 재화 획득, 상점 UI가 미정이다(W6).
+5. [ ] **`.rd.bak` 처리 [결정].** 아래 12-08 절의 정리 제안 1번. 삭제와 `.gitignore` 추가 여부.
+6. [ ] **`Test.cs`·DemoPlay fixture 유지 여부 [결정].** W9 남은 항목. `TempLoader`, static `ChartManager`도 같이 본다.
+7. [ ] **Normal 게이지 값 검토 [결정].** 기준 노트 200, 상하한 없음은 임의값이다. 실플레이 체감 미확인.
+8. [ ] **롱노트 후속 [결정].** 유지 이펙트, 고BPM 틱 간격, End release 유지 여부를 검토한다.
+9. [ ] **연속 도전·히든곡 (W10 보류).** 첫 출시 이후로 미룸(12-08).
 
 W5(출시 콘텐츠), W8(Player 성능 기준선)은 순서가 오면 [ROADMAP.md](ROADMAP.md)의 표를 따른다.
 
 ## 현황 — 2026-12-08 (기준 `d51cbef`)
 
-> 2026-12-08 당시 기록이다. 현재 기준은 위 2026-12-10 절이다.
+> 2026-12-08 당시 기록이다. 현재 기준은 문서 맨 위 현황과 체크리스트다.
 > 작업 단위 W1~W10은 [ROADMAP.md의 작업 단위](ROADMAP.md#작업-단위-w1w10--2026-12-08)와 같다.
 
 **제작→출력→Game 플레이→결과 저장 흐름은 코드와 자동 검사 기준으로 이어져 있다.
@@ -778,7 +798,7 @@ DemoPlay의 테스트 fixture 이동, 이에 따른 프로필·회귀 검사·�
 
 ## Next — 작업 순서 (2026-12-08 갱신)
 
-> 2026-12-10: 현재 순서는 맨 위 [앞으로의 작업 체크리스트](#앞으로의-작업-체크리스트-우선순위-순-2026-12-10)다. 아래는 12-08 기록이다.
+> 현재 순서는 맨 위 [앞으로의 작업 체크리스트](#앞으로의-작업-체크리스트-2026-12-14)를 따른다. 아래는 12-08 기록이다.
 
 ID와 완료 기준은 [ROADMAP.md의 작업 단위 W1~W10](ROADMAP.md#작업-단위-w1w10--2026-12-08)을 따른다.
 결정 번호는 같은 절의 기획 결정 표다.

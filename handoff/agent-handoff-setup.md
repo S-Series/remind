@@ -2,7 +2,7 @@
 owner: claude
 status: done
 branch: main
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 # 멀티 에이전트 인수인계 구조 도입
@@ -19,7 +19,7 @@ Claude, Codex, Gemini가 같은 규칙(`AGENTS.md`)을 읽고 작업별 파일�
 
 ## Next
 
-- 마스터가 내용 검토 후 커밋.
+- 협업 규칙과 인수인계 문서는 main에 반영됐다.
 - 진행 중인 작업(W1~W10)을 handoff 파일로 옮길지 결정.
 
 ## Blockers
