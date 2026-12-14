@@ -29,6 +29,8 @@ namespace REmind.Gameplay
         [SerializeField] private RectTransform rowContainer;
         [SerializeField] private SettingsRowView rowTemplate;
         [SerializeField] private ScrollRect scroll;
+        [Tooltip("Optional. Renamed while the popup shows only the play options.")]
+        [SerializeField] private TMP_Text heading;
         [SerializeField] private TMP_Text description;
         [SerializeField] private TMP_Text status;
         [SerializeField] private Button closeButton;
@@ -49,23 +51,38 @@ namespace REmind.Gameplay
         private int captureStartFrame;
         private int captureEndFrame = -1;
         private Coroutine restoreNavigation;
+        private bool optionsOnly;
+        private int openFrame;
+        private bool resetArmed;
+        private float resetArmedUntil;
+        private string pendingStatus;
+        private OffsetCalibration calibration;
+        private AudioSource clickSource;
+        private double calibrationDspStart;
+        private double inputToDsp;
+        private int calibrationStartFrame;
 
         public bool IsOpen => open && gameObject.activeInHierarchy;
         /// <summary>True while open and on the frame after closing, so the Esc
         /// that closed the popup cannot also act on the screen beneath it.</summary>
         public bool BlocksInput => open || Time.frameCount <= closedFrame + 1;
         public bool IsCapturingKey => pendingLane >= 0;
+        /// <summary>True while the offset click is playing; music should stay quiet.</summary>
+        public bool IsCalibrating => calibration != null;
         public string CurrentCategory =>
             category >= 0 && category < categories.Count ? categories[category] : null;
         public IReadOnlyList<SettingsRowView> VisibleRows => rows.FindAll(
             row => row.gameObject.activeSelf);
 
-        private bool CanEdit => open && pendingLane < 0 &&
+        private bool CanEdit => open && pendingLane < 0 && calibration == null &&
             (!presentation || presentation.IsInteractive);
 
-        /// <summary>Opens over the host navigation, or over its own when host is null.</summary>
+        /// <summary>
+        /// Opens over the host navigation, or over its own when host is null.
+        /// Pass onlyIds to show just those rows (the song select options panel).
+        /// </summary>
         public bool Open(GameSettings target, MenuNavigationController host,
-            Action onChanged = null)
+            Action onChanged = null, IReadOnlyList<string> onlyIds = null)
         {
             if (open || target == null || !scope) return false;
             MenuNavigationController next = host ? host : ownNavigation;
@@ -78,8 +95,29 @@ namespace REmind.Gameplay
             open = true;
             captureEndFrame = -1;
             gameObject.SetActive(true);
+            optionsOnly = onlyIds != null;
+            openFrame = Time.frameCount;
+            resetArmed = false;
             items = GameSettingsItems.Build(settings, BeginKeyCapture,
-                OpenSystemSound);
+                OpenSystemSound, DisplaySettingsApplier.AvailableResolutions(),
+                BeginCalibration, RequestResetAll);
+            if (optionsOnly)
+            {
+                var only = new List<SettingItem>();
+                foreach (SettingItem item in items)
+                    foreach (string id in onlyIds)
+                        if (item.Id == id) only.Add(item);
+                items = only;
+            }
+            // Prefabs built before the heading field existed find it by name.
+            if (!heading)
+            {
+                Transform found = transform.Find("SettingsPanel/Heading");
+                if (found) heading = found.GetComponent<TMP_Text>();
+            }
+            if (heading)
+                heading.text = optionsOnly ? "OPTIONS  ·  플레이 옵션"
+                    : "SETTINGS  ·  설정";
             BuildTabs();
             scope.BindController(navigation);
             ShowCategory(0, false);
@@ -91,6 +129,11 @@ namespace REmind.Gameplay
 
         public void RequestClose()
         {
+            if (calibration != null)
+            {
+                EndCalibration("자동 보정을 취소했습니다.");
+                return;
+            }
             if (pendingLane >= 0)
             {
                 EndKeyCapture("키 변경을 취소했습니다.");
@@ -106,7 +149,7 @@ namespace REmind.Gameplay
 
         public void SelectCategory(int index)
         {
-            if (!open || pendingLane >= 0 || index < 0 ||
+            if (!open || pendingLane >= 0 || calibration != null || index < 0 ||
                 index >= categories.Count) return;
             ShowCategory(index, true);
         }
@@ -137,7 +180,20 @@ namespace REmind.Gameplay
                 if (Time.frameCount != captureStartFrame) CaptureKey(keyboard);
                 return;
             }
+            if (calibration != null)
+            {
+                UpdateCalibration(keyboard);
+                return;
+            }
             if (!CanEdit) return;
+            // The right Shift that opened the options panel also closes it.
+            if (optionsOnly && Time.frameCount != openFrame &&
+                keyboard.rightShiftKey.wasPressedThisFrame)
+            {
+                RequestClose();
+                return;
+            }
+            if (categories.Count < 2) return;
             if (keyboard.qKey.wasPressedThisFrame)
                 SelectCategory((category + categories.Count - 1) % categories.Count);
             else if (keyboard.eKey.wasPressedThisFrame)
@@ -231,6 +287,7 @@ namespace REmind.Gameplay
                 lastRow = node;
                 nodes.Add(node);
             }
+            resetArmed = false;
             for (int i = used; i < rows.Count; i++)
                 rows[i].gameObject.SetActive(false);
             if (rowTemplate) rowTemplate.gameObject.SetActive(false);
@@ -270,10 +327,11 @@ namespace REmind.Gameplay
             try
             {
                 change();
-                if (pendingLane >= 0) return;
+                if (pendingLane >= 0 || calibration != null) return;
                 settings.Save();
                 changed?.Invoke();
-                SetStatus("저장했습니다.");
+                SetStatus(pendingStatus ?? "저장했습니다.");
+                pendingStatus = null;
             }
             catch (Exception exception)
             {
@@ -363,6 +421,114 @@ namespace REmind.Gameplay
             }
         }
 
+        private void RequestResetAll()
+        {
+            // A second press within three seconds confirms.
+            if (!resetArmed || Time.unscaledTime > resetArmedUntil)
+            {
+                resetArmed = true;
+                resetArmedUntil = Time.unscaledTime + 3f;
+                pendingStatus = "한 번 더 누르면 모든 설정을 초기화합니다.";
+                return;
+            }
+            resetArmed = false;
+            settings.ResetAll();
+            pendingStatus = "모든 설정을 초기화했습니다.";
+        }
+
+        private void BeginCalibration()
+        {
+            if (restoreNavigation != null) return;
+            AudioClip click = CreateClick();
+            calibration = new OffsetCalibration(
+                click.samples * 1000d / click.frequency);
+            calibrationStartFrame = Time.frameCount;
+            scope.SetNavigationActive(false);
+            if (presentation) presentation.BlockInteraction();
+            if (EventSystem.current)
+                EventSystem.current.SetSelectedGameObject(null);
+
+            // Same input-to-audio mapping the game uses for judgement.
+            double dspNow = AudioSettings.dspTime;
+            inputToDsp = dspNow - Time.realtimeSinceStartupAsDouble;
+            calibrationDspStart = dspNow + 1d;
+            if (!clickSource)
+            {
+                clickSource = gameObject.AddComponent<AudioSource>();
+                clickSource.playOnAwake = false;
+                clickSource.loop = true;
+                clickSource.ignoreListenerPause = true;
+            }
+            clickSource.clip = click;
+            clickSource.PlayScheduled(calibrationDspStart);
+            SetStatus(CalibrationProgress());
+        }
+
+        // One beat long and looped, so every click is sample-accurate.
+        private static AudioClip CreateClick()
+        {
+            int rate = AudioSettings.outputSampleRate;
+            var data = new float[rate / 2];
+            int length = rate / 40;
+            for (int i = 0; i < length; i++)
+                data[i] = Mathf.Sin(2f * Mathf.PI * 1000f * i / rate) *
+                    (1f - (float)i / length) * 0.8f;
+            AudioClip clip = AudioClip.Create("Offset Click", data.Length, 1,
+                rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private void UpdateCalibration(Keyboard keyboard)
+        {
+            if (keyboard.escapeKey.wasPressedThisFrame)
+            {
+                EndCalibration("자동 보정을 취소했습니다.");
+                return;
+            }
+            if (Time.frameCount == calibrationStartFrame) return;
+            bool pressed = false;
+            foreach (KeyControl key in keyboard.allKeys)
+                pressed |= key.wasPressedThisFrame;
+            if (!pressed) return;
+
+            calibration.AddTap((keyboard.lastUpdateTime + inputToDsp -
+                calibrationDspStart) * 1000d);
+            if (!calibration.IsComplete)
+            {
+                SetStatus(CalibrationProgress());
+                return;
+            }
+            double result = calibration.ResultMs;
+            try
+            {
+                settings.SetJudgementOffsetMs(result);
+                settings.Save();
+                changed?.Invoke();
+                EndCalibration("오디오 오프셋을 " +
+                    GameSettingsItems.FormatMs(result) + "로 맞췄습니다.");
+            }
+            catch (Exception exception)
+            {
+                EndCalibration(exception.Message);
+            }
+        }
+
+        private string CalibrationProgress() =>
+            "박자 소리에 맞춰 아무 키나 누르세요.  " + calibration.TapCount +
+            " / " + OffsetCalibration.RequiredTaps + "   ESC로 취소합니다.";
+
+        private void EndCalibration(string message)
+        {
+            calibration = null;
+            if (clickSource) clickSource.Stop();
+            captureEndFrame = Time.frameCount;
+            RefreshRows();
+            SetStatus(message);
+            CancelNavigationRestore();
+            restoreNavigation = StartCoroutine(RestoreNavigationAfterInput());
+        }
+
         private void EndKeyCapture(string message)
         {
             pendingLane = -1;
@@ -380,7 +546,7 @@ namespace REmind.Gameplay
             int restoreFrame = captureEndFrame + 2;
             while (Time.frameCount < restoreFrame) yield return null;
             restoreNavigation = null;
-            if (!open || pendingLane >= 0) yield break;
+            if (!open || pendingLane >= 0 || calibration != null) yield break;
             scope.SetNavigationActive(true);
             navigation?.FocusActive();
         }
@@ -410,6 +576,8 @@ namespace REmind.Gameplay
         {
             CancelNavigationRestore();
             pendingLane = -1;
+            calibration = null;
+            if (clickSource) clickSource.Stop();
             if (navigation)
             {
                 if (navigation == ownNavigation) navigation.Clear();

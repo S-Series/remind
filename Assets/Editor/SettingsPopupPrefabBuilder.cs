@@ -67,7 +67,7 @@ public static class SettingsPopupPrefabBuilder
         RectTransform panel = Box(rootRect, "SettingsPanel", Vector2.zero,
             new Vector2(1200, 860), PanelColor);
         AddOutline(panel.gameObject, Accent, new Vector2(2, -2));
-        Label(panel, "Heading", "SETTINGS  ·  설정", 44,
+        TMP_Text heading = Label(panel, "Heading", "SETTINGS  ·  설정", 44,
             new Vector2(-300, 375), new Vector2(560, 60),
             TextAlignmentOptions.Left);
         Label(panel, "Hint", "Q / E  분류      ← / →  값 변경      ESC  닫기", 17,
@@ -124,6 +124,7 @@ public static class SettingsPopupPrefabBuilder
         data.FindProperty("rowContainer").objectReferenceValue = content;
         data.FindProperty("rowTemplate").objectReferenceValue = rowTemplate;
         data.FindProperty("scroll").objectReferenceValue = scroll;
+        data.FindProperty("heading").objectReferenceValue = heading;
         data.FindProperty("description").objectReferenceValue = description;
         data.FindProperty("status").objectReferenceValue = status;
         data.FindProperty("closeButton").objectReferenceValue = close;

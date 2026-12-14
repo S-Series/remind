@@ -244,6 +244,11 @@ namespace REmind.Gameplay.Demo
                 OpenCategories();
                 return;
             }
+            if (keyboard.rightShiftKey.wasPressedThisFrame)
+            {
+                OpenPlayOptions();
+                return;
+            }
             // Right Shift is kept free for the play option panel.
             if (keyboard.fKey.wasPressedThisFrame) ToggleFavorite();
             if (keyboard.rKey.wasPressedThisFrame) CycleSort();
@@ -288,6 +293,14 @@ namespace REmind.Gameplay.Demo
             if (NoticeBlocksInput || !AppRoot.Current ||
                 !AppRoot.Current.TryOpenSettings(navigation))
                 Debug.LogWarning("The settings popup is unavailable.", this);
+        }
+
+        /// <summary>Opens the play options panel (note speed and offsets) over this screen.</summary>
+        public void OpenPlayOptions()
+        {
+            if (NoticeBlocksInput || !AppRoot.Current ||
+                !AppRoot.Current.TryOpenPlayOptions(navigation))
+                Debug.LogWarning("The play options panel is unavailable.", this);
         }
 
         /// <summary>Moves focus to the category buttons. Choosing one or Esc returns to the list.</summary>

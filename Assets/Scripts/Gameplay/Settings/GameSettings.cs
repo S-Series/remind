@@ -14,15 +14,24 @@ namespace REmind.Gameplay
     {
         public enum HitSoundStyle { Default, Soft, Sharp, None }
         public enum TimingDisplayMode { Off, EarlyLate, Milliseconds }
+        public enum DisplayMode { Borderless, Fullscreen, Windowed }
 
         public const int LaneCount = RhythmKeyboardBindings.LaneCount;
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
         public const double MaximumJudgementOffsetMs = 200d;
         public const double MaximumVisualOffsetMs = 200d;
         public const float MinimumNoteSpeed = 1f;
         public const float MaximumNoteSpeed = 20f;
         // Matches the Game scene's authored speed before this setting existed.
         public const float DefaultNoteSpeed = 7.5f;
+        public const int FrameLimitVSync = 0;
+        public const int FrameLimitUnlimited = -1;
+        public const int DefaultFrameLimit = 240;
+        /// <summary>Frame limit choices in the order the settings row cycles them.</summary>
+        public static readonly int[] FrameLimits =
+            { FrameLimitVSync, 60, 120, 144, 240, 480, FrameLimitUnlimited };
+        /// <summary>Audio buffer choices in samples. 0 keeps the project default.</summary>
+        public static readonly int[] AudioBufferSizes = { 0, 128, 256, 512, 1024 };
 
         [Serializable]
         private sealed class SaveDocument
@@ -43,10 +52,17 @@ namespace REmind.Gameplay
             public float noteSpeed = DefaultNoteSpeed;
             public double visualOffsetMs;
             public TimingDisplayMode timingDisplay = TimingDisplayMode.EarlyLate;
+            public DisplayMode displayMode;
+            // 0 x 0 means the monitor's own resolution.
+            public int resolutionWidth;
+            public int resolutionHeight;
+            public int frameLimit = DefaultFrameLimit;
+            public bool showFps;
+            public int audioBufferSize;
         }
 
         private readonly IGameSettingsStorage storage;
-        private readonly SaveDocument document;
+        private SaveDocument document;
 
         private GameSettings(IGameSettingsStorage storage,
             SaveDocument document)
@@ -70,6 +86,15 @@ namespace REmind.Gameplay
         /// <summary>Positive values make notes reach the judge line later on screen.</summary>
         public double VisualOffsetMs => document.visualOffsetMs;
         public TimingDisplayMode TimingDisplay => document.timingDisplay;
+        public DisplayMode Display => document.displayMode;
+        /// <summary>0 with ResolutionHeight 0 means the monitor's own resolution.</summary>
+        public int ResolutionWidth => document.resolutionWidth;
+        public int ResolutionHeight => document.resolutionHeight;
+        /// <summary>FrameLimitVSync, FrameLimitUnlimited, or frames per second.</summary>
+        public int FrameLimit => document.frameLimit;
+        public bool ShowFps => document.showFps;
+        /// <summary>Samples per audio buffer; 0 keeps the project default. Read at launch.</summary>
+        public int AudioBufferSize => document.audioBufferSize;
 
         public static GameSettings Load(IGameSettingsStorage storage)
         {
@@ -152,6 +177,41 @@ namespace REmind.Gameplay
             document.timingDisplay = value;
         }
 
+        public void SetDisplayMode(DisplayMode value)
+        {
+            if (!Enum.IsDefined(typeof(DisplayMode), value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            document.displayMode = value;
+        }
+
+        /// <summary>Pass 0, 0 to follow the monitor's own resolution.</summary>
+        public void SetResolution(int width, int height)
+        {
+            if (!IsValidResolution(width, height))
+                throw new ArgumentOutOfRangeException(nameof(width));
+            document.resolutionWidth = width;
+            document.resolutionHeight = height;
+        }
+
+        public void SetFrameLimit(int value)
+        {
+            if (Array.IndexOf(FrameLimits, value) < 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            document.frameLimit = value;
+        }
+
+        public void SetShowFps(bool value) => document.showFps = value;
+
+        public void SetAudioBufferSize(int value)
+        {
+            if (Array.IndexOf(AudioBufferSizes, value) < 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            document.audioBufferSize = value;
+        }
+
+        /// <summary>Returns every setting, lane keys included, to its default.</summary>
+        public void ResetAll() => document = new SaveDocument();
+
         public string GetLaneBinding(int lane)
         {
             if (lane < 0 || lane >= LaneCount)
@@ -159,11 +219,30 @@ namespace REmind.Gameplay
             return document.laneBindings[lane];
         }
 
-        /// <summary>
-        /// The one key that opens Settings on every screen. It cannot be a lane
-        /// key. Saved files are not re-checked, so an old binding still loads.
-        /// </summary>
+        /// <summary>The one key that opens Settings on every screen.</summary>
         public const string SettingsShortcutBinding = "<Keyboard>/f10";
+
+        /// <summary>
+        /// Keys every menu uses, so they cannot be lane keys. Song-select-only
+        /// keys (Space, Shift, letters) stay free: they are never read during
+        /// play and Shift is a default lane key. Saved files are not
+        /// re-checked, so an old binding still loads.
+        /// </summary>
+        private static readonly string[] ReservedBindings =
+        {
+            SettingsShortcutBinding, "<Keyboard>/tab", "<Keyboard>/enter",
+            "<Keyboard>/numpadEnter", "<Keyboard>/upArrow",
+            "<Keyboard>/downArrow", "<Keyboard>/leftArrow",
+            "<Keyboard>/rightArrow",
+        };
+
+        public static bool IsReservedBinding(string path)
+        {
+            foreach (string reserved in ReservedBindings)
+                if (string.Equals(path, reserved,
+                        StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
 
         public void SetLaneBinding(int lane, string path)
         {
@@ -175,6 +254,10 @@ namespace REmind.Gameplay
             if (string.Equals(path, SettingsShortcutBinding,
                     StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("F10 is reserved for opening Settings.",
+                    nameof(path));
+            if (IsReservedBinding(path))
+                throw new ArgumentException(
+                    "That key is reserved for menus (Tab, Enter, arrow keys).",
                     nameof(path));
             if (document.spaceTapEnabled && IsSpaceBinding(path))
                 throw new ArgumentException("Space is reserved for Central Tap. Disable Space Tap first.",
@@ -257,6 +340,16 @@ namespace REmind.Gameplay
                     result.timingDisplay = TimingDisplayMode.EarlyLate;
                     result.version = 4;
                 }
+                if (result.version == 4)
+                {
+                    result.displayMode = DisplayMode.Borderless;
+                    result.resolutionWidth = 0;
+                    result.resolutionHeight = 0;
+                    result.frameLimit = DefaultFrameLimit;
+                    result.showFps = false;
+                    result.audioBufferSize = 0;
+                    result.version = 5;
+                }
                 if (!IsValidVolume(result.masterVolume) ||
                     !IsValidVolume(result.sfxVolume) ||
                     !IsValidVolume(result.voiceVolume) ||
@@ -268,6 +361,12 @@ namespace REmind.Gameplay
                     !Enum.IsDefined(typeof(TimingDisplayMode),
                         result.timingDisplay))
                     throw new FormatException("Invalid gameplay display preferences.");
+                if (!Enum.IsDefined(typeof(DisplayMode), result.displayMode) ||
+                    !IsValidResolution(result.resolutionWidth,
+                        result.resolutionHeight) ||
+                    Array.IndexOf(FrameLimits, result.frameLimit) < 0 ||
+                    Array.IndexOf(AudioBufferSizes, result.audioBufferSize) < 0)
+                    throw new FormatException("Invalid screen or audio buffer preferences.");
                 for (int i = 0; i < LaneCount; i++)
                 {
                     if (!IsValidBinding(result.laneBindings[i]))
@@ -301,6 +400,10 @@ namespace REmind.Gameplay
         private static bool IsValidNoteSpeed(float value) =>
             !float.IsNaN(value) && !float.IsInfinity(value) &&
             value >= MinimumNoteSpeed && value <= MaximumNoteSpeed;
+
+        private static bool IsValidResolution(int width, int height) =>
+            (width == 0 && height == 0) ||
+            (width >= 640 && width <= 16384 && height >= 360 && height <= 16384);
 
         private static bool IsSpaceBinding(string binding) =>
             string.Equals(binding, "<Keyboard>/space", StringComparison.OrdinalIgnoreCase);

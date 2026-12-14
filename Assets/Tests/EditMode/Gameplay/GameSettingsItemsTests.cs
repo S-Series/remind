@@ -19,7 +19,8 @@ namespace REmind.Gameplay.Tests
                 "remind-settings-items-" + Guid.NewGuid().ToString("N") + ".json");
             settings = GameSettings.LoadFile(path);
             capturedLanes.Clear();
-            items = GameSettingsItems.Build(settings, capturedLanes.Add, () => { });
+            items = GameSettingsItems.Build(settings, capturedLanes.Add, () => { },
+                new[] { (1280, 720), (1920, 1080) });
         }
 
         [TearDown]
@@ -86,6 +87,46 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(5d, settings.JudgementOffsetMs);
             Assert.AreEqual(200d, settings.VisualOffsetMs,
                 "Judgement and visual offsets are separate values.");
+        }
+
+        [Test]
+        public void FrameLimit_StepsThroughChoicesAndStopsAtEnds()
+        {
+            SettingItem limit = Item("display.frameLimit");
+            Assert.AreEqual("240 FPS", limit.ValueText);
+            limit.Step(1);
+            limit.Step(1);
+            limit.Step(1);
+            Assert.AreEqual(GameSettings.FrameLimitUnlimited, settings.FrameLimit);
+            Assert.AreEqual("무제한", limit.ValueText);
+            for (int i = 0; i < 10; i++) limit.Step(-1);
+            Assert.AreEqual(GameSettings.FrameLimitVSync, settings.FrameLimit);
+            Assert.AreEqual("수직동기화", limit.ValueText);
+        }
+
+        [Test]
+        public void Resolution_StepsFromMonitorThroughTheList()
+        {
+            SettingItem resolution = Item("display.resolution");
+            Assert.AreEqual("모니터 해상도", resolution.ValueText);
+            resolution.Step(1);
+            Assert.AreEqual("1280 x 720", resolution.ValueText);
+            resolution.Step(1);
+            resolution.Step(1);
+            Assert.AreEqual(1920, settings.ResolutionWidth);
+            Assert.AreEqual(1080, settings.ResolutionHeight);
+            resolution.Step(-1);
+            resolution.Step(-1);
+            resolution.Step(-1);
+            Assert.AreEqual(0, settings.ResolutionWidth);
+        }
+
+        [Test]
+        public void PlayOptions_AreAllGameplayRows()
+        {
+            foreach (string id in GameSettingsItems.PlayOptionIds)
+                Assert.AreEqual(GameSettingsItems.GameplayCategory,
+                    Item(id).Category, id);
         }
 
         [Test]

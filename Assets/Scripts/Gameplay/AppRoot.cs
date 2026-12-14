@@ -37,6 +37,7 @@ namespace REmind.Gameplay
         private GameResultSnapshot pendingResult;
         private LocalPlayerDataStore playerData;
         private GameSettings settings;
+        private FpsOverlay fpsOverlay;
         private bool hasFocus = true;
         private bool applicationPaused;
         private bool voicePlaybackActive;
@@ -64,8 +65,10 @@ namespace REmind.Gameplay
         public string PlayerDataError => playerDataError;
         public string EquippedCharacterId => playerData?.EquippedCharacterId;
         public GameSettings Settings => settings;
-        public float MusicGain => settings.MusicVolume *
-            (voicePlaybackActive && settings.ReduceBgmDuringVoice ? 0.4f : 1f);
+        public float MusicGain =>
+            settingsPopup && settingsPopup.IsCalibrating ? 0f
+            : settings.MusicVolume *
+              (voicePlaybackActive && settings.ReduceBgmDuringVoice ? 0.4f : 1f);
         public bool IsTransitioning => sceneTransition &&
             sceneTransition.IsTransitioning;
 
@@ -92,7 +95,21 @@ namespace REmind.Gameplay
                 characterOverlay && characterOverlay.IsOverlayOpen)
                 return false;
             if (settingsPopup.IsOpen) return true;
-            return settingsPopup.Open(settings, navigation, ApplyAudioPreferences);
+            return settingsPopup.Open(settings, navigation, ApplyPreferences);
+        }
+
+        /// <summary>
+        /// Opens the play options panel: the same popup and the same values,
+        /// narrowed to the rows a player changes between songs.
+        /// </summary>
+        public bool TryOpenPlayOptions(MenuNavigationController navigation)
+        {
+            if (duplicate || IsTransitioning || !settingsPopup || settings == null ||
+                characterOverlay && characterOverlay.IsOverlayOpen)
+                return false;
+            if (settingsPopup.IsOpen) return true;
+            return settingsPopup.Open(settings, navigation, ApplyPreferences,
+                GameSettingsItems.PlayOptionIds);
         }
 
         public bool TryOpenCharacter(MenuNavigationController navigation)
@@ -132,6 +149,28 @@ namespace REmind.Gameplay
         public void SetVoicePlaybackActive(bool active)
         {
             voicePlaybackActive = active;
+        }
+
+        // Launch only: changing the buffer reloads every sound, so it never
+        // happens mid-session.
+        private void ApplyAudioBufferSize()
+        {
+            if (!Application.isPlaying || settings.AudioBufferSize == 0) return;
+            AudioConfiguration configuration = AudioSettings.GetConfiguration();
+            if (configuration.dspBufferSize == settings.AudioBufferSize) return;
+            configuration.dspBufferSize = settings.AudioBufferSize;
+            if (!AudioSettings.Reset(configuration))
+                Debug.LogWarning("The audio buffer size could not be applied.",
+                    this);
+        }
+
+        private void ApplyPreferences()
+        {
+            ApplyAudioPreferences();
+            DisplaySettingsApplier.Apply(settings);
+            if (settings.ShowFps && !fpsOverlay)
+                fpsOverlay = gameObject.AddComponent<FpsOverlay>();
+            if (fpsOverlay) fpsOverlay.enabled = settings.ShowFps;
         }
 
         public void ApplyAudioPreferences()
@@ -511,7 +550,8 @@ namespace REmind.Gameplay
             // Local file for now; a cloud backend replaces only the storage.
             settings = GameSettings.Load(
                 LocalFileGameSettingsStorage.InPersistentData());
-            ApplyAudioPreferences();
+            ApplyAudioBufferSize();
+            ApplyPreferences();
         }
 
         private void OnApplicationFocus(bool focus)

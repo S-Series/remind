@@ -68,7 +68,8 @@ namespace REmind.Gameplay.Tests
                 Assert.IsTrue(popup.IsOpen);
                 Assert.AreEqual(GameSettingsItems.GameplayCategory,
                     popup.CurrentCategory);
-                Assert.AreEqual(4, popup.VisibleRows.Count);
+                Assert.AreEqual(6, popup.VisibleRows.Count,
+                    "Four play rows, auto calibration and Reset All.");
                 Assert.AreSame(instance.GetComponent<MenuNavigationController>()
                     .ActiveScope, instance.GetComponent<NavigationScope>(),
                     "Without a host the popup drives its own navigation.");
@@ -80,7 +81,15 @@ namespace REmind.Gameplay.Tests
                 Assert.IsFalse(popup.StepItem("audio.music", -1),
                     "Rows of other categories are not on screen.");
 
-                popup.SelectCategory(2);
+                popup.StepItem("gameplay.noteSpeed", 1);
+                Assert.IsTrue(popup.ActivateItem("gameplay.resetAll"));
+                Assert.AreEqual(8.5f, GameSettings.LoadFile(path).NoteSpeed,
+                    "The first press only arms the reset.");
+                Assert.IsTrue(popup.ActivateItem("gameplay.resetAll"));
+                Assert.AreEqual(GameSettings.DefaultNoteSpeed,
+                    GameSettings.LoadFile(path).NoteSpeed);
+
+                popup.SelectCategory(3);
                 Assert.AreEqual(GameSettingsItems.ControlsCategory,
                     popup.CurrentCategory);
                 Assert.AreEqual(GameSettings.LaneCount + 1, popup.VisibleRows.Count,
@@ -89,6 +98,17 @@ namespace REmind.Gameplay.Tests
                 popup.RequestClose();
                 Assert.IsFalse(popup.IsOpen);
                 Assert.IsFalse(instance.activeSelf);
+
+                // The song select options panel: same popup, play rows only.
+                Assert.IsTrue(popup.Open(settings, null, null,
+                    GameSettingsItems.PlayOptionIds));
+                Assert.AreEqual(GameSettingsItems.PlayOptionIds.Count,
+                    popup.VisibleRows.Count);
+                Assert.IsFalse(popup.ActivateItem("gameplay.resetAll"));
+                Assert.IsTrue(popup.StepItem("gameplay.noteSpeed", 1));
+                Assert.AreEqual(8f, GameSettings.LoadFile(path).NoteSpeed);
+                popup.RequestClose();
+                Assert.IsFalse(popup.IsOpen);
             }
             finally
             {

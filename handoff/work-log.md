@@ -39,3 +39,4 @@
 | 2026-12-14 | claude · 화면 흐름 | [화면 작은 정리 묶음](ui-small-cleanup.md) | review | F10 통일과 레인 키 거부, F 즐겨찾기, Enter 시작, 정렬·필터 라벨, 중복 버튼 2개 끔. 씬 3개는 글자로 수정, Unity 미실행 |
 | 2026-12-14 | claude · 화면 흐름 | [화면 작은 정리 묶음](ui-small-cleanup.md) | review | 마스터 지시로 커밋. EditMode 659 중 658 통과(실패 1 = 의도된 빈 채보), 컴파일 오류 0. 실플레이·화면 확인·빌드는 미확인(마스터가 나중에) |
 | 2026-12-14 | claude · 메뉴 통합 | [곡 선택·결과 화면을 메뉴 통합 시스템에 올리기](menu-nav-select-result.md) | review | 곡 선택(Play 노드, 좌우 난이도, Enter·Space 시작, Tab 검색창, 왼쪽 Shift 분류)과 결과(RETRY·MUSIC SELECT 한 줄)를 시스템에 연결. 씬은 MenuNavigationSceneBinder로 저장. EditMode 658/659(의도된 1개), 실플레이 미검증, 미커밋 |
+| 2026-12-14 | claude · 설정창 | [설정창 확장](settings-expansion.md) | review | 화면 탭(화면 모드·해상도·프레임 제한·FPS), 예약 키(Tab·Enter·방향키 추가), 오른쪽 Shift 옵션 패널, 오프셋 자동 보정, 설정 초기화, 오디오 버퍼. 설정 저장 v5. EditMode 667/668(의도된 1개), 실플레이·빌드 미검증, 미커밋 |

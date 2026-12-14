@@ -86,6 +86,16 @@ namespace REmind.Gameplay.Tests
                 settings.SetLaneBinding(0, "<Keyboard>/x"));
             Assert.Throws<ArgumentException>(() =>
                 settings.SetLaneBinding(0, "<Keyboard>/F10"));
+            foreach (string reserved in new[] { "tab", "enter", "numpadEnter",
+                         "upArrow", "downArrow", "leftArrow", "rightArrow" })
+                Assert.Throws<ArgumentException>(() =>
+                    settings.SetLaneBinding(0, "<Keyboard>/" + reserved),
+                    reserved);
+            // Song-select-only keys stay usable as lane keys.
+            foreach (string free in new[] { "space", "f", "r", "t", "q", "e" })
+                Assert.DoesNotThrow(() =>
+                    settings.SetLaneBinding(0, "<Keyboard>/" + free), free);
+            settings.SetLaneBinding(0, "<Keyboard>/z");
             Assert.AreEqual("<Keyboard>/z", settings.GetLaneBinding(0));
         }
 
@@ -108,7 +118,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual("<Keyboard>/a", migrated.GetLaneBinding(0));
             migrated.Save();
             Assert.IsFalse(migrated.SpaceTapEnabled);
-            StringAssert.Contains("\"version\": 4", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 5", File.ReadAllText(path));
         }
 
         [Test]
@@ -121,7 +131,7 @@ namespace REmind.Gameplay.Tests
             original.SetJudgementOffsetMs(35d);
             original.SetSpatialAudio(true);
             original.Save();
-            string legacy = File.ReadAllText(path).Replace("\"version\": 4", "\"version\": 2")
+            string legacy = File.ReadAllText(path).Replace("\"version\": 5", "\"version\": 2")
                 .Replace("\"spaceTapEnabled\": false", "\"spaceTapEnabled\": true");
             File.WriteAllText(path, legacy);
 
@@ -134,7 +144,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsTrue(migrated.SpatialAudio);
             migrated.Save();
             Assert.IsFalse(GameSettings.LoadFile(path).SpaceTapEnabled);
-            StringAssert.Contains("\"version\": 4", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 5", File.ReadAllText(path));
         }
 
         [Test]
@@ -199,6 +209,78 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void LegacyVersionFour_DefaultsScreenPreferences()
+        {
+            GameSettings original = GameSettings.LoadFile(path);
+            original.SetNoteSpeed(3f);
+            original.SetDisplayMode(GameSettings.DisplayMode.Windowed);
+            original.SetResolution(1280, 720);
+            original.SetFrameLimit(60);
+            original.SetShowFps(true);
+            original.SetAudioBufferSize(512);
+            original.Save();
+            File.WriteAllText(path, File.ReadAllText(path)
+                .Replace("\"version\": 5", "\"version\": 4"));
+
+            GameSettings migrated = GameSettings.LoadFile(path);
+            Assert.AreEqual(3f, migrated.NoteSpeed);
+            Assert.AreEqual(GameSettings.DisplayMode.Borderless, migrated.Display);
+            Assert.AreEqual(0, migrated.ResolutionWidth);
+            Assert.AreEqual(0, migrated.ResolutionHeight);
+            Assert.AreEqual(GameSettings.DefaultFrameLimit, migrated.FrameLimit);
+            Assert.IsFalse(migrated.ShowFps);
+            Assert.AreEqual(0, migrated.AudioBufferSize);
+        }
+
+        [Test]
+        public void ScreenPreferences_SaveReloadAndRejectBadValues()
+        {
+            GameSettings settings = GameSettings.LoadFile(path);
+            settings.SetDisplayMode(GameSettings.DisplayMode.Fullscreen);
+            settings.SetResolution(1920, 1080);
+            settings.SetFrameLimit(GameSettings.FrameLimitUnlimited);
+            settings.SetShowFps(true);
+            settings.SetAudioBufferSize(512);
+            settings.Save();
+
+            GameSettings reloaded = GameSettings.LoadFile(path);
+            Assert.AreEqual(GameSettings.DisplayMode.Fullscreen, reloaded.Display);
+            Assert.AreEqual(1920, reloaded.ResolutionWidth);
+            Assert.AreEqual(1080, reloaded.ResolutionHeight);
+            Assert.AreEqual(GameSettings.FrameLimitUnlimited, reloaded.FrameLimit);
+            Assert.IsTrue(reloaded.ShowFps);
+            Assert.AreEqual(512, reloaded.AudioBufferSize);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                reloaded.SetDisplayMode((GameSettings.DisplayMode)9));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                reloaded.SetResolution(100, 100));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                reloaded.SetResolution(1920, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                reloaded.SetFrameLimit(75));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                reloaded.SetAudioBufferSize(300));
+        }
+
+        [Test]
+        public void ResetAll_RestoresEveryDefault()
+        {
+            GameSettings settings = GameSettings.LoadFile(path);
+            settings.SetNoteSpeed(3f);
+            settings.SetFrameLimit(60);
+            settings.SetLaneBinding(0, "<Keyboard>/a");
+            settings.ResetAll();
+            settings.Save();
+
+            GameSettings reloaded = GameSettings.LoadFile(path);
+            Assert.AreEqual(GameSettings.DefaultNoteSpeed, reloaded.NoteSpeed);
+            Assert.AreEqual(GameSettings.DefaultFrameLimit, reloaded.FrameLimit);
+            Assert.AreEqual(GameSettings.DefaultLaneBinding(0),
+                reloaded.GetLaneBinding(0));
+        }
+
+        [Test]
         public void LegacyVersionThree_DefaultsGameplayDisplayPreferences()
         {
             GameSettings original = GameSettings.LoadFile(path);
@@ -206,7 +288,7 @@ namespace REmind.Gameplay.Tests
             original.SetJudgementOffsetMs(20d);
             original.Save();
             File.WriteAllText(path, File.ReadAllText(path)
-                .Replace("\"version\": 4", "\"version\": 3"));
+                .Replace("\"version\": 5", "\"version\": 3"));
 
             GameSettings migrated = GameSettings.LoadFile(path);
             Assert.AreEqual(GameSettings.DefaultNoteSpeed, migrated.NoteSpeed);
