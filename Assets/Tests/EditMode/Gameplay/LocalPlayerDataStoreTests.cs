@@ -304,6 +304,19 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(750000d, score);
         }
 
+        [TestCase("DefaultGameRuleConfig")]
+        [TestCase("DevelopmentHardGameRuleConfig")]
+        [TestCase("StormGameRuleConfig")]
+        public void OnlyPerfectPlusScoresFullWeight(string asset)
+        {
+            var rule = AssetDatabase.LoadAssetAtPath<GameRuleConfig>(
+                "Assets/Settings/Gameplay/Rules/" + asset + ".asset");
+            Assert.AreEqual(1d, rule.ScoreWeight.GetValue(JudgeResult.PerfectPlus));
+            Assert.AreEqual(0.99d, rule.ScoreWeight.GetValue(JudgeResult.Perfect));
+            Assert.AreEqual(0.5d, rule.ScoreWeight.GetValue(JudgeResult.Great));
+            Assert.AreEqual(0d, rule.ScoreWeight.GetValue(JudgeResult.Miss));
+        }
+
         [Test]
         public void ProgressTracksAttemptsClearAndBestComboAcrossReload()
         {

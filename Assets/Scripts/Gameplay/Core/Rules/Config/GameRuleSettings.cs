@@ -83,8 +83,8 @@ public sealed class SpecialHardGaugeSettings
 public sealed class JudgeScoreWeightSettings
 {
     [SerializeField] private double perfectPlus = 1d;
-    [SerializeField] private double perfect = 1d;
-    [SerializeField] private double great = 0.7d;
+    [SerializeField] private double perfect = 0.99d;
+    [SerializeField] private double great = 0.5d;
     [SerializeField] private double miss;
 
     public double GetValue(JudgeResult result)

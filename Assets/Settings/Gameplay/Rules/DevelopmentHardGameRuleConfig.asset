@@ -29,8 +29,8 @@ MonoBehaviour:
   maxScore: 1000000
   scoreWeight:
     perfectPlus: 1
-    perfect: 1
-    great: 0.7
+    perfect: 0.99
+    great: 0.5
     miss: 0
   rankThresholds:
     rankS: 0.95
