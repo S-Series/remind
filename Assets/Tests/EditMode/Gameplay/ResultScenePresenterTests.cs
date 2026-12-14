@@ -83,6 +83,27 @@ namespace REmind.Gameplay.Tests
             }
         }
 
+        [TestCase(RankGrade.SSPlus, "SS+")]
+        [TestCase(RankGrade.SPlus, "S+")]
+        [TestCase(RankGrade.AAPlus, "AA+")]
+        [TestCase(RankGrade.APlus, "A+")]
+        public void UnassignedGradeShowsLabelAndHidesPreviousSprite(RankGrade grade, string label)
+        {
+            using (var fixture = new Fixture())
+            {
+                fixture.Bind();
+                Component image = fixture.BindRankImage();
+                typeof(ResultScenePresenter).GetField("rankSprites", Fixture.Hidden)
+                    .SetValue(fixture.Presenter, ((Sprite[])fixture.Field("rankSprites")).Take(5).ToArray());
+                foreach (var rank in new[] { RankGrade.S, grade })
+                    fixture.Presenter.Present(new GameResultSnapshot("song", "hard", 995000, 1000000,
+                        rank, 1, 2, 3, 4, 7, 10, true, false));
+                Assert.AreEqual(label, fixture.Text("rankValue"));
+                Assert.IsFalse(((Behaviour)image).enabled);
+                Assert.IsNull(image.GetType().GetProperty("sprite").GetValue(image));
+            }
+        }
+
         [Test]
         public void RankImage_UsesTheRecordedGradeAndClearsMissingResult()
         {
@@ -149,7 +170,7 @@ namespace REmind.Gameplay.Tests
 
             public void Bind()
             {
-                foreach (string name in new[] { "rankCaption", "clearTypeValue", "scoreValue", "comboValue", "accuracyValue",
+                foreach (string name in new[] { "rankValue", "rankCaption", "clearTypeValue", "scoreValue", "comboValue", "accuracyValue",
                     "songTitle", "songArtist", "jacketIllustrator", "difficultyLevel" })
                     typeof(ResultScenePresenter).GetField(name, Hidden).SetValue(Presenter, NewLabel(name));
                 foreach (string name in new[] { "judgementCounts", "judgementPercents" })
@@ -197,7 +218,7 @@ namespace REmind.Gameplay.Tests
                 obj.transform.SetParent(root.transform, false);
                 Component image = obj.AddComponent(Type.GetType("UnityEngine.UI.Image, UnityEngine.UI", true));
                 rankTexture = new Texture2D(1, 1);
-                rankSprites = Enumerable.Range(0, 5)
+                rankSprites = Enumerable.Range(0, Enum.GetValues(typeof(RankGrade)).Length)
                     .Select(_ => Sprite.Create(rankTexture, new Rect(0, 0, 1, 1), Vector2.zero)).ToArray();
                 typeof(ResultScenePresenter).GetField("rankImage", Hidden).SetValue(Presenter, image);
                 typeof(ResultScenePresenter).GetField("rankSprites", Hidden).SetValue(Presenter, rankSprites);

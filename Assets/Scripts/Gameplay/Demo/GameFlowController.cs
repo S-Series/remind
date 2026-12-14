@@ -407,7 +407,7 @@ namespace REmind.Gameplay.Demo
             double max = gameManager.GameRule.Config.MaxScore;
             double ratio = max > 0d ? sessionState.CurrentScore / max : 0d;
             RankGrade rank = gameManager.GameRule.Config.RankThresholds.Evaluate(ratio);
-            resultDetail.text = $"Rank {rank}    Score {sessionState.CurrentScore:0}\n" +
+            resultDetail.text = $"Rank {rank.ToLabel()}    Score {sessionState.CurrentScore:0}\n" +
                 $"Perfect+ {perfectPlus}    Perfect {perfect}    Great {great}    Miss {miss}\n" +
                 $"Health {sessionState.CurrentHealth:0}    " +
                 $"Judged {sessionState.JudgedNoteCount}/{sessionState.TotalNoteCount}";

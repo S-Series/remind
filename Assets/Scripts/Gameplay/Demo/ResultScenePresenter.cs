@@ -104,7 +104,7 @@ namespace REmind.Gameplay.Demo
             Set(difficultyLevel, difficulty != null && difficulty.Level > 0
                 ? difficulty.Level.ToString(CultureInfo.InvariantCulture) : "—");
             Set(scoreValue, Math.Round(result.Score).ToString("N0", CultureInfo.InvariantCulture));
-            Set(rankValue, result.Rank.ToString());
+            Set(rankValue, result.Rank.ToLabel());
             if (rankImage)
             {
                 rankImage.sprite = (uint)result.Rank < rankSprites.Length

@@ -12,6 +12,31 @@ namespace REmind.Gameplay.Tests
     // inherit a Play Mode left behind by an earlier fixture.
     public sealed class GameRuleSessionConfigTests : EditModeIsolatedFixture
     {
+        [TestCase("Default")]
+        [TestCase("DevelopmentHard")]
+        [TestCase("Storm")]
+        [TestCase(null)]
+        public void GradeBoundariesIncludeExactScoreAndExcludeOnePointBelow(string preset)
+        {
+            var thresholds = preset == null ? new RankThresholdSettings() :
+                AssetDatabase.LoadAssetAtPath<GameRuleConfig>(
+                    $"Assets/Settings/Gameplay/Rules/{preset}GameRuleConfig.asset").RankThresholds;
+            var grades = new[] { RankGrade.D, RankGrade.C, RankGrade.B, RankGrade.A,
+                RankGrade.APlus, RankGrade.AA, RankGrade.AAPlus, RankGrade.S,
+                RankGrade.SPlus, RankGrade.SS, RankGrade.SSPlus };
+            int[] minimums = { 0, 700000, 800000, 950000, 960000, 970000, 975000,
+                980000, 985000, 990000, 995000 };
+            for (int i = 1; i < grades.Length; i++)
+            {
+                Assert.AreEqual(grades[i], thresholds.Evaluate(minimums[i] / 1000000d));
+                Assert.AreEqual(grades[i - 1], thresholds.Evaluate((minimums[i] - 1) / 1000000d));
+            }
+            double allPerfect = 0d;
+            for (int i = 0; i < 3001; i++) allPerfect += 1000000d / 3001 * 0.99d;
+            Assert.AreEqual(RankGrade.SS, thresholds.Evaluate(allPerfect / 1000000d));
+            Assert.AreEqual(RankGrade.SSPlus, thresholds.Evaluate(1d));
+        }
+
         [Test]
         public void FourGradeWindowsIncludeEarlyMissBoundary()
         {

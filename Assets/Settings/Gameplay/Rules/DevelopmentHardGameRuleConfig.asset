@@ -33,8 +33,14 @@ MonoBehaviour:
     great: 0.5
     miss: 0
   rankThresholds:
-    rankS: 0.95
-    rankA: 0.9
+    rankSSPlus: 0.995
+    rankSS: 0.99
+    rankSPlus: 0.985
+    rankS: 0.98
+    rankAAPlus: 0.975
+    rankAA: 0.97
+    rankAPlus: 0.96
+    rankA: 0.95
     rankB: 0.8
     rankC: 0.7
   comboBehavior:

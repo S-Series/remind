@@ -306,6 +306,23 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void RankIdsSurviveSaveAndReload()
+        {
+            Assert.AreEqual(4, (int)RankGrade.S);
+            var store = LocalPlayerDataStore.Load(path);
+            foreach (RankGrade grade in Enum.GetValues(typeof(RankGrade)))
+                store.RecordResult(Result(grade.ToString(), 995000d, grade));
+            store.Save();
+
+            var reloaded = LocalPlayerDataStore.Load(path);
+            foreach (RankGrade grade in Enum.GetValues(typeof(RankGrade)))
+            {
+                Assert.IsTrue(reloaded.TryGetProgress("song", grade.ToString(), out var progress));
+                Assert.AreEqual(grade, progress.BestRank);
+            }
+        }
+
+        [Test]
         public void ProgressTracksAttemptsClearAndBestComboAcrossReload()
         {
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);

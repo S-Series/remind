@@ -142,36 +142,45 @@ public sealed class JudgeComboBehaviorSettings
 [Serializable]
 public sealed class RankThresholdSettings
 {
-    [SerializeField, Range(0f, 1f)] private float rankS = 0.95f;
-    [SerializeField, Range(0f, 1f)] private float rankA = 0.9f;
-    [SerializeField, Range(0f, 1f)] private float rankB = 0.8f;
-    [SerializeField, Range(0f, 1f)] private float rankC = 0.7f;
+    [SerializeField] private double rankSSPlus = 0.995d;
+    [SerializeField] private double rankSS = 0.99d;
+    [SerializeField] private double rankSPlus = 0.985d;
+    [SerializeField] private double rankS = 0.98d;
+    [SerializeField] private double rankAAPlus = 0.975d;
+    [SerializeField] private double rankAA = 0.97d;
+    [SerializeField] private double rankAPlus = 0.96d;
+    [SerializeField] private double rankA = 0.95d;
+    [SerializeField] private double rankB = 0.8d;
+    [SerializeField] private double rankC = 0.7d;
 
     public RankGrade Evaluate(double scoreRatio)
     {
-        if (scoreRatio >= rankS)
-        {
-            return RankGrade.S;
-        }
-
-        if (scoreRatio >= rankA)
-        {
-            return RankGrade.A;
-        }
-
-        if (scoreRatio >= rankB)
-        {
-            return RankGrade.B;
-        }
-
-        return scoreRatio >= rankC ? RankGrade.C : RankGrade.D;
+        // Allow for accumulated double rounding at exact grade boundaries.
+        scoreRatio += 1e-12d;
+        if (scoreRatio >= rankSSPlus) return RankGrade.SSPlus;
+        if (scoreRatio >= rankSS) return RankGrade.SS;
+        if (scoreRatio >= rankSPlus) return RankGrade.SPlus;
+        if (scoreRatio >= rankS) return RankGrade.S;
+        if (scoreRatio >= rankAAPlus) return RankGrade.AAPlus;
+        if (scoreRatio >= rankAA) return RankGrade.AA;
+        if (scoreRatio >= rankAPlus) return RankGrade.APlus;
+        if (scoreRatio >= rankA) return RankGrade.A;
+        if (scoreRatio >= rankB) return RankGrade.B;
+        if (scoreRatio >= rankC) return RankGrade.C;
+        return RankGrade.D;
     }
 
     internal void Normalize()
     {
-        rankS = Mathf.Clamp01(rankS);
-        rankA = Mathf.Clamp(rankA, 0f, rankS);
-        rankB = Mathf.Clamp(rankB, 0f, rankA);
-        rankC = Mathf.Clamp(rankC, 0f, rankB);
+        rankSSPlus = Math.Clamp(rankSSPlus, 0d, 1d);
+        rankSS = Math.Clamp(rankSS, 0d, rankSSPlus);
+        rankSPlus = Math.Clamp(rankSPlus, 0d, rankSS);
+        rankS = Math.Clamp(rankS, 0d, rankSPlus);
+        rankAAPlus = Math.Clamp(rankAAPlus, 0d, rankS);
+        rankAA = Math.Clamp(rankAA, 0d, rankAAPlus);
+        rankAPlus = Math.Clamp(rankAPlus, 0d, rankAA);
+        rankA = Math.Clamp(rankA, 0d, rankAPlus);
+        rankB = Math.Clamp(rankB, 0d, rankA);
+        rankC = Math.Clamp(rankC, 0d, rankB);
     }
 }
