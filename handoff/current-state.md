@@ -7,10 +7,10 @@ updated: 2026-12-14
 
 # 현재 상태 요약 (2026-12-14)
 
-새로 들어오는 에이전트(Claude, Codex, Gemini)가 먼저 읽는 요약이다. 작업 보드가 아니다.
-작업을 잡을 때는 `handoff/<slug>.md`를 따로 만든다. 자세한 기록은 `Assets/Docs/TASKS.md` 맨 위 절에 있다.
+새로 들어오는 에이전트(Claude, Codex, Gemini)가 먼저 읽는 요약이다. 담당자별 진행과 완료 이력은 [공동 작업 기록](work-log.md)에서 확인한다.
+작업을 잡을 때는 `handoff/<slug>.md`를 따로 만들고 상태가 바뀔 때마다 공동 기록에 추가한다. 자세한 기록은 `Assets/Docs/TASKS.md` 맨 위 절에 있다.
 
-**12-14 기능 변경 4건과 문서 정리는 로컬 `main`에 커밋 3개로 들어갔다(push 전). EditMode 635개 중 634개 통과, 의도된 빈 채보 1개 실패. 실플레이 검수, 최신 소스 빌드와 push가 남았다.**
+[한 판의 구현 현황](../Assets/Docs/PlaySession.md)과 [기능별 커밋 내역](publish-gameplay.md)을 확인한다. 진행 저장 v7과 랭크 확장까지 반영했다. 선별 EditMode 106/106 통과. 기존 폰트 변경은 제외했고 실플레이와 최신 빌드는 미검증이다.
 
 ## 지켜야 할 것
 
@@ -20,7 +20,7 @@ updated: 2026-12-14
 - EditMode 기준선은 "실패 1개 = 의도된 빈 채보" `EffectBaselineTests.Acceptance("GameScene_WiresFullSongAndFlow")`다. 고치거나 지우지 않는다.
 - 관련된 코드 삭제와 리팩터링은 판단에 맡긴다(마스터 위임). 이유는 handoff 파일에 적는다.
 - GitHub 원격 브랜치 삭제는 마스터가 직접 한다(에이전트 권한 없음).
-- 브랜치는 로컬·원격 모두 `main`만 있다. 원격은 `1a2ff4b`이고, 로컬은 12-14 커밋만큼 앞서 있다(push는 마스터가 한다). 병렬 작업은 `AGENTS.md` 13.5절의 worktree를 쓴다.
+- 브랜치는 로컬·원격 모두 `main`만 있다. 이번 작업의 로컬·원격 시작점은 `55331a1`이다. 병렬 작업은 `AGENTS.md` 13.5절의 worktree를 쓴다.
 - "마스터 결정" 항목은 결정 전에 구현을 시작하지 않는다. 조사와 초안은 가능하다.
 - 보고는 한국어로 짧게. 핵심 한 줄 먼저, 경고와 숫자는 줄이지 않는다.
 
@@ -43,9 +43,9 @@ updated: 2026-12-14
 - 빌드: `Play`·`Chart` 둘 다 12-14 09:35~09:37에 성공. **이 빌드는 롱노트 틱·게이지 바·스토리 조건이 들어가기 전이다.** 지금 소스 기준 빌드는 미실행.
 - `Game.unity`의 `Storm Gauge Bar`가 `Core System`의 `GameplaySessionState`를 참조함을 YAML에서 확인했다. Unity 씬 로드와 실제 배치·겹침, 폭풍 수치와 롱노트 틱 체감은 미검증이다.
 
-## 12-14 커밋 (로컬 `main`, push 전)
+## 12-14 이전 작업 기록 (55331a1까지)
 
-마스터 지시로 12-14에 커밋했다. 원격 `main`(`1a2ff4b`)보다 앞서 있다.
+아래 커밋은 이번 작업 시작 시 원격 main에 포함돼 있었다.
 
 - `ff3a4b3` `feat: add story unlock conditions`
 - `e245596` `feat: add long note ticks, storm gauge bar and 50 percent storm values`. 폭풍과 롱노트가 `StormGauge.cs`, `StormGaugeTests.cs`에 섞여 있어 한 커밋으로 묶었다. EditMode도 합친 상태로만 확인했다.
@@ -61,7 +61,7 @@ updated: 2026-12-14
 
 ## Next (우선순위 순)
 
-1. 12-14 변경 실플레이 확인과 push (마스터)
+1. 12-14 변경 실플레이 확인 (마스터)
 2. 작업 폴더 기준 두 빌드 재실행 (마스터 PC)
 3. 화면 정리 작은 것들: 즐겨찾기 키, 정렬·필터 라벨, Home·결과의 중복 버튼, 설정 키 F10 통일 (`handoff/ui-flow-decisions.md`)
 4. 스토리 읽기 골격: 항목 데이터, 읽은 항목 저장, 목록·읽기 화면, 결과 화면 알림 (`handoff/story-unlock-conditions.md`의 Next)
@@ -71,12 +71,13 @@ updated: 2026-12-14
 
 전체 목록과 설명: `Assets/Docs/TASKS.md`의 "앞으로의 작업 체크리스트".
 
+[클리어 램프와 판정 비중](clear-lamp.md), [SS+부터 A까지 랭크](rank-grades.md)는 적용했다. 신규 랭크 이미지는 보류한다.
+
 ## 마스터 결정 대기
 
 - 폭풍 캐릭터: 이름, 초상화, 소유 방식. 정해지면 `non`의 임시 Storm 연결을 뗀다.
 - 상점·가격·재화, 기억 조각의 쓸 곳 (`TryPurchaseSong`은 있음). 함께 정하기로 했다.
 - 화면 세부 3개: 빠른 재시작에 쓸 키와 누르는 시간, 옵션 패널을 여는 키, 기록·수집 화면에 넣을 항목의 범위.
-- 클리어 램프·랭크 (P+ 가중치가 P와 같음, 최고 랭크 S 95%).
 - 시스템 게이지 골격 (`data.json`의 `systemGaugeId` 위치 미확정).
 - 폭풍 임의값: 기준 길이 120초, 관성 반감기 800ms / k 0.5 / 상한 ×3.
 - 롱노트: 누르는 중 이펙트, 고BPM에서 틱 간격, End release 판정 유지 여부.

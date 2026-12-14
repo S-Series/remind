@@ -32,3 +32,4 @@
 | 2026-12-14 | codex · 게임 시스템 | [한 판의 구현 현황과 결정 목록](play-session.md) | review | 코드·씬 대조와 검수 목록 작성. Unity 미실행 |
 | 2026-12-14 | codex · 게임 시스템 | [공동 작업 기록 도입](work-log-setup.md) | review | 기존 작업 이관과 갱신 규칙 정리. 문서만 변경 |
 | 2026-12-14 | codex · 게임 시스템 | [기능별 커밋과 원격 반영](publish-gameplay.md) | in-progress | 원격 기준 확인, 변경 분류 |
+| 2026-12-14 | codex · 게임 시스템 | [기능별 커밋과 원격 반영](publish-gameplay.md) | review | 기능 5건과 문서 이력 정리. 선별 EditMode 106/106, 기존 폰트 제외 |
