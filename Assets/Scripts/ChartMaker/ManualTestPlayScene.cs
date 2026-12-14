@@ -247,7 +247,8 @@ public sealed class ManualTestPlayScene : MonoBehaviour
         if (NoteJudgeWindowProfile.IsLongScratchCheckpoint(note, point))
             return NoteJudgeWindowProfile.EvaluateLongScratchCheckpoint(
                 noteWindowProfiles, note, point, offsetMs);
-        return (ChartJudgementGrade)BaseWindows(note).Evaluate(offsetMs);
+        return NoteJudgeWindowProfile.StartGrade(note.Kind,
+            (ChartJudgementGrade)BaseWindows(note).Evaluate(offsetMs));
     }
 
     private double GetMissWindow(PlayableNoteSnapshot note, int point) =>

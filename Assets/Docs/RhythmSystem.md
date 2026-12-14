@@ -100,14 +100,17 @@ Game과 ChartMaker Manual Test Play가 같은 에셋을 사용한다.
 
 | 대상 | 입력 허용 창 | 결과 |
 | --- | --- | --- |
-| 일반 단일 노트, Hold 지점, Long Scratch Start | 절대 오차 ≤40ms | Perfect+ |
+| 일반 단일 노트, Hold 지점 | 절대 오차 ≤40ms | Perfect+ |
 | 같은 대상 | 40ms < 절대 오차 ≤80ms | Perfect |
 | 같은 대상 | 80ms < 절대 오차 ≤130ms | Great |
 | 같은 대상 | 130ms < 절대 오차 ≤175ms | Miss (입력이 지점을 소비) |
-| Long Scratch Mid의 합류 입력 | 절대 오차 ≤100ms | Perfect |
-| Long Scratch End의 release | 절대 오차 ≤75ms | Perfect |
+| Long Scratch Start | 절대 오차 ≤130ms | Perfect+ |
+| Long Scratch Start | 130ms < 절대 오차 ≤175ms | Miss |
+| Long Scratch Mid의 합류 입력 | 절대 오차 ≤100ms | Perfect+ |
+| Long Scratch End의 release | 절대 오차 ≤75ms | Perfect+ |
 
-Long Scratch Mid/End는 위 4단계 창이 아니라 `NoteJudgeWindowProfile`의
+Long Scratch Start는 일반 입력의 창과 보정 규칙을 거쳐 성공 등급을 Perfect+로 통일한다.
+Mid/End는 `NoteJudgeWindowProfile`의
 `longScratchMidPerfectMs`/`longScratchEndPerfectMs`만 사용하며 창 밖은 판정 없음이다.
 Good·Bad 등급은 현행 enum(`None, PerfectPlus, Perfect, Great, Miss`)에 없다.
 175ms 밖의 입력은 해당 지점을 소비하지 않는다. 여기서 “간접 판정”은 같은 레인의

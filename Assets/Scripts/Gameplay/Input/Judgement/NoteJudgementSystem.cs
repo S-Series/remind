@@ -400,8 +400,8 @@ namespace REmind.Gameplay.Input.Judgement
                 return NoteJudgeWindowProfile.EvaluateLongScratchCheckpoint(
                     noteWindowProfiles, note, pointIndex, offsetMs);
             RuleContext context = CreateRuleContext(note);
-            return (ChartJudgementGrade)gameRule.Judge(offsetMs, context,
-                GetBaseWindows(note.Kind));
+            return NoteJudgeWindowProfile.StartGrade(note.Kind,
+                (ChartJudgementGrade)gameRule.Judge(offsetMs, context, GetBaseWindows(note.Kind)));
         }
 
         private double GetMissWindow(PlayableNoteSnapshot note, int pointIndex)

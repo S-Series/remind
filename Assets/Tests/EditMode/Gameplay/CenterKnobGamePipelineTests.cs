@@ -188,7 +188,7 @@ namespace REmind.Gameplay.Tests
                 fixture.Judgement.ProcessFrame(1200d);
                 Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
                 Assert.That(results[results.Count - 1].Result,
-                    Is.EqualTo(upFirst ? JudgeResult.Miss : JudgeResult.Perfect));
+                    Is.EqualTo(upFirst ? JudgeResult.Miss : JudgeResult.PerfectPlus));
                 Assert.That(results[results.Count - 1].ChartNote.Lane, Is.EqualTo(8));
             }
         }
@@ -201,11 +201,30 @@ namespace REmind.Gameplay.Tests
                 var results = new List<NoteJudgementEvent>(); fixture.Judgement.NoteJudged += results.Add;
                 fixture.Queue(8, 870d); fixture.Queue(8, 2000d, false); fixture.Judgement.ProcessFrame(2000d);
                 Assert.That(results.Count, Is.EqualTo(fixture.Chart.JudgementUnitCount));
-                // The late Start lands on the first tick; the End is its own release grade.
-                Assert.That(results[0].Result, Is.EqualTo(JudgeResult.Great));
+                // A successful Long Scratch Start, held ticks and release all earn P+.
+                Assert.That(results.TrueForAll(r => r.Result == JudgeResult.PerfectPlus), Is.True);
                 Assert.That(results[0].IsTick, Is.True);
-                Assert.That(results[results.Count - 1].Result, Is.EqualTo(JudgeResult.Perfect));
-                Assert.That(fixture.State.CurrentScore, Is.GreaterThan(0d).And.LessThan(1_000_000d));
+                Assert.That(results[results.Count - 1].Result, Is.EqualTo(JudgeResult.PerfectPlus));
+                Assert.That(fixture.State.CurrentScore, Is.EqualTo(1_000_000d).Within(0.00001d));
+            }
+        }
+
+        [Test]
+        public void LongScratchRejoinAndEndKeepTheirWindowsAndAwardPerfectPlus()
+        {
+            var document = CenterHoldDocument(0, 4800);
+            document.Notes[0].Points.Insert(1, new ChartNotePoint(2400, ChartNotePointKind.Mid));
+            using (var fixture = new Fixture(false, document: document))
+            {
+                var note = fixture.Chart.Notes[0];
+                Assert.AreEqual(ChartJudgementGrade.PerfectPlus,
+                    REmind.Common.NoteJudgeWindowProfile.EvaluateLongScratchCheckpoint(null, note, 1, -100d));
+                Assert.AreEqual(ChartJudgementGrade.None,
+                    REmind.Common.NoteJudgeWindowProfile.EvaluateLongScratchCheckpoint(null, note, 1, -100.001d));
+                Assert.AreEqual(ChartJudgementGrade.PerfectPlus,
+                    REmind.Common.NoteJudgeWindowProfile.EvaluateLongScratchCheckpoint(null, note, 2, 75d));
+                Assert.AreEqual(ChartJudgementGrade.None,
+                    REmind.Common.NoteJudgeWindowProfile.EvaluateLongScratchCheckpoint(null, note, 2, 75.001d));
             }
         }
 

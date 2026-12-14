@@ -465,11 +465,9 @@ ChartDocument → ChartCompiler → Snapshot → Preview
   다시 잡은 토막 하나는 Miss이고 다음 틱부터 점수를 받는다. 틱은 점수·게이지에서 탭의 1/4,
   콤보·판정 개수에서 1개다. [판정 규칙](RhythmSystem.md) 6절 참조.
 - Long Scratch는 Start에서 누르고 Mid에서 유지를 확인하며 End에서 뗀다.
-  노트 종류별 `NoteJudgeWindowProfile` 파일을 사용한다. 일반 노트와 Long
-  Scratch Start는 같은 레인 입력에서 ±40ms Perfect+, ±80ms Perfect,
-  ±130ms Great, ±175ms Miss를 적용한다. 조기 입력 -175ms도 Miss다.
-  Long Scratch Mid는 ±100ms,
-  End는 ±75ms에서 Perfect 입력만 받는다. End 미입력은 +75ms를 넘으면 Miss다.
+  일반 노트는 ±40ms Perfect+, ±80ms Perfect, ±130ms Great, ±175ms Miss를 적용한다.
+  Long Scratch는 Start ±130ms, Mid 합류 ±100ms, End ±75ms에서 성공하면 Perfect+다.
+  Start의 ±130ms 초과~±175ms 입력과 End 마감 초과는 Miss다.
   공용 판정 세션은 지점 인덱스를 Game 규칙에 전달해 구간별 창을 적용한다.
 - `Game.unity`는 선택한 곡/난이도의 카탈로그 패키지와 음원을 준비한다. 직접
   Game 씬을 여는 개발 흐름에서는 `i/hard`를 기본 선택으로 사용한다. 원본 `.rd`는
