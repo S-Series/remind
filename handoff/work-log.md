@@ -1,0 +1,34 @@
+# 공동 작업 기록
+
+누가 어떤 일을 맡았고 어디까지 끝냈는지 날짜순으로 누적한다. 같은 작업의 마지막 행이 최신 상태다. 작업명을 누르면 담당자, 브랜치, 검증 내용과 남은 일이 열린다.
+
+- `done`만 마스터 확인과 커밋까지 끝난 작업이다. `review`는 담당자 작업을 마치고 검토를 기다리는 상태다. 커밋이 있어도 원문 상태가 review면 그대로 기록한다.
+- `todo`는 대기, `in-progress`는 작업 중, `blocked`는 진행이 막힌 상태다. [기록 방법](README.md)과 [현재 상태](current-state.md)를 함께 확인한다.
+- 최초 목록은 2026-12-14에 작업별 파일의 updated와 owner를 옮겼다. 같은 날의 순서는 실제 작업 순서를 뜻하지 않는다. 이전 상태와 담당자 별칭은 추정하지 않았다.
+
+| 날짜 | 담당 | 작업 | 상태 | 결과 또는 다음 확인 |
+| --- | --- | --- | --- | --- |
+| 2026-12-10 | claude | [W9 레거시·전역 상태 정리 (Find 계열 호출)](w9-find-cleanup.md) | done | 씬 검색과 전역 의존 정리 |
+| 2026-12-10 | claude | [롱노트 판정선 처리 + 다시 잡기](long-note-clip.md) | done | 유지 몸통을 판정선에서 자르고 다시 잡기 처리 |
+| 2026-12-14 | claude | [EditMode 테스트 실패 정리 (테스트 환경 통일)](test-env-unify.md) | done | EditMode 실행 환경 통일과 기존 실패 원인 정리 |
+| 2026-12-14 | claude | [Floor 단타 프리팹 연결 맞추기](floor-tap-prefab-link.md) | review | Game과 Test Play의 Floor 단타를 Floor_IG로 통일. 1a2ff4b |
+| 2026-12-14 | claude | [Normal 게이지 노트 수 보정](normal-gauge-scale.md) | review | 노트 수 보정 적용. 기준 200과 상하한 검토 필요 |
+| 2026-12-14 | claude | [v8 paired Effect 파일 리더 삭제](remove-v8-effect-reader.md) | done | 이전 v8 paired Effect 읽기 경로 제거 |
+| 2026-12-14 | claude | [롱노트 구간/틱 판정](long-note-ticks.md) | review | 16분음표 틱과 1/4 비중 적용. 고BPM 실플레이 확인 필요 |
+| 2026-12-14 | claude | [멀티 에이전트 인수인계 구조 도입](agent-handoff-setup.md) | done | 작업별 인수인계 규칙과 양식 마련 |
+| 2026-12-14 | claude | [스토리 해금 조건 추상화](story-unlock-conditions.md) | review | 조건과 조합 규칙 구현. 화면 연결 대기 |
+| 2026-12-14 | claude | [폭풍 게이지 (HealthGaugeType.Storm)](storm-gauge.md) | review | 50% 수치와 전용 설정 적용. non 임시 연결 교체 필요 |
+| 2026-12-14 | claude | [폭풍 게이지 디버그 오버레이](storm-gauge-debug-overlay.md) | done | 개발 환경에서 F3으로 수치 표시 전환 |
+| 2026-12-14 | claude | [폭풍 게이지 바 (게임 화면)](storm-gauge-bar.md) | review | Storm 전용 임시 바 연결. 배치와 겹침 확인 필요 |
+| 2026-12-14 | claude | [플레이어 설정 저장소 + 공용 설정 팝업](player-settings.md) | done | 설정 저장 v4와 공용 팝업 구현 |
+| 2026-12-14 | codex | [Game 화면 흐름 설계](game-screen-flow.md) | review | 메뉴, 플레이, 결과와 World 화면 흐름 설계. 구현과 구분 |
+| 2026-12-14 | codex | [SS+부터 A까지 랭크 기준 적용](rank-grades.md) | review | 선별 EditMode 72/72. 신규 이미지 연결 보류 |
+| 2026-12-14 | codex | [곡·난이도별 최고 램프 저장](clear-lamp.md) | review | v7 최고 램프 독립 저장, Long Scratch 성공 P+ 적용. 실플레이 확인 필요 |
+| 2026-12-14 | codex | [세계관 설정집 정리](world-setting.md) | review | 제공된 설정집을 WorldSetting.md로 정리. 3a5f802 |
+| 2026-12-14 | codex | [현행 문서 대조](docs-code-sync.md) | review | 판정·게이지·저장·채보 관련 문서 대조. 3a5f802 |
+| 2026-12-14 | codex · 게임 시스템 | [공동 작업 기록 도입](work-log-setup.md) | in-progress | 작업별 상태 수집과 누적 기록 규칙 반영 |
+| 2026-12-14 | codex · 게임 시스템 | [한 판의 구현 현황과 결정 목록](play-session.md) | in-progress | 판정부터 저장까지 코드와 씬 대조 |
+| 2026-12-14 | human | [화면 흐름 결정과 설정창 구성](ui-flow-decisions.md) | todo | 화면 방향 기록. 옵션 키, 빠른 재시작 키·시간 등 결정 대기 |
+| 2026-12-14 | codex · 게임 시스템 | [한 판의 구현 현황과 결정 목록](play-session.md) | review | 코드·씬 대조와 검수 목록 작성. Unity 미실행 |
+| 2026-12-14 | codex · 게임 시스템 | [공동 작업 기록 도입](work-log-setup.md) | review | 기존 작업 이관과 갱신 규칙 정리. 문서만 변경 |
+| 2026-12-14 | codex · 게임 시스템 | [기능별 커밋과 원격 반영](publish-gameplay.md) | in-progress | 원격 기준 확인, 변경 분류 |
