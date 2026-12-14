@@ -159,12 +159,22 @@ namespace REmind.Gameplay
             return document.laneBindings[lane];
         }
 
+        /// <summary>
+        /// The one key that opens Settings on every screen. It cannot be a lane
+        /// key. Saved files are not re-checked, so an old binding still loads.
+        /// </summary>
+        public const string SettingsShortcutBinding = "<Keyboard>/f10";
+
         public void SetLaneBinding(int lane, string path)
         {
             if (lane < 0 || lane >= LaneCount)
                 throw new ArgumentOutOfRangeException(nameof(lane));
             if (!IsValidBinding(path))
                 throw new ArgumentException("A valid gameplay key is required.",
+                    nameof(path));
+            if (string.Equals(path, SettingsShortcutBinding,
+                    StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("F10 is reserved for opening Settings.",
                     nameof(path));
             if (document.spaceTapEnabled && IsSpaceBinding(path))
                 throw new ArgumentException("Space is reserved for Central Tap. Disable Space Tap first.",

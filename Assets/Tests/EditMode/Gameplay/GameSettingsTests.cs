@@ -84,6 +84,8 @@ namespace REmind.Gameplay.Tests
                 settings.SetLaneBinding(0, "<Keyboard>/escape"));
             Assert.Throws<ArgumentException>(() =>
                 settings.SetLaneBinding(0, "<Keyboard>/x"));
+            Assert.Throws<ArgumentException>(() =>
+                settings.SetLaneBinding(0, "<Keyboard>/F10"));
             Assert.AreEqual("<Keyboard>/z", settings.GetLaneBinding(0));
         }
 

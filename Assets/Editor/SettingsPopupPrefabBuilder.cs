@@ -318,7 +318,7 @@ public static class SettingsPopupPrefabBuilder
         TMP_Text sceneText = canvas.GetComponentInChildren<TMP_Text>(true);
         TMP_FontAsset previousFont = font;
         if (sceneText && sceneText.font) font = sceneText.font;
-        Button button = ButtonAt(canvas.transform, "Settings Button", "설정  (O)",
+        Button button = ButtonAt(canvas.transform, "Settings Button", "설정  (F10)",
             new Vector2(-150, -50), new Vector2(220, 52), 22, false);
         font = previousFont;
         RectTransform rect = (RectTransform)button.transform;

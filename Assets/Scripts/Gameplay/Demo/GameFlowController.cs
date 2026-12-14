@@ -196,6 +196,10 @@ namespace REmind.Gameplay.Demo
                      lastPauseTransitionFrame != Time.frameCount &&
                      !(AppRoot.Current && AppRoot.Current.IsSettingsOpen))
                 Resume();
+            else if (screen == Screen.Paused && Keyboard.current != null &&
+                     Keyboard.current.f10Key.wasPressedThisFrame &&
+                     !(AppRoot.Current && AppRoot.Current.IsSettingsOpen))
+                OpenSettings();
 
             if ((screen == Screen.Playing || screen == Screen.Paused) && hudText && sessionState)
                 hudText.text = $"{songTitle}    Score {sessionState.CurrentScore:0}    " +

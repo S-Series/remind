@@ -47,6 +47,7 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private TMP_Text selectedTitle;
         [SerializeField] private TMP_Text selectedArtist;
         [SerializeField] private TMP_Text selectedBestScore;
+        [SerializeField] private TMP_Text sortFilterLabel;
         [SerializeField] private Image selectedRank;
         [SerializeField] private Sprite[] rankSprites = new Sprite[5];
         [SerializeField] private ClearLampDisplay clearLamp = new ClearLampDisplay();
@@ -182,11 +183,18 @@ namespace REmind.Gameplay.Demo
                 Back();
                 return;
             }
-            if (keyboard.oKey.wasPressedThisFrame)
+            if (keyboard.f10Key.wasPressedThisFrame)
             {
                 OpenSettings();
                 return;
             }
+            if (keyboard.enterKey.wasPressedThisFrame ||
+                keyboard.numpadEnterKey.wasPressedThisFrame)
+            {
+                PlaySelectedSong();
+                return;
+            }
+            if (keyboard.fKey.wasPressedThisFrame) ToggleFavorite();
             if (keyboard.rKey.wasPressedThisFrame) CycleSort();
             if (keyboard.tKey.wasPressedThisFrame) CycleLevelFilter();
             if (keyboard.qKey.wasPressedThisFrame) SetCategory((category + 4) % 5);
@@ -374,14 +382,12 @@ namespace REmind.Gameplay.Demo
             if (NoticeBlocksInput) return;
             sort = (sort + 1) % Sorts.Length;
             Refresh();
-            Debug.Log("Music Select 정렬: " + Sorts[sort], this);
         }
         public void CycleLevelFilter()
         {
             if (NoticeBlocksInput) return;
             levelFilter = (levelFilter + 1) % Filters.Length;
             Refresh();
-            Debug.Log("Music Select 레벨 필터: " + Filters[levelFilter], this);
         }
         public void ToggleFavorite()
         {
@@ -750,6 +756,9 @@ namespace REmind.Gameplay.Demo
 
         private void Refresh(int step = 0)
         {
+            if (sortFilterLabel)
+                sortFilterLabel.text = "정렬 (R)  " + Sorts[sort] +
+                    "    필터 (T)  " + Filters[levelFilter];
             foreach (MusicTrackRow row in tracks) row.RefreshAccess();
             ApplyAvailableDifficulties();
             if (AppRoot.Current)
