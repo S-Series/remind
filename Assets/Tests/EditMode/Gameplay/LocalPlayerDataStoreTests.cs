@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using NUnit.Framework;
 using REmind.Gameplay.Items;
+using REmind.Gameplay.Characters;
 using UnityEditor;
 
 namespace REmind.Gameplay.Tests
@@ -45,7 +46,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(750000d, progress.BestScore);
             Assert.IsTrue(progress.Cleared);
             Assert.AreEqual(2, progress.PlayCount);
-            StringAssert.Contains("\"version\": 6", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 7", File.ReadAllText(path));
             Assert.AreEqual(1L, reloaded.MemoryFragmentCount);
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
@@ -69,7 +70,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
             Assert.AreEqual(0L, reloaded.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 6", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 7", File.ReadAllText(path));
         }
 
         [TestCase(true)]
@@ -97,7 +98,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(unlocked,
                 store.IsSongDifficultyUnlocked("designant", "extra"));
             Assert.AreEqual(0L, store.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 6", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 7", File.ReadAllText(path));
         }
 
         [Test]
@@ -304,19 +305,6 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(750000d, score);
         }
 
-        [TestCase("DefaultGameRuleConfig")]
-        [TestCase("DevelopmentHardGameRuleConfig")]
-        [TestCase("StormGameRuleConfig")]
-        public void OnlyPerfectPlusScoresFullWeight(string asset)
-        {
-            var rule = AssetDatabase.LoadAssetAtPath<GameRuleConfig>(
-                "Assets/Settings/Gameplay/Rules/" + asset + ".asset");
-            Assert.AreEqual(1d, rule.ScoreWeight.GetValue(JudgeResult.PerfectPlus));
-            Assert.AreEqual(0.99d, rule.ScoreWeight.GetValue(JudgeResult.Perfect));
-            Assert.AreEqual(0.5d, rule.ScoreWeight.GetValue(JudgeResult.Great));
-            Assert.AreEqual(0d, rule.ScoreWeight.GetValue(JudgeResult.Miss));
-        }
-
         [Test]
         public void ProgressTracksAttemptsClearAndBestComboAcrossReload()
         {
@@ -358,6 +346,121 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(2, store.MemoryFragmentCount);
             Assert.AreEqual(2, LocalPlayerDataStore.Load(path)
                 .MemoryFragmentCount);
+        }
+
+        [TestCase("DefaultGameRuleConfig")]
+        [TestCase("DevelopmentHardGameRuleConfig")]
+        [TestCase("StormGameRuleConfig")]
+        public void OnlyPerfectPlusScoresFullWeight(string asset)
+        {
+            var rule = AssetDatabase.LoadAssetAtPath<GameRuleConfig>(
+                "Assets/Settings/Gameplay/Rules/" + asset + ".asset");
+            Assert.AreEqual(1d, rule.ScoreWeight.GetValue(JudgeResult.PerfectPlus));
+            Assert.AreEqual(0.99d, rule.ScoreWeight.GetValue(JudgeResult.Perfect));
+            Assert.AreEqual(0.5d, rule.ScoreWeight.GetValue(JudgeResult.Great));
+            Assert.AreEqual(0d, rule.ScoreWeight.GetValue(JudgeResult.Miss));
+        }
+
+        [Test]
+        public void ScoreAndLampImproveIndependentlyPerChartAcrossReload()
+        {
+            var store = LocalPlayerDataStore.Load(path);
+            var high = LampResult(HealthGaugeType.Normal, 960000, 8, 1, 0, 1);
+            var hard = LampResult(HealthGaugeType.Storm, 800000, 6, 1, 1, 2);
+            Assert.IsTrue(store.RecordAndSaveResult(high, null, MemoryCatalog));
+            Assert.IsFalse(store.RecordAndSaveResult(hard, null, MemoryCatalog));
+            store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.TryGetProgress("song", "hard", out var progress));
+            Assert.AreEqual(960000, progress.BestScore);
+            Assert.AreEqual(ClearLamp.Hard, progress.BestLamp);
+            Assert.AreEqual(1, store.MemoryFragmentCount);
+
+            var am = LampResult(HealthGaugeType.Easy, 750000, 5, 0, 5, 0);
+            Assert.IsFalse(store.RecordAndSaveResult(am, null, MemoryCatalog));
+            store.RecordAndSaveResult(am, null, MemoryCatalog);
+            var higher = LampResult(HealthGaugeType.Normal, 970000, 9, 0, 0, 1);
+            Assert.IsTrue(store.RecordAndSaveResult(higher, null, MemoryCatalog));
+            store.RecordAndSaveResult(LampResult(HealthGaugeType.Hard, 990000,
+                0, 10, 0, 0, difficulty: "easy"), null, MemoryCatalog);
+            store.RecordAndSaveResult(LampResult(HealthGaugeType.Easy, 700000,
+                7, 0, 0, 3, song: "other"), null, MemoryCatalog);
+
+            store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.TryGetProgress("song", "hard", out progress));
+            Assert.AreEqual(970000, progress.BestScore);
+            Assert.AreEqual(ClearLamp.AM, progress.BestLamp);
+            Assert.AreEqual(4, progress.PlayCount);
+            Assert.IsTrue(store.TryGetProgress("song", "easy", out progress));
+            Assert.AreEqual(ClearLamp.PM, progress.BestLamp);
+            Assert.IsTrue(store.TryGetProgress("other", "hard", out progress));
+            Assert.AreEqual(ClearLamp.Easy, progress.BestLamp);
+            Assert.AreEqual(3, store.MemoryFragmentCount);
+        }
+
+        [TestCase(HealthGaugeType.Easy, ClearLamp.Easy)]
+        [TestCase(HealthGaugeType.Normal, ClearLamp.Normal)]
+        [TestCase(HealthGaugeType.Hard, ClearLamp.Hard)]
+        [TestCase(HealthGaugeType.Storm, ClearLamp.Hard)]
+        public void GaugeOnlyDeterminesLampForClearsWithMisses(
+            HealthGaugeType gauge, ClearLamp expected)
+        {
+            Assert.AreEqual(expected, LampResult(gauge, 900000, 9, 0, 0, 1).Lamp);
+            Assert.AreEqual(ClearLamp.AM, LampResult(gauge, 950000, 9, 0, 1, 0).Lamp);
+            Assert.AreEqual(ClearLamp.PM, LampResult(gauge, 990000, 0, 10, 0, 0).Lamp);
+            Assert.AreEqual(ClearLamp.PM, LampResult(gauge, 999000, 9, 1, 0, 0).Lamp);
+            Assert.AreEqual(ClearLamp.PM, LampResult(gauge, 1000000, 10, 0, 0, 0).Lamp);
+            Assert.AreEqual(ClearLamp.None, LampResult(gauge, 1000000, 10, 0, 0, 0, auto: true).Lamp);
+            Assert.AreEqual(ClearLamp.None, LampResult(gauge, 900000, 9, 0, 0, 1, failed: true).Lamp);
+        }
+
+        [Test]
+        public void VersionSixClearKeepsItsRewardAndWaitsForAnObservedLamp()
+        {
+            File.WriteAllText(path, "{\"version\":6,\"charts\":[{\"musicId\":\"song\"," +
+                "\"difficultyId\":\"hard\",\"bestScore\":1000000,\"rank\":4,\"cleared\":true," +
+                "\"playCount\":1,\"maxCombo\":10}],\"favoriteMusicIds\":[],\"ownedCharacterIds\":[]," +
+                "\"songAccess\":[],\"inventory\":[],\"settlements\":[]}");
+            var store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.TryGetProgress("song", "hard", out var progress));
+            Assert.IsTrue(progress.Cleared);
+            Assert.AreEqual(ClearLamp.None, progress.BestLamp);
+            store.RecordAndSaveResult(LampResult(HealthGaugeType.Normal, 900000,
+                9, 0, 0, 1), null, MemoryCatalog);
+            store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.TryGetProgress("song", "hard", out progress));
+            Assert.AreEqual(1000000, progress.BestScore);
+            Assert.AreEqual(ClearLamp.Normal, progress.BestLamp);
+            Assert.AreEqual(0, store.MemoryFragmentCount);
+        }
+
+        [TestCase("")]
+        [TestCase("\"bestLamp\":-1,")]
+        [TestCase("\"bestLamp\":6,")]
+        public void VersionSevenRejectsDamagedLamps(string field)
+        {
+            File.WriteAllText(path, "{\"version\":7,\"charts\":[{" + field +
+                "\"musicId\":\"song\",\"difficultyId\":\"hard\",\"cleared\":true}]," +
+                "\"favoriteMusicIds\":[],\"ownedCharacterIds\":[],\"songAccess\":[]," +
+                "\"inventory\":[],\"settlements\":[]}");
+            Assert.Throws<InvalidDataException>(() => LocalPlayerDataStore.Load(path));
+        }
+
+        private static GameResultSnapshot LampResult(HealthGaugeType gauge, double score,
+            int plus, int perfect, int great, int miss, string song = "song",
+            string difficulty = "hard", bool auto = false, bool failed = false)
+        {
+            var config = UnityEngine.ScriptableObject.CreateInstance<GameRuleConfig>();
+            try
+            {
+                var fields = new SerializedObject(config);
+                fields.FindProperty("gaugeType").intValue = (int)gauge;
+                fields.ApplyModifiedPropertiesWithoutUndo();
+                var start = new GameAttemptStartSnapshot(Guid.NewGuid(), song,
+                    difficulty, auto, CharacterGaugeRuleSnapshot.Capture(config), null);
+                return new GameResultSnapshot(song, difficulty, score, 1000000, RankGrade.A,
+                    plus, perfect, great, miss, 10 - miss, 10, !failed, failed, auto, start);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(config); }
         }
 
         private static GameResultSnapshot Result(string difficulty,

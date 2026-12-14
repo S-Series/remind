@@ -159,7 +159,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsTrue(reloaded.OwnsCharacter("non"));
             Assert.IsTrue(reloaded.OwnsSong("song"));
             Assert.IsTrue(reloaded.IsSongDifficultyUnlocked("song", "hard"));
-            StringAssert.Contains("\"version\": 6", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 7", File.ReadAllText(path));
         }
 
         [Test]

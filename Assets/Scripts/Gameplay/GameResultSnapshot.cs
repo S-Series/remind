@@ -53,6 +53,17 @@ namespace REmind.Gameplay
         }
     }
 
+    // Values are persisted and ordered by achievement, independently of score.
+    public enum ClearLamp
+    {
+        None = 0,
+        Easy = 1,
+        Normal = 2,
+        Hard = 3,
+        AM = 4,
+        PM = 5
+    }
+
     /// <summary>Immutable end-of-play data passed from Game to Result.</summary>
     public sealed class GameResultSnapshot
     {
@@ -77,6 +88,28 @@ namespace REmind.Gameplay
             ? Math.Max(0d, Math.Min(1d, Score / MaxScore)) : 0d;
         public bool IsAllPerfect => TotalNoteCount > 0 &&
             PerfectPlus + Perfect == TotalNoteCount && Great == 0 && Miss == 0;
+
+        public ClearLamp Lamp
+        {
+            get
+            {
+                if (IsAutoPlay || IsFailed || !IsCleared || TotalNoteCount == 0)
+                    return ClearLamp.None;
+
+                // Perfect earns 99% of the points but still qualifies for PM.
+                if (IsAllPerfect) return ClearLamp.PM;
+                if (Miss == 0 && PerfectPlus + Perfect + Great == TotalNoteCount)
+                    return ClearLamp.AM;
+
+                return AttemptStart?.GaugeRule.GaugeType switch
+                {
+                    HealthGaugeType.Easy => ClearLamp.Easy,
+                    HealthGaugeType.Normal => ClearLamp.Normal,
+                    HealthGaugeType.Hard or HealthGaugeType.Storm => ClearLamp.Hard,
+                    _ => ClearLamp.None
+                };
+            }
+        }
 
         public GameResultSnapshot(string musicId, string difficultyId,
             double score, int maxScore, RankGrade rank,

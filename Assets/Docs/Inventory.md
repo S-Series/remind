@@ -5,12 +5,12 @@ display name, optional icon, kind ID, and positive `long` quantity limit.
 `Assets/Data/Items/currency.memory_fragment.asset` defines the existing first-clear
 memory fragment as a consumable balance. Its icon is not authored yet.
 
-`LocalPlayerDataStore` version 6 saves item IDs, integer quantities, and
+`LocalPlayerDataStore` version 7 saves per-chart best lamps, item IDs, integer quantities, and
 per-attempt settlement receipts. Versions 1 through 5 gain an empty receipt
 list when loaded; past attempts cannot be reconstructed from chart records.
 Versions 1 through 4 seed `currency.memory_fragment` once from their cleared
 song/difficulty records while retaining chart, favorite, character, and song
-access data. Versions 5 and 6 read the saved balance, so spending cannot be reversed
+access data. Versions 5 through 7 read the saved balance, so spending cannot be reversed
 by recalculating past clears. Missing or damaged version 5 inventory data is
 rejected. Unknown IDs remain in the save, but grant and consume reject them.
 

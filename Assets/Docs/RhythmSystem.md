@@ -231,6 +231,26 @@ EffectBaselineTests 및 Editor 브리지에 있다. 소수 시각, 판정 경계
 
 ## 10. 판정 결과와 게이지
 
+### 점수와 클리어 램프
+
+점수 비중은 Perfect+ 100%, Perfect 99%, Great 50%, Miss 0%다. 6.1절의 틱 비중은 별도로 적용한다.
+Long Scratch의 성공한 시작·유지·종료는 모두 Perfect+다. 놓친 토막과 다시 잡은 토막의 Miss는 유지한다.
+
+자동 플레이를 쓰지 않고 클리어한 결과에 다음 중 가장 높은 램프 하나를 부여한다.
+
+| 순위 | 램프 | 조건 |
+| --- | --- | --- |
+| 5 | PM · Pure Memorized | 모든 판정이 Perfect+ 또는 Perfect인 완주. 전부 Perfect여도 PM이다. |
+| 4 | AM · All Memorized | Miss 없이 Great가 1개 이상인 완주. |
+| 3 | Hard · 빨강 | Hard, Special Hard 또는 Storm 클리어 |
+| 2 | Normal · 파랑 | Normal 클리어 |
+| 1 | Easy · 초록 | Easy 클리어 |
+
+결과 화면은 이번 시도의 램프를 표시한다. 곡 선택은 곡·난이도별 최고 램프와 최고 점수에 해당하는 랭크를 표시한다.
+점수와 램프는 독립적으로 갱신한다. 최고 점수를 갱신하지 않아도 램프가 올라갈 수 있다. [저장 이행](MusicContent.md) 참조.
+
+### 게이지
+
 판정 등급이 게이지에 주는 값은 `GameRuleConfig`(기본 에셋
 `Assets/Settings/Gameplay/Rules/DefaultGameRuleConfig.asset`, 캐릭터 `gaugeRule`이 덮어씀)가 원본이다.
 2026-12-14 기준으로 기본 에셋은 Normal, `non`의 임시 지정은 `StormGameRuleConfig.asset`이다.

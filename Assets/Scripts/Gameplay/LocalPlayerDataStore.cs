@@ -18,11 +18,12 @@ namespace REmind.Gameplay
         public double BestScore { get; }
         public RankGrade BestRank { get; }
         public bool Cleared { get; }
+        public ClearLamp BestLamp { get; }
         public int PlayCount { get; }
         public int MaxCombo { get; }
 
         internal ChartProgressSnapshot(string musicId, string difficultyId,
-            double bestScore, RankGrade bestRank, bool cleared,
+            double bestScore, RankGrade bestRank, bool cleared, ClearLamp bestLamp,
             int playCount, int maxCombo)
         {
             MusicId = musicId;
@@ -30,6 +31,7 @@ namespace REmind.Gameplay
             BestScore = bestScore;
             BestRank = bestRank;
             Cleared = cleared;
+            BestLamp = bestLamp;
             PlayCount = playCount;
             MaxCombo = maxCombo;
         }
@@ -40,10 +42,12 @@ namespace REmind.Gameplay
     {
         public const string MemoryFragmentItemId = "currency.memory_fragment";
 
+        private const int CurrentVersion = 7;
+
         [Serializable]
         private sealed class SaveDocument
         {
-            public int version = 6;
+            public int version = CurrentVersion;
             public List<ChartRecord> charts = new List<ChartRecord>();
             public List<string> favoriteMusicIds = new List<string>();
             public List<string> ownedCharacterIds = new List<string>();
@@ -58,12 +62,18 @@ namespace REmind.Gameplay
         private sealed class VersionProbe
         {
             [DataMember] public int version;
-            [DataMember] public object[] charts;
+            [DataMember] public ChartProbe[] charts;
             [DataMember] public object[] favoriteMusicIds;
             [DataMember] public object[] ownedCharacterIds;
             [DataMember] public SongAccessProbe[] songAccess;
             [DataMember] public ItemProbe[] inventory;
             [DataMember] public SettlementReceiptProbe[] settlements;
+        }
+
+        [DataContract]
+        private sealed class ChartProbe
+        {
+            [DataMember] public int? bestLamp;
         }
 
         [DataContract]
@@ -121,6 +131,7 @@ namespace REmind.Gameplay
             public double bestScore;
             public int rank;
             public bool cleared;
+            public ClearLamp bestLamp;
             public int playCount;
             public int maxCombo;
         }
@@ -384,8 +395,8 @@ namespace REmind.Gameplay
             ChartRecord record = FindRecord(musicId, difficultyId);
             progress = record == null ? default : new ChartProgressSnapshot(
                 record.musicId, record.difficultyId, record.bestScore,
-                (RankGrade)record.rank, record.cleared, record.playCount,
-                record.maxCombo);
+                (RankGrade)record.rank, record.cleared, record.bestLamp,
+                record.playCount, record.maxCombo);
             return record != null;
         }
 
@@ -430,6 +441,8 @@ namespace REmind.Gameplay
                 record.bestScore = result.Score;
                 record.rank = (int)result.Rank;
             }
+            ClearLamp lamp = result.Lamp;
+            if (lamp > record.bestLamp) record.bestLamp = lamp;
             record.cleared |= result.IsCleared && !result.IsFailed;
             record.maxCombo = Math.Max(record.maxCombo, result.MaxCombo);
             if (record.playCount < int.MaxValue) record.playCount++;
@@ -587,6 +600,7 @@ namespace REmind.Gameplay
                 bestScore = record.bestScore,
                 rank = record.rank,
                 cleared = record.cleared,
+                bestLamp = record.bestLamp,
                 playCount = record.playCount,
                 maxCombo = record.maxCombo
             }),
@@ -668,7 +682,7 @@ namespace REmind.Gameplay
                 typeof(VersionProbe)).ReadObject(stream);
             if (header == null || header.version < 1)
                 throw new FormatException("Player data version is missing or invalid.");
-            if (header.version > 6)
+            if (header.version > CurrentVersion)
                 throw new UnsupportedSaveVersionException(header.version);
             if (header.charts == null || header.favoriteMusicIds == null ||
                 (header.version >= 2 && header.ownedCharacterIds == null) ||
@@ -676,6 +690,11 @@ namespace REmind.Gameplay
                 (header.version >= 5 && header.inventory == null) ||
                 (header.version >= 6 && header.settlements == null))
                 throw new FormatException("Player data fields are missing.");
+            if (header.version >= 7)
+                foreach (ChartProbe chart in header.charts)
+                    if (chart == null || !chart.bestLamp.HasValue ||
+                        chart.bestLamp.Value < 0 || chart.bestLamp.Value > (int)ClearLamp.PM)
+                        throw new FormatException("Invalid or missing clear lamp.");
             if (header.version >= 4)
                 foreach (SongAccessProbe access in header.songAccess)
                     if (access == null || access.unlockedDifficultyIds == null)
@@ -697,11 +716,12 @@ namespace REmind.Gameplay
             SaveDocument document = JsonUtility.FromJson<SaveDocument>(json);
             if (document == null)
                 throw new FormatException("Player data is empty or malformed.");
-            if (document.version < 1 || document.version > 6 ||
+            if (document.version < 1 || document.version > CurrentVersion ||
                 document.charts == null ||
                 document.favoriteMusicIds == null)
                 throw new FormatException("Unsupported player data format.");
             foreach (ChartRecord record in document.charts)
+            {
                 if (record == null ||
                     string.IsNullOrWhiteSpace(record.musicId) ||
                     string.IsNullOrWhiteSpace(record.difficultyId) ||
@@ -712,6 +732,11 @@ namespace REmind.Gameplay
                     record.rank < (int)RankGrade.D ||
                     record.rank > (int)RankGrade.S)
                     throw new FormatException("Invalid chart record.");
+                // Older saves record a clear but cannot identify its gauge or judgements.
+                if (document.version < 7) record.bestLamp = ClearLamp.None;
+                if (!record.cleared && record.bestLamp != ClearLamp.None)
+                    throw new FormatException("A lamp requires a cleared chart.");
+            }
 
             if (document.version == 1)
             {
@@ -779,7 +804,7 @@ namespace REmind.Gameplay
                     !attemptIds.Add(receipt.attemptId))
                     throw new FormatException("Invalid or duplicate settlement receipt.");
             }
-            document.version = 6;
+            document.version = CurrentVersion;
             return document;
         }
 

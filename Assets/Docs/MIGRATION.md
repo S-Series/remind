@@ -383,7 +383,7 @@ Effect vertical slice는 ChartMaker Preview와 기존 `DemoPlay`에서 같은 �
 분류하지 않는다. 별도 `Game.unity`는 `i`와 `designant`의 선택·플레이·일시정지·
 실패·결과·재시도 흐름을 연결한다. 로컬 최고 점수·클리어·플레이 횟수·최고 콤보와
 즐겨찾기를 저장하고, Result에 기록 기반 진행을 표시한다. Game 설정도 별도 파일에
-저장한다. 첫 클리어 기억 조각은 진행 저장 v6의 인벤토리에 지급·저장한다. 정식 콘텐츠와 최종 UI
+저장한다. 첫 클리어 기억 조각은 진행 저장 v7의 인벤토리에 지급·저장한다. 정식 콘텐츠와 최종 UI
 시각 검수는 후속 작업이다.
 
 `Assets/Scenes/prev/DemoPlay.unity`는 이동 전 씬을 보관한 복사본이다. 현재 회귀
