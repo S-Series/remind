@@ -33,3 +33,8 @@
 | 2026-12-14 | codex · 게임 시스템 | [공동 작업 기록 도입](work-log-setup.md) | review | 기존 작업 이관과 갱신 규칙 정리. 문서만 변경 |
 | 2026-12-14 | codex · 게임 시스템 | [기능별 커밋과 원격 반영](publish-gameplay.md) | in-progress | 원격 기준 확인, 변경 분류 |
 | 2026-12-14 | codex · 게임 시스템 | [기능별 커밋과 원격 반영](publish-gameplay.md) | review | 기능 5건과 문서 이력 정리. 선별 EditMode 106/106, 기존 폰트 제외 |
+| 2026-12-14 | claude · 인수인계 문서 | [세션 시작 시 스캔 범위 규칙](startup-scan-rule.md) | review | AGENTS.md 13.4와 README에 "시작할 때 전체 스캔 금지, 공동 기록으로 파악, 작업할 부분만 읽기" 추가. 문서만 변경, 미커밋 |
+| 2026-12-14 | claude · 인수인계 문서 | [세션 시작 시 스캔 범위 규칙](startup-scan-rule.md) | review | 정정: handoff/ 읽기는 유지. 전체 스캔 금지는 handoff/ 밖의 코드·에셋·문서에만 적용. 문서만 변경, 미커밋 |
+| 2026-12-14 | claude · 메뉴 통합 | [곡 선택·결과 화면을 메뉴 통합 시스템에 올리기](menu-nav-select-result.md) | blocked | 조사와 설계안까지. 코드 변경 없음. 정리 묶음 커밋과 마스터의 배치·키 결정 뒤 MusicSelectController, ResultMenuActions, 두 씬을 고친다 |
+| 2026-12-14 | claude · 화면 흐름 | [화면 작은 정리 묶음](ui-small-cleanup.md) | review | F10 통일과 레인 키 거부, F 즐겨찾기, Enter 시작, 정렬·필터 라벨, 중복 버튼 2개 끔. 씬 3개는 글자로 수정, Unity 미실행 |
+| 2026-12-14 | claude · 화면 흐름 | [화면 작은 정리 묶음](ui-small-cleanup.md) | review | 마스터 지시로 커밋. EditMode 659 중 658 통과(실패 1 = 의도된 빈 채보), 컴파일 오류 0. 실플레이·화면 확인·빌드는 미확인(마스터가 나중에) |
