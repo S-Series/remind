@@ -160,6 +160,10 @@ namespace REmind.ChartMaker.Tests
                 clockRoot = new GameObject("Preview clock"); clockRoot.SetActive(false);
                 var audio = clockRoot.AddComponent<AudioSource>();
                 clock = clockRoot.AddComponent<ChartCore>(); Set(clock, "audioSource", audio); Set(clock, "startCorrectionMs", 0d);
+                // The seeks below check the view before the scheduled audio start. With the
+                // default 0.2s lead the real audio clock could pass it mid-test, and auto
+                // play then hides judged ribbons. Keep the start out of reach.
+                Set(clock, "schedulingLeadTimeSeconds", 3600f);
                 clip = AudioClip.Create("Path preview verification", 44100 * 4, 1, 44100, false);
                 audio.clip = clip; Set(playback, "chartCore", clock);
                 Call(playback, "BindEvents");
