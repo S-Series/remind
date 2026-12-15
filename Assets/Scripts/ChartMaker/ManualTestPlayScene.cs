@@ -153,9 +153,14 @@ public sealed class ManualTestPlayScene : MonoBehaviour
 
             double dspNow = AudioSettings.dspTime;
             inputToDspSeconds = dspNow - Time.realtimeSinceStartupAsDouble;
-            clock = new DspSongClock(dspNow + 0.2d, 0d);
+            double musicStartDsp = dspNow + 0.2d;
+            // The player sees and hits what is leaving the speakers now, which entered
+            // the mixer one audio delay ago. Screen, inputs and judgement share this
+            // late clock; only the music is scheduled on the mixer clock.
+            clock = new DspSongClock(
+                musicStartDsp + ChartMakerAudioDelay.Load() / 1000d, 0d);
             musicSource.timeSamples = 0;
-            musicSource.PlayScheduled(clock.OriginDspTime);
+            musicSource.PlayScheduled(musicStartDsp);
             MoveCamera(correctionMs);
             UpdateLongBodies(correctionMs);
             playing = true;
