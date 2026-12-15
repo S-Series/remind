@@ -50,3 +50,4 @@
 | 2026-12-15 | claude · UI 파이프라인 | [이미지 에셋 정리안](image-cleanup.md) | blocked | 이미지 378개 중 미사용 209개(68.3MB) 폴더별 목록과 폴더 구조 제안 작성. 파일은 건드리지 않음. 마스터 선택 대기 |
 | 2026-12-15 | claude · UI 파이프라인 | [이미지 에셋 정리안](image-cleanup.md) | review | 마스터 선택(추천안)대로 미사용 이미지 194개(약 67.9MB) 삭제, 랭크 보류 13개와 머티리얼 참조 2개는 남김. 랭크는 Art/UI/Rank, 배경은 Art/Backgrounds, 노트는 Art/Sprites/Notes로 이동(GUID 유지), 빌더 경로 3곳 수정. 끊어진 참조 0, EditMode 673/674(의도된 1개), 화면 눈 확인·빌드 미검증, 미커밋 |
 | 2026-12-15 | claude · UI 파이프라인 | [화면 전환 연출 지우기](remove-scene-transition.md) | review | 마스터 지시로 전환 연출 삭제와 [이미지 정리](image-cleanup.md)를 따로 커밋. 폰트 아틀라스 제외, push 안 함. 실플레이·화면 확인·빌드 미검증 |
+| 2026-12-15 | claude · 카탈로그 빌드 | [rmp 재생성 실패 처리와 빌드 전 자동 재생성](catalog-rebuild-on-build.md) | review | Game 빌드는 어떤 경로든 직전에 카탈로그·rmp를 다시 만들고 실패하면 빌드 중단(MusicCatalogBuildPreprocessor), ChartMaker는 건너뜀. 가져오기 실패는 FAILED 오류로 표시. EditMode 673/674(의도된 1개), Game·Chart 빌드 성공, 깨진 곡으로 빌드 실패 확인. Build Profiles 창 클릭과 에디터 Console 문구는 미검증, 미커밋 |

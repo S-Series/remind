@@ -4,6 +4,9 @@ using System.IO;
 using REmind.Charting;
 using REmind.Gameplay.Demo;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Profile;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 /// <summary>Turns song folders into build-safe Unity references for Music Select.</summary>
@@ -171,7 +174,16 @@ public sealed class MusicCatalogAssetPostprocessor : AssetPostprocessor
         {
             queued = false;
             try { MusicCatalogBuilder.Rebuild(); }
-            catch (Exception exception) { Debug.LogException(exception); }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                // The catalog keeps pointing at the previous rmp files, so say so
+                // instead of leaving only a stack trace.
+                Debug.LogError("Music catalog rebuild FAILED: " + exception.Message +
+                    "\nMusicCatalog.asset and rmp/*.rmp.json are out of date, so the " +
+                    "game still plays the previous charts. Fix the error above, then " +
+                    "run REmind/Music/Rebuild Catalog. Game builds stop until it succeeds.");
+            }
         };
     }
 
@@ -182,5 +194,28 @@ public sealed class MusicCatalogAssetPostprocessor : AssetPostprocessor
                 !string.Equals(path, "Assets/Data/Music/MusicCatalog.asset", StringComparison.Ordinal))
                 return true;
         return false;
+    }
+}
+
+/// <summary>Rebuilds the catalog before every Game build, whichever way the build starts.</summary>
+public sealed class MusicCatalogBuildPreprocessor : IPreprocessBuildWithReport
+{
+    public int callbackOrder => 0;
+
+    public void OnPreprocessBuild(BuildReport report)
+    {
+        // Only ChartMaker is skipped: it does not ship the catalog. A build with
+        // no profile counts as Game so a stale catalog can never slip through.
+        BuildProfile profile = BuildProfile.GetActiveBuildProfile();
+        if (profile && profile.scriptingDefines != null &&
+            Array.IndexOf(profile.scriptingDefines, "REMIND_CHARTMAKER") >= 0) return;
+        try { MusicCatalogBuilder.Rebuild(); }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            throw new BuildFailedException(
+                "Music catalog rebuild failed, so the Game build was stopped: " +
+                exception.Message);
+        }
     }
 }

@@ -25,7 +25,7 @@ public static class RuntimeProductBuilds
     [MenuItem("REmind/Build Game")]
     public static void BuildGame()
     {
-        MusicCatalogBuilder.Rebuild();
+        // MusicCatalogBuildPreprocessor rebuilds the catalog for every Game build.
         Build("Game", "ReMind.exe", "Play", "REMIND_GAME", GameScenes);
     }
 
