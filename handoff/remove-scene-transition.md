@@ -29,7 +29,7 @@ updated: 2026-12-15
 
 - EditMode 전체: 12-15 11:37, 674개 중 673 통과. 실패 1개는 의도된 빈 채보. 컴파일 오류 0, 로그에 누락 프리팹·스크립트 경고 0.
 - 플레이 스모크(`PlayableGameSmokeRunner.Run`, batchmode): Bootstrap, Home, 설정창, 곡 선택까지 통과. 그 뒤 `Music Select did not freeze the equipped NON definition and gauge`에서 멈춘다. 이 검사는 `non`이 Normal 게이지라고 기대하는데 12-14에 `non`을 임시로 Storm에 연결해서 어긋난 것이고, 이번 변경과 무관하다. **그래서 Game 진입과 결과 화면 이동은 스모크로 확인하지 못했다.**
-- 미검증: 실제 플레이, 빌드.
+- 검증 완료(12-15 마스터 실플레이): 곡 선택 → Game → 결과 → 곡 선택 흐름, 로드 중 화면. Build Profiles 창의 Game 빌드도 확인했다.
 
 ## Next
 
