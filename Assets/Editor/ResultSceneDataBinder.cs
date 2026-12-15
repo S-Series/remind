@@ -56,7 +56,7 @@ public static class ResultSceneDataBinder
             sprites.arraySize = grades.Length;
             for (int index = 0; index < grades.Length; index++)
             {
-                string path = "Assets/Art/icon/rank_" + grades[index] + "_glyph_200.png";
+                string path = "Assets/Art/UI/Rank/rank_" + grades[index] + "_glyph_200.png";
                 Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 if (!sprite) throw new InvalidOperationException("Missing rank sprite: " + path);
                 sprites.GetArrayElementAtIndex(index).objectReferenceValue = sprite;

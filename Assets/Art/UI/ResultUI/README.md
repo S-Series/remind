@@ -17,8 +17,8 @@ PNG는 RGBA이고 `.meta`는 Unity `Sprite (2D and UI)`로 설정했다. Unity E
 ## 분리형 랭크 배지 (200×200)
 
 등급 `D`, `C`, `B`, `A`, `A+`, `AA`, `AA+`, `S`, `S+`마다
-`Assets/Art/Frame/rank_<grade>_border_200.png`와
-`Assets/Art/icon/rank_<grade>_glyph_200.png`를 하나씩 생성했다.
+`Assets/Art/UI/Rank/rank_<grade>_border_200.png`와
+`Assets/Art/UI/Rank/rank_<grade>_glyph_200.png`를 하나씩 생성했다.
 `+`가 포함된 등급은 파일명에 `a_plus`, `aa_plus`, `s_plus`를 사용한다.
 총 18개의 독립 200×200 RGBA Sprite다.
 

@@ -63,7 +63,7 @@ public static class GallerySceneLayoutBuilder
             temporaryArt = new[]
             {
                 Load("Assets/Art/UI/MusicSelectUI/StellarPromise_Jacket.png"),
-                Load("Assets/Art/Sprites/AI Generated/HomeBackground.png")
+                Load("Assets/Art/Backgrounds/HomeBackground.png")
             };
             if (!font || !temporaryArt[0] || !temporaryArt[1])
                 throw new InvalidOperationException("Gallery layout fonts or temporary art are missing.");

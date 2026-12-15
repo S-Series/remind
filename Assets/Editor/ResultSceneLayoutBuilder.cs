@@ -50,7 +50,7 @@ public static class ResultSceneLayoutBuilder
             if (root.name == "System") UnityEngine.Object.DestroyImmediate(root);
 
         font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Art/Fonts/NanumMyeongjo SDF.asset");
-        background = LoadSprite("Assets/Art/Sprites/AI Generated/HomeBackground.png");
+        background = LoadSprite("Assets/Art/Backgrounds/HomeBackground.png");
         jacket = LoadSprite("Assets/Art/UI/MusicSelectUI/StellarPromise_Jacket.png");
         compass = LoadSprite("Assets/Art/UI/MusicSelectUI/CompassRose.png");
         if (!font || !background || !jacket)
