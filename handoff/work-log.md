@@ -43,3 +43,6 @@
 | 2026-12-14 | codex · 게임 시스템 | [Game 정보 구조와 화면 흐름](game-ia.md) | in-progress | IA 흐름도 3개와 화면별 진입·복귀 경로 정리 |
 | 2026-12-14 | codex · 게임 시스템 | [Game 정보 구조와 화면 흐름](game-ia.md) | review | GameIA.md에 World·Profile, 한 판, 결과 저장 흐름도 추가. ScreenFlow·PlaySession 조작 갱신. Mermaid 3개 파싱, Unity 미실행 |
 | 2026-12-14 | claude · 커밋 정리 | [설정창 확장](settings-expansion.md) | review | 마스터 지시로 커밋(73ab326). 이어서 Game IA 문서도 커밋. 폰트 아틀라스는 제외, push 안 함. 실플레이·빌드 미검증 |
+| 2026-12-15 | claude · UI 파이프라인 | [메뉴 단축키를 한 곳으로 모으기](menu-shortcuts.md) | review | 메뉴 키 표를 MenuKeys.cs 하나로, 전달은 MenuNavigationController가 맨 위 범위에만. 곡 선택·설정창·일시정지·Home·알림창 이전, 빠른 재시작은 자리만. 씬·프리팹 변경 없음. EditMode 669/670(의도된 1개), 실플레이 미검증, 미커밋 |
+| 2026-12-15 | claude · UI 파이프라인 | [메뉴 단축키를 한 곳으로 모으기](menu-shortcuts.md) | review | 빠른 재시작 추가(마스터 결정: F5 0.5초, 연주 중만, 떼면 취소, 한 번만). F5는 레인 키 예약. 진행 표시는 HUD 글자에 임시. EditMode 672/673(의도된 1개), 실플레이 미검증, 미커밋 |
+| 2026-12-15 | claude · UI 파이프라인 | [메뉴 단축키를 한 곳으로 모으기](menu-shortcuts.md) | review | 종료 확인 창 추가(Home 종료 버튼·Esc, 기본 취소, 코드로 만든 임시 모양). 마스터 지시로 단축키·빠른 재시작·종료 확인·기록 4개로 커밋, push 안 함. EditMode 673/674(의도된 1개), 실플레이·빌드 미검증 |
