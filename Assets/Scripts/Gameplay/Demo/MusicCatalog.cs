@@ -13,6 +13,9 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private string extraName;
         [SerializeField] private Sprite jacket;
         [SerializeField] private TextAsset runtimePackage;
+        // Lowest and highest tempo in the chart. Zero until the catalog is rebuilt.
+        [SerializeField] private double bpmMin;
+        [SerializeField] private double bpmMax;
 
         public string DifficultyId => difficultyId;
         public int Level => level;
@@ -20,6 +23,8 @@ namespace REmind.Gameplay.Demo
         public string DisplayName => difficultyId == "extra" ? extraName : difficultyId?.ToUpperInvariant();
         public Sprite Jacket => jacket;
         public TextAsset RuntimePackage => runtimePackage;
+        public double BpmMin => bpmMin;
+        public double BpmMax => bpmMax;
     }
 
     [Serializable]

@@ -4,6 +4,7 @@ using REmind.Common.UI;
 using REmind.Gameplay.Characters;
 using REmind.Gameplay.Demo;
 using REmind.Gameplay.Items;
+using REmind.Gameplay.Presentation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -72,11 +73,53 @@ namespace REmind.Gameplay
         public bool IsTransitioning => sceneTransition &&
             sceneTransition.IsTransitioning;
 
-        public bool TryStartSelectedGame()
+        /// <summary>
+        /// Enters Game with the selected song. Pass the song half of the intro
+        /// to cover the load with the song intro; null loads without it.
+        /// </summary>
+        public bool TryStartSelectedGame(SongIntroInfo intro = null)
         {
             if (!hasSelection || !sceneTransition ||
                 sceneTransition.IsTransitioning) return false;
-            return sceneTransition.BeginMusicSelected();
+            if (intro != null) FillPlayerIntro(intro);
+            return sceneTransition.BeginMusicSelected(intro);
+        }
+
+        /// <summary>
+        /// Called by a scene entered behind the cover once it can be shown.
+        /// The cover's Out starts after this, and the transition ends with it.
+        /// </summary>
+        public void MarkSceneReady()
+        {
+            if (sceneTransition) sceneTransition.MarkDestinationReady();
+        }
+
+        private void FillPlayerIntro(SongIntroInfo intro)
+        {
+            if (TryGetChartProgress(selection.MusicId, selection.DifficultyId,
+                    out ChartProgressSnapshot progress))
+            {
+                intro.HasRecord = true;
+                intro.BestScore = progress.BestScore;
+                intro.BestRank = progress.BestRank;
+                intro.BestLamp = progress.BestLamp;
+            }
+            // An unlock challenge plays without a character but still has a gauge.
+            if (selectedAbility != null && TryGetCharacterEntry(
+                    selectedAbility.CharacterId, out CharacterDefinitionAsset character))
+            {
+                intro.CharacterName = character.DisplayName;
+                intro.Portrait = character.PortraitTexture;
+                intro.PortraitUv = character.PortraitUv;
+            }
+            if (selectedGaugeRule)
+            {
+                intro.HasGauge = true;
+                intro.GaugeType = selectedGaugeRule.GaugeType;
+            }
+            intro.NoteSpeed = settings.NoteSpeed;
+            intro.JudgementOffsetMs = settings.JudgementOffsetMs;
+            intro.VisualOffsetMs = settings.VisualOffsetMs;
         }
 
         public bool TryTransitionToScene(string sceneName) =>

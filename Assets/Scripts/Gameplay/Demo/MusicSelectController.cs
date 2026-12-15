@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using REmind.Common.UI;
+using REmind.Gameplay.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -567,7 +568,20 @@ namespace REmind.Gameplay.Demo
                 ShowPlayError(error);
                 return;
             }
-            if (!AppRoot.Current.TryStartSelectedGame())
+            MusicDifficultyEntry chart = track.FindDifficulty(track.DifficultyId);
+            var intro = new SongIntroInfo
+            {
+                Title = track.Title,
+                Artist = track.Artist,
+                Jacket = track.Artwork,
+                DifficultyId = track.DifficultyId,
+                DifficultyName = chart?.DisplayName,
+                Level = track.Level,
+                Charter = chart?.Author,
+                BpmMin = chart?.BpmMin ?? 0d,
+                BpmMax = chart?.BpmMax ?? 0d
+            };
+            if (!AppRoot.Current.TryStartSelectedGame(intro))
                 ShowPlayError("게임 시작 전환을 준비할 수 없습니다.");
         }
         private void ShowPlayError(string error)

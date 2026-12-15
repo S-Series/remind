@@ -25,7 +25,7 @@ public static class MusicCatalogBuilder
 
         var songs = new List<(string id, TextAsset data, Sprite jacket, AudioClip audio,
             IReadOnlyList<(string id, int level, string author, string extraName,
-                Sprite jacket, TextAsset package)> difficulties)>();
+                Sprite jacket, TextAsset package, double bpmMin, double bpmMax)> difficulties)>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (string folder in Directory.GetDirectories(musicDirectory))
         {
@@ -51,7 +51,7 @@ public static class MusicCatalogBuilder
                 throw new InvalidOperationException("Song audio is not imported as an AudioClip: " + audioPath);
 
             var difficulties = new List<(string id, int level, string author, string extraName,
-                Sprite jacket, TextAsset package)>();
+                Sprite jacket, TextAsset package, double bpmMin, double bpmMax)>();
             foreach (string path in Directory.GetFiles(folder, "*.rd"))
                 if (SongChartFiles.GetDifficultyIdFromFileName(Path.GetFileName(path)) == null)
                     throw new FormatException("Unsupported song chart filename: " + path);
@@ -108,8 +108,16 @@ public static class MusicCatalogBuilder
                 if (!packageAsset)
                     throw new InvalidOperationException(
                         "Runtime package is not imported as a TextAsset: " + packagePath);
+                // Every tempo in the chart counts, however short its section is.
+                double bpmMin = double.MaxValue, bpmMax = 0d;
+                foreach (TimingPoint point in RuntimeChartPackageCodec
+                             .Import(packageText).Snapshot.TimingMap.Points)
+                {
+                    bpmMin = Math.Min(bpmMin, point.Bpm);
+                    bpmMax = Math.Max(bpmMax, point.Bpm);
+                }
                 difficulties.Add((difficultyId, chart.Level, chart.Author, chart.ExtraName, chartJacket,
-                    packageAsset));
+                    packageAsset, bpmMin, bpmMax));
             }
             if (difficulties.Count == 0)
                 throw new FormatException("Song has no fixed difficulty .rd files: " + dataPath);
@@ -145,6 +153,8 @@ public static class MusicCatalogBuilder
                 difficulty.FindPropertyRelative("extraName").stringValue = chart.extraName ?? string.Empty;
                 difficulty.FindPropertyRelative("jacket").objectReferenceValue = chart.jacket;
                 difficulty.FindPropertyRelative("runtimePackage").objectReferenceValue = chart.package;
+                difficulty.FindPropertyRelative("bpmMin").doubleValue = chart.bpmMin;
+                difficulty.FindPropertyRelative("bpmMax").doubleValue = chart.bpmMax;
             }
         }
         serialized.ApplyModifiedPropertiesWithoutUndo();

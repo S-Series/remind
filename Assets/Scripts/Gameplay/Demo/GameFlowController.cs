@@ -187,8 +187,12 @@ namespace REmind.Gameplay.Demo
                     if (AppRoot.Current &&
                         AppRoot.Current.TryGetSelectedSong(out _))
                     {
-                        // Keep the prepared chart idle until the scene load has finished.
-                        if (!AppRoot.Current.IsTransitioning)
+                        // Keep the prepared chart idle until the scene change has
+                        // finished. Behind the song intro that is the end of its Out,
+                        // which only starts once this scene reports ready.
+                        if (AppRoot.Current.IsTransitioning)
+                            AppRoot.Current.MarkSceneReady();
+                        else
                             BeginSong(false);
                     }
                     else
@@ -426,6 +430,8 @@ namespace REmind.Gameplay.Demo
             }
             else if (next == Screen.Error)
             {
+                // Lets a cover that is still up reveal the error.
+                if (AppRoot.Current) AppRoot.Current.MarkSceneReady();
                 if (errorActionLabel)
                     errorActionLabel.text = pendingSaveResult == null
                         ? "Song Select" : "Retry Save";
