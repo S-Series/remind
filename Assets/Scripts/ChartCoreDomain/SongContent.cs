@@ -54,6 +54,24 @@ namespace REmind.Charting
         public int PurchasePrice { get; }
     }
 
+    /// <summary>Song metadata values before validation. See <see cref="SongContentCodec.Create"/>.</summary>
+    public sealed class SongContentDraft
+    {
+        public string MusicId;
+        public string MetadataStatus;
+        public int SongSeason;
+        public string Title;
+        public string Artist;
+        public double MusicVolumeMultiplier = 1d;
+        public string JacketIllustrator;
+        public double PreviewStartMs;
+        public double PreviewDurationMs;
+        public SongHiddenType HiddenType;
+        public string UnlockHint;
+        public bool RequiresPurchase;
+        public int PurchasePrice = SongContentCodec.DefaultPurchasePrice;
+    }
+
     /// <summary>Canonical song chart filenames; the filename owns the difficulty ID.</summary>
     public static class SongChartFiles
     {
@@ -127,6 +145,44 @@ namespace REmind.Charting
             if (source == null || source.Format != FormatName ||
                 source.FormatVersion != CurrentFormatVersion)
                 throw new FormatException("Expected REmindSong format version 1.");
+            Validate(source);
+            return new SongContent(source, ParseHiddenType(source.HiddenType));
+        }
+
+        /// <summary>
+        /// Builds song metadata from values held somewhere other than JSON
+        /// (the Game's song asset), under the same rules as <see cref="Parse"/>.
+        /// </summary>
+        public static SongContent Create(SongContentDraft draft)
+        {
+            if (draft == null) throw new ArgumentNullException(nameof(draft));
+            if (!Enum.IsDefined(typeof(SongHiddenType), draft.HiddenType))
+                throw new FormatException(
+                    "hiddenType must be NotHidden, Masked, Puzzle or Invisible.");
+            var source = new SongContentFile
+            {
+                Format = FormatName,
+                FormatVersion = CurrentFormatVersion,
+                MetadataStatus = draft.MetadataStatus,
+                MusicId = draft.MusicId,
+                SongSeason = draft.SongSeason,
+                Title = draft.Title,
+                Artist = draft.Artist,
+                MusicVolumeMultiplier = draft.MusicVolumeMultiplier,
+                JacketIllustrator = draft.JacketIllustrator,
+                PreviewStartMs = draft.PreviewStartMs,
+                PreviewDurationMs = draft.PreviewDurationMs,
+                HiddenType = draft.HiddenType.ToString(),
+                UnlockHint = draft.UnlockHint,
+                RequiresPurchase = draft.RequiresPurchase,
+                PurchasePrice = draft.PurchasePrice
+            };
+            Validate(source);
+            return new SongContent(source, draft.HiddenType);
+        }
+
+        private static void Validate(SongContentFile source)
+        {
             ValidateId(source.MusicId, "musicId");
             RequireText(source.Title, "title");
             RequireText(source.Artist, "artist");
@@ -145,7 +201,6 @@ namespace REmind.Charting
                 throw new FormatException("purchasePrice must be 1 or more.");
             if (source.Charts != null)
                 throw new FormatException("charts belongs in the fixed .rd files, not data.json.");
-            return new SongContent(source, ParseHiddenType(source.HiddenType));
         }
 
         private static SongHiddenType ParseHiddenType(string value)

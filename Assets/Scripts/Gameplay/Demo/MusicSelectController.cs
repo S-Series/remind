@@ -586,7 +586,7 @@ namespace REmind.Gameplay.Demo
                 Jacket = track.Artwork,
                 DifficultyId = track.DifficultyId,
                 DifficultyName = chart?.DisplayName,
-                Level = track.Level,
+                Level = chart?.LevelText,
                 Charter = chart?.Author,
                 BpmMin = chart?.BpmMin ?? 0d,
                 BpmMax = chart?.BpmMax ?? 0d
@@ -1004,12 +1004,13 @@ namespace REmind.Gameplay.Demo
                 if (slot == null) continue;
                 string id = first >= 0
                     ? MusicDifficultySlots.GetId(tracks[selected].Difficulties, i) : null;
-                int chartLevel = 0;
-                bool available = id != null && tracks[selected].TryGetLevel(id, out chartLevel);
+                bool available = id != null && tracks[selected].TryGetLevel(id, out _);
+                string levelText = available
+                    ? tracks[selected].FindDifficulty(id)?.LevelText : null;
                 if (slot.button) slot.button.interactable = available;
                 if (slot.selected) slot.selected.SetActive(available && i == selectedDifficulty);
                 if (slot.level)
-                    slot.level.text = available && chartLevel > 0 ? chartLevel.ToString() : "-";
+                    slot.level.text = string.IsNullOrEmpty(levelText) ? "-" : levelText;
                 if (slot.caption)
                     slot.caption.text = available
                         ? tracks[selected].FindDifficulty(id).DisplayName +

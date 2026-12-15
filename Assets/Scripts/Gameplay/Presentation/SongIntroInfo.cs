@@ -13,7 +13,7 @@ namespace REmind.Gameplay.Presentation
         public Sprite Jacket { get; set; }
         public string DifficultyId { get; set; }
         public string DifficultyName { get; set; }
-        public int Level { get; set; }
+        public string Level { get; set; }
         public string Charter { get; set; }
         public double BpmMin { get; set; }
         public double BpmMax { get; set; }

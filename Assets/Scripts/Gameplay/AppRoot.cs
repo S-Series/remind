@@ -598,7 +598,7 @@ namespace REmind.Gameplay
                 if (entry == null || !entry.SongData) continue;
                 try
                 {
-                    songs.Add(SongContentCodec.Parse(entry.SongData.text));
+                    songs.Add(entry.SongData.ToContent());
                 }
                 catch (FormatException exception)
                 {

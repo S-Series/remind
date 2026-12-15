@@ -7,7 +7,7 @@ using UnityEngine;
 
 public static class RuntimePackageAssetBuilder
 {
-    private const string ISongData = "Assets/Data/Music/i/data.json";
+    private const string ISongChart = "Assets/Data/Music/i/Hard.rd";
     private const string SourceChart =
         "Assets/Tests/Fixtures/EffectGameplaySample.rd";
     private const string Output =
@@ -35,12 +35,8 @@ public static class RuntimePackageAssetBuilder
     public static void BuildISongPackage()
     {
         string root = Directory.GetParent(Application.dataPath).FullName;
-        string dataPath = Path.Combine(root, ISongData);
-        SongContent song = SongContentFileStore.Load(dataPath);
-        string chartPath = REmind.Charting.SongContentCodec.ResolveReference(
-            dataPath, REmind.Charting.SongChartFiles.GetFileName("hard"));
-        ChartFile chart = ChartEffectFileStore.Load(chartPath, out _, out string chartText);
-        SongContentFileStore.ValidateChart(chartPath, chart);
+        string chartPath = Path.GetFullPath(Path.Combine(root, ISongChart));
+        ChartEffectFileStore.Load(chartPath, out _, out string chartText);
         string package = ChartMakerRuntimePackageExporter.Export(chartText, "hard");
         string outputPath = ChartMakerRuntimePackageExporter
             .DefaultOutputPath(chartPath);

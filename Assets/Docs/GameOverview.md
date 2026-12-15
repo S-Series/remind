@@ -42,14 +42,14 @@ Auto Play 결과는 표시하지만 진행에는 저장하지 않는다.
 ## 3. 제작에서 실행까지
 
 ```text
-곡 data.json + ChartMaker .rd
+곡 SongData 에셋 + ChartMaker .rd
   → 편집·저장·검증
   → ChartDocument → 공용 컴파일
       ├→ Snapshot 기반 Preview
       └→ .rmp.json 출력 → Game 준비·검증 → 실제 입력 플레이
 ```
 
-곡 제목·음원·난이도 목록은 `data.json`, 노트·타이밍·Effect는 `.rd`가 소유한다.
+곡 제목·음원·난이도 레벨은 곡 폴더의 SongData 에셋, 노트·타이밍·Effect는 `.rd`가 소유한다.
 Game은 검증된 실행 패키지를 읽으며 ChartMaker 저장 모델을 직접 사용하지 않는다.
 시간은 정수 밀리초로 반올림한 노트 원본이 아니라 편집 위치에서 컴파일한
 `double` 밀리초를 사용한다. 형식은 [ChartFormat.md](ChartFormat.md),

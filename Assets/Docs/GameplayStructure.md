@@ -102,7 +102,7 @@ Home 선택을 복원한다.
 
 | 데이터 | 쓰기 책임 |
 | --- | --- |
-| 곡·난이도 콘텐츠 metadata | `data.json` 및 제작 파이프라인 |
+| 곡·난이도 콘텐츠 metadata | 곡 SongData 에셋 및 제작 파이프라인 |
 | 노트·타이밍·Effect 제작 데이터 | ChartMaker `.rd`와 편집 상태 |
 | Snapshot / Effect 계획 | 공용 컴파일·준비 경계 |
 | 입력 큐 | Game의 `NoteJudgementSystem` |

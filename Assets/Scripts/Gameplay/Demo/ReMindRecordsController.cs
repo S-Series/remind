@@ -67,7 +67,7 @@ namespace REmind.Gameplay.Demo
                 SongContent song;
                 try
                 {
-                    song = SongContentCodec.Parse(entry.SongData.text);
+                    song = entry.SongData.ToContent();
                 }
                 catch (FormatException exception)
                 {
@@ -79,7 +79,7 @@ namespace REmind.Gameplay.Demo
                 var charts = new List<RecordChartSource>();
                 foreach (MusicDifficultyEntry difficulty in entry.Difficulties)
                     charts.Add(new RecordChartSource(difficulty.DifficultyId,
-                        difficulty.DisplayName, difficulty.Level));
+                        difficulty.DisplayName, difficulty.LevelText));
                 sources.Add((song, charts));
             }
             return PlayRecordList.Build(sources, app.GetSongAccess,

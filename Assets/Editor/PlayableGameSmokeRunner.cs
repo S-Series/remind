@@ -946,7 +946,7 @@ public static class PlayableGameSmokeRunner
                     System.Reflection.BindingFlags.NonPublic)
                 .GetValue(presenter);
             MusicCatalogEntry selectedSong = catalog.FindSong(SongIds[songIndex]);
-            SongContent song = SongContentCodec.Parse(selectedSong.SongData.text);
+            SongContent song = selectedSong.SongData.ToContent();
             if (manager.GamePlay.CurrentSong != selectedSong.AudioClip ||
                 Math.Abs(manager.GamePlay.GetComponentInChildren<AudioSource>()
                     .volume - song.PlaybackVolume * 0.6f) > 0.001f)

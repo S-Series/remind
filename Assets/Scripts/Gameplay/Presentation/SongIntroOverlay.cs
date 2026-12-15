@@ -57,7 +57,7 @@ namespace REmind.Gameplay.Presentation
                     if (SongChartFiles.GetDifficultyId(index) == info.DifficultyId)
                         difficultyPlate.color = difficultyColors[index];
             Set(difficultyName, info.DifficultyName);
-            Set(level, info.Level.ToString(CultureInfo.InvariantCulture));
+            Set(level, string.IsNullOrEmpty(info.Level) ? "-" : info.Level);
             Set(charter, info.Charter);
             Set(bpm, SongIntroInfo.FormatBpm(info.BpmMin, info.BpmMax));
 

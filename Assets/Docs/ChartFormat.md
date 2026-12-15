@@ -80,7 +80,7 @@ ChartMaker의 기본 저장 형식은 UTF-8 JSON이며 전용 확장자는 `.rd`
 새 `.rd`에는 `difficultyId`를 기록하지 않는다. 기존 파일의 `difficultyId`는
 이행을 위해 읽을 수 있지만, 곡 폴더에서는 파일명과 다른 값을 거부한다.
 
-곡 제목·아티스트·오디오 경로는 [MusicContent.md](MusicContent.md)의 `data.json`에서
+곡 제목·아티스트·오디오 경로는 [MusicContent.md](MusicContent.md)의 SongData 에셋에서
 관리한다. 현재 `.rd`는 노트마다 정수 `timeMs`를 저장하지 않는다.
 공용 컴파일 결과의 시간은 `double` 밀리초다.
 

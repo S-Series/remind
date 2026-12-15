@@ -2526,7 +2526,7 @@ public static class REmindBaselineChecks
             {
                 Require(songEntry.SongData && songEntry.AudioClip,
                     "A playable catalog song is missing data or audio.");
-                SongContent song = SongContentCodec.Parse(songEntry.SongData.text);
+                SongContent song = songEntry.SongData.ToContent();
                 Require(song.MusicId == songEntry.MusicId,
                     "Catalog and song data IDs differ.");
                 foreach (MusicDifficultyEntry difficulty in songEntry.Difficulties)

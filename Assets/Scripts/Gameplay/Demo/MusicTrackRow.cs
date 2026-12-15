@@ -14,7 +14,7 @@ namespace REmind.Gameplay.Demo
     public sealed class MusicTrackRow : MonoBehaviour
     {
         [Header("Song Data")]
-        [SerializeField] private TextAsset songData;
+        private SongDataAsset songData;
         [SerializeField] private string difficultyId = "hard";
         [SerializeField] private string title;
         [SerializeField] private string artist;
@@ -84,15 +84,15 @@ namespace REmind.Gameplay.Demo
             try
             {
                 if (entry == null || !entry.SongData)
-                    throw new FormatException("Song catalog entry has no data.json asset.");
+                    throw new FormatException("Song catalog entry has no SongData asset.");
                 if (!entry.AudioClip || entry.Difficulties.Count == 0)
                     throw new FormatException("Song catalog entry has no audio or available chart.");
                 catalogEntry = entry;
                 songData = entry.SongData;
                 artwork = entry.Jacket;
-                SongContent song = SongContentCodec.Parse(songData.text);
+                SongContent song = songData.ToContent();
                 if (!string.Equals(song.MusicId, entry.MusicId, StringComparison.Ordinal))
-                    throw new FormatException("Catalog musicId does not match data.json: " + entry.MusicId);
+                    throw new FormatException("Catalog musicId does not match its SongData: " + entry.MusicId);
                 Content = song;
                 RefreshAccess();
                 PreviewStartMs = song.PreviewStartMs;

@@ -88,7 +88,7 @@ namespace REmind.Gameplay.Demo
             {
                 try
                 {
-                    song = SongContentCodec.Parse(entry.SongData.text);
+                    song = entry.SongData.ToContent();
                     if (song.MusicId != result.MusicId) song = null;
                 }
                 catch (FormatException exception)
@@ -107,8 +107,8 @@ namespace REmind.Gameplay.Demo
             }
             UpdateDifficulty(entry, result.DifficultyId);
             MusicDifficultyEntry difficulty = entry?.FindDifficulty(result.DifficultyId);
-            Set(difficultyLevel, difficulty != null && difficulty.Level > 0
-                ? difficulty.Level.ToString(CultureInfo.InvariantCulture) : "—");
+            Set(difficultyLevel, !string.IsNullOrEmpty(difficulty?.LevelText)
+                ? difficulty.LevelText : "—");
             Set(scoreValue, Math.Round(result.Score).ToString("N0", CultureInfo.InvariantCulture));
             Set(rankValue, result.Rank.ToLabel());
             if (rankImage)
@@ -206,8 +206,8 @@ namespace REmind.Gameplay.Demo
                 bool selected = id != null && id == selectedId;
                 label.gameObject.SetActive(selected);
                 if (!selected) continue;
-                string level = difficulty != null && difficulty.Level > 0
-                    ? difficulty.Level.ToString(CultureInfo.InvariantCulture) : "—";
+                string level = !string.IsNullOrEmpty(difficulty?.LevelText)
+                    ? difficulty.LevelText : "—";
                 label.text = (difficulty?.DisplayName ?? id.ToUpperInvariant()) + "   " + level;
                 label.color = new Color(.91f, .93f, 1f);
                 if (selectedDifficulty)

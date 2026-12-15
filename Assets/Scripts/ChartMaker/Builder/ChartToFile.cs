@@ -157,13 +157,10 @@ public sealed class ChartToFile : MonoBehaviour
             ChartLongNoteSaveNormalizer.CreatePlan(
                 ChartManager.ChartHolders);
         if (!chartCore) throw new InvalidOperationException("ChartCore is required for saving.");
-        bool isSongChart = SongContentFileStore.FindDataPath(fullPath) != null;
+        // ChartMaker only knows this .rd file. Whether it fits a song folder
+        // is checked when the Game's music catalog is rebuilt.
         string difficultyId = REmind.Charting.SongChartFiles.GetDifficultyIdFromFileName(
-            Path.GetFileName(fullPath));
-        if (!isSongChart && difficultyId == null)
-            difficultyId = Path.GetFileNameWithoutExtension(fullPath);
-        if (difficultyId == null)
-            throw new FormatException("Song charts must use Easy.rd, Normal.rd, Hard.rd, Chaos.rd or Extra.rd.");
+            Path.GetFileName(fullPath)) ?? Path.GetFileNameWithoutExtension(fullPath);
         ChartEffectFileStore.ValidateFileId(difficultyId, "chart filename");
         var metadata = new ChartEffectDocumentState.Metadata(
             ChartEffectDocumentState.MusicId, difficultyId,
@@ -192,7 +189,6 @@ public sealed class ChartToFile : MonoBehaviour
         string chartText = ChartFileCodec.Serialize(
             sanitizePlan != null ? sanitizePlan.Holders : ChartManager.ChartHolders,
             chartCore.Bpm, chartCore.StartCorrectionMs, metadata, jacketFile);
-        SongContentFileStore.ValidateChart(fullPath, ChartFileCodec.Parse(chartText));
         ChartEffectFileStore.Save(fullPath, chartText);
         ChartEffectDocumentState.Restore(metadata);
         ApplySaveChanges(

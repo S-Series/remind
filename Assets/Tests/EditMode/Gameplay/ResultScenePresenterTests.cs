@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using REmind.Charting;
 using REmind.Gameplay.Demo;
 using UnityEngine;
 
@@ -155,7 +156,7 @@ namespace REmind.Gameplay.Tests
             private static readonly Type TextType = Type.GetType("TMPro.TMP_Text, Unity.TextMeshPro", true);
             private readonly GameObject root = new GameObject("Result Presenter Test");
             private MusicCatalog catalog;
-            private TextAsset songData;
+            private SongDataAsset songData;
             private Texture2D rankTexture;
             private Sprite[] rankSprites;
             public ResultScenePresenter Presenter { get; }
@@ -201,9 +202,12 @@ namespace REmind.Gameplay.Tests
                     typeof(MusicDifficultyEntry).GetField("extraName", Hidden).SetValue(difficulties[i], i == 4 ? "LUMINARY" : null);
                 }
                 var entry = new MusicCatalogEntry();
-                songData = new TextAsset("{\"format\":\"REmindSong\",\"formatVersion\":1," +
+                songData = ScriptableObject.CreateInstance<SongDataAsset>();
+                songData.Apply(SongContentCodec.Parse(
+                    "{\"format\":\"REmindSong\",\"formatVersion\":1," +
                     "\"musicId\":\"song\",\"title\":\"Test Song\",\"artist\":\"Test Artist\"," +
-                    "\"jacketIllustrator\":\"Test Illustrator\",\"previewDurationMs\":5000}");
+                    "\"jacketIllustrator\":\"Test Illustrator\",\"previewDurationMs\":5000}"),
+                    null, null, null);
                 typeof(MusicCatalogEntry).GetField("songData", Hidden).SetValue(entry, songData);
                 typeof(MusicCatalogEntry).GetField("musicId", Hidden).SetValue(entry, "song");
                 typeof(MusicCatalogEntry).GetField("difficulties", Hidden).SetValue(entry, difficulties);

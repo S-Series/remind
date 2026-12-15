@@ -86,7 +86,7 @@ namespace REmind.Gameplay.Chart
             SongContent song;
             try
             {
-                song = SongContentCodec.Parse(entry.SongData.text);
+                song = entry.SongData.ToContent();
             }
             catch (FormatException exception)
             {

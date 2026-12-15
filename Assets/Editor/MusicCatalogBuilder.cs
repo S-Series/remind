@@ -24,32 +24,35 @@ public static class MusicCatalogBuilder
         if (!Directory.Exists(musicDirectory))
             throw new DirectoryNotFoundException(musicDirectory);
 
-        var songs = new List<(string id, TextAsset data, Sprite jacket, AudioClip audio,
+        var songs = new List<(string id, SongDataAsset data, Sprite jacket, AudioClip audio,
             IReadOnlyList<(string id, int level, string author, string extraName,
                 Sprite jacket, TextAsset package, double bpmMin, double bpmMax)> difficulties)>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        var levelLabels = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string folder in Directory.GetDirectories(musicDirectory))
         {
-            string dataPath = Path.Combine(folder, "data.json");
-            if (!File.Exists(dataPath)) continue;
-            SongContent song = SongContentCodec.Parse(File.ReadAllText(dataPath));
+            string folderAsset = ToAssetPath(projectRoot, folder);
+            SongDataAsset dataAsset = FindSongData(folderAsset);
+            if (!dataAsset) continue;
+            // Only used to resolve file names inside this song folder.
+            string dataPath = Path.Combine(folder, "song");
+            SongContent song;
+            try { song = dataAsset.ToContent(); }
+            catch (FormatException exception)
+            {
+                throw new FormatException(
+                    AssetDatabase.GetAssetPath(dataAsset) + ": " + exception.Message, exception);
+            }
             if (string.Equals(song.MetadataStatus, "draft", StringComparison.Ordinal)) continue;
             if (!ids.Add(song.MusicId))
                 throw new FormatException("Duplicate musicId: " + song.MusicId);
 
-            string jacketPath = SongContentCodec.ResolveReference(dataPath, song.JacketFile);
-            string audioPath = SongContentCodec.ResolveReference(dataPath, song.AudioFile);
-            if (!File.Exists(jacketPath) || !File.Exists(audioPath))
-                throw new FileNotFoundException("Song jacket or audio is missing: " + dataPath);
-            TextAsset dataAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(ToAssetPath(projectRoot, dataPath));
-            Sprite jacketAsset = AssetDatabase.LoadAssetAtPath<Sprite>(ToAssetPath(projectRoot, jacketPath));
-            AudioClip audioAsset = AssetDatabase.LoadAssetAtPath<AudioClip>(ToAssetPath(projectRoot, audioPath));
-            if (!dataAsset)
-                throw new InvalidOperationException("Song data is not imported as a TextAsset: " + dataPath);
+            Sprite jacketAsset = dataAsset.Jacket;
+            AudioClip audioAsset = dataAsset.AudioClip;
             if (!jacketAsset)
-                throw new InvalidOperationException("Song jacket is not imported as a Sprite: " + jacketPath);
+                throw new InvalidOperationException("Song has no jacket Sprite: " + folderAsset);
             if (!audioAsset)
-                throw new InvalidOperationException("Song audio is not imported as an AudioClip: " + audioPath);
+                throw new InvalidOperationException("Song has no AudioClip: " + folderAsset);
 
             var difficulties = new List<(string id, int level, string author, string extraName,
                 Sprite jacket, TextAsset package, double bpmMin, double bpmMax)>();
@@ -65,7 +68,7 @@ public static class MusicCatalogBuilder
                 string chartText = File.ReadAllText(chartPath);
                 ChartFile chart = ChartFileCodec.Parse(chartText, difficultyId);
                 if (!string.Equals(chart.MusicId, song.MusicId, StringComparison.Ordinal))
-                    throw new FormatException("Song chart musicId does not match data.json: " + chartPath);
+                    throw new FormatException("Song chart musicId does not match its SongData: " + chartPath);
                 SongChartFiles.Validate(Path.GetFileName(chartPath),
                     chart.Level, chart.Author, chart.ExtraName);
 
@@ -121,7 +124,30 @@ public static class MusicCatalogBuilder
                     packageAsset, bpmMin, bpmMax));
             }
             if (difficulties.Count == 0)
-                throw new FormatException("Song has no fixed difficulty .rd files: " + dataPath);
+                throw new FormatException("Song has no fixed difficulty .rd files: " + folderAsset);
+            // The song asset shows what its folder's .rd files contain.
+            // The level lives on the song asset. A chart seen for the first time
+            // starts from the level written in its .rd; after that the asset wins.
+            var chartInfos = new List<SongChartInfo>();
+            for (int index = 0; index < difficulties.Count; index++)
+            {
+                var chart = difficulties[index];
+                if (!dataAsset.TryGetChart(chart.id, out SongChartInfo info))
+                    info = new SongChartInfo
+                    {
+                        difficultyId = chart.id,
+                        levelWhole = Math.Min(Math.Max(chart.level, 0), SongChartInfo.MaxLevelWhole)
+                    };
+                info.author = chart.author;
+                info.extraName = chart.extraName ?? string.Empty;
+                info.bpmMin = chart.bpmMin;
+                info.bpmMax = chart.bpmMax;
+                chartInfos.Add(info);
+                difficulties[index] = (chart.id, info.SortLevel, chart.author, chart.extraName,
+                    chart.jacket, chart.package, chart.bpmMin, chart.bpmMax);
+                levelLabels[song.MusicId + "/" + chart.id] = info.LevelLabel;
+            }
+            if (dataAsset.SetCharts(chartInfos)) EditorUtility.SetDirty(dataAsset);
             songs.Add((song.MusicId, dataAsset, jacketAsset, audioAsset, difficulties));
         }
         songs.Sort((a, b) => string.CompareOrdinal(a.id, b.id));
@@ -150,6 +176,8 @@ public static class MusicCatalogBuilder
                 SerializedProperty difficulty = difficulties.GetArrayElementAtIndex(chartIndex);
                 difficulty.FindPropertyRelative("difficultyId").stringValue = chart.id;
                 difficulty.FindPropertyRelative("level").intValue = chart.level;
+                difficulty.FindPropertyRelative("levelText").stringValue =
+                    levelLabels[songs[index].id + "/" + chart.id];
                 difficulty.FindPropertyRelative("author").stringValue = chart.author;
                 difficulty.FindPropertyRelative("extraName").stringValue = chart.extraName ?? string.Empty;
                 difficulty.FindPropertyRelative("jacket").objectReferenceValue = chart.jacket;
@@ -161,7 +189,23 @@ public static class MusicCatalogBuilder
         serialized.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(catalog);
         AssetDatabase.SaveAssets();
+        MusicCatalogPlayGuard.Clear();
         Debug.Log("Music catalog rebuilt: " + songs.Count + " songs.");
+    }
+
+    /// <summary>The one SongData asset directly inside a song folder, or null.</summary>
+    public static SongDataAsset FindSongData(string folderAsset)
+    {
+        SongDataAsset found = null;
+        foreach (string guid in AssetDatabase.FindAssets("t:SongDataAsset", new[] { folderAsset }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (Path.GetDirectoryName(path).Replace('\\', '/') != folderAsset) continue;
+            if (found)
+                throw new FormatException("Song folder has more than one SongData asset: " + folderAsset);
+            found = AssetDatabase.LoadAssetAtPath<SongDataAsset>(path);
+        }
+        return found;
     }
 
     private static string ToAssetPath(string projectRoot, string path)
@@ -187,9 +231,9 @@ public sealed class MusicCatalogAssetPostprocessor : AssetPostprocessor
             try { MusicCatalogBuilder.Rebuild(); }
             catch (Exception exception)
             {
+                MusicCatalogPlayGuard.RecordFailure(exception.Message);
                 Debug.LogException(exception);
                 // The catalog keeps pointing at the previous rmp files, so say so
-        MusicCatalogPlayGuard.Clear();
                 // instead of leaving only a stack trace.
                 Debug.LogError("Music catalog rebuild FAILED: " + exception.Message +
                     "\nMusicCatalog.asset and rmp/*.rmp.json are out of date, so the " +
@@ -231,7 +275,6 @@ public sealed class MusicCatalogBuildPreprocessor : IPreprocessBuildWithReport
         }
     }
 }
-                MusicCatalogPlayGuard.RecordFailure(exception.Message);
 
 /// <summary>Stops Play from silently using charts left over from a failed rebuild.</summary>
 [InitializeOnLoad]

@@ -38,8 +38,8 @@ public sealed class FileToChart : MonoBehaviour
 
         // Let every chart view finish Awake/OnEnable before native dialogs open.
         yield return null;
-        string restoredChartPath = RestoreRecentChartOrPrompt();
-        yield return RestoreRecentMusicOrPrompt(restoredChartPath);
+        RestoreRecentChartOrPrompt();
+        yield return RestoreRecentMusicOrPrompt();
     }
 
     private string RestoreRecentChartOrPrompt()
@@ -82,7 +82,7 @@ public sealed class FileToChart : MonoBehaviour
         return selectedPath;
     }
 
-    private IEnumerator RestoreRecentMusicOrPrompt(string restoredChartPath)
+    private IEnumerator RestoreRecentMusicOrPrompt()
     {
         ResolveChartCore();
 
@@ -90,55 +90,6 @@ public sealed class FileToChart : MonoBehaviour
         {
             Debug.LogError("ChartCore was not found.", this);
             yield break;
-        }
-
-        if (restoredChartPath == null && chartToFile && chartToFile.HasSavePath)
-        {
-            restoredChartPath = chartToFile.CurrentFilePath;
-        }
-
-        if (!string.IsNullOrWhiteSpace(restoredChartPath))
-        {
-            string dataPath = SongContentFileStore.FindDataPath(
-                restoredChartPath);
-            if (dataPath != null)
-            {
-                string audioPath;
-                float songVolume = 0.5f;
-                try
-                {
-                    SongContent song = SongContentFileStore.Load(dataPath);
-                    audioPath = SongContentCodec.ResolveReference(dataPath,
-                        song.AudioFile);
-                    songVolume = song.PlaybackVolume;
-                }
-                catch (Exception exception)
-                {
-                    Debug.LogWarning("Song data could not restore audio: " +
-                        exception.Message, this);
-                    audioPath = null;
-                }
-                if (audioPath != null)
-                {
-                    while (chartCore.IsAudioLoading) yield return null;
-                    if (ChartMakerRecentFiles.AreSamePath(
-                            chartCore.CurrentAudioFilePath, audioPath))
-                    {
-                        if (chartCore.AudioSource)
-                            chartCore.AudioSource.volume = songVolume;
-                        yield break;
-                    }
-                    if (chartCore.LoadAudioFile(audioPath, songVolume))
-                    {
-                        while (chartCore.IsAudioLoading) yield return null;
-                        if (ChartMakerRecentFiles.AreSamePath(
-                                chartCore.CurrentAudioFilePath, audioPath))
-                            yield break;
-                    }
-                    Debug.LogWarning("Song audio could not be loaded: " +
-                        audioPath, this);
-                }
-            }
         }
 
         string recentPath = ChartMakerRecentFiles.LastAudioPath;
@@ -313,7 +264,6 @@ public sealed class FileToChart : MonoBehaviour
             throw new FileNotFoundException("The chart and a recoverable backup do not exist.", fullPath);
         }
 
-        SongContentFileStore.ValidateChart(fullPath, chartFile);
         ApplyLoadedChart(chartFile);
 
         if (recovered)

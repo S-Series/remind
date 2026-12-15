@@ -8,7 +8,9 @@ namespace REmind.Gameplay.Demo
     public sealed class MusicDifficultyEntry
     {
         [SerializeField] private string difficultyId;
+        // Whole level for sorting and filtering; 0 when undecided or free text.
         [SerializeField] private int level;
+        [SerializeField] private string levelText;
         [SerializeField] private string author;
         [SerializeField] private string extraName;
         [SerializeField] private Sprite jacket;
@@ -19,6 +21,9 @@ namespace REmind.Gameplay.Demo
 
         public string DifficultyId => difficultyId;
         public int Level => level;
+        /// <summary>The level as shown to the player. Empty when not decided.</summary>
+        public string LevelText => !string.IsNullOrEmpty(levelText) ? levelText
+            : level > 0 ? level.ToString() : string.Empty;
         public string Author => author;
         public string DisplayName => difficultyId == "extra" ? extraName : difficultyId?.ToUpperInvariant();
         public Sprite Jacket => jacket;
@@ -31,13 +36,13 @@ namespace REmind.Gameplay.Demo
     public sealed class MusicCatalogEntry
     {
         [SerializeField] private string musicId;
-        [SerializeField] private TextAsset songData;
+        [SerializeField] private SongDataAsset songData;
         [SerializeField] private Sprite jacket;
         [SerializeField] private AudioClip audioClip;
         [SerializeField] private MusicDifficultyEntry[] difficulties = Array.Empty<MusicDifficultyEntry>();
 
         public string MusicId => musicId;
-        public TextAsset SongData => songData;
+        public SongDataAsset SongData => songData;
         public Sprite Jacket => jacket;
         public AudioClip AudioClip => audioClip;
         public IReadOnlyList<MusicDifficultyEntry> Difficulties =>
@@ -74,7 +79,7 @@ namespace REmind.Gameplay.Demo
         }
     }
 
-    /// <summary>Build-safe references generated from Assets/Data/Music/*/data.json.</summary>
+    /// <summary>Build-safe references generated from the SongData asset in each Assets/Data/Music folder.</summary>
     public sealed class MusicCatalog : ScriptableObject
     {
         [SerializeField] private MusicCatalogEntry[] songs = Array.Empty<MusicCatalogEntry>();

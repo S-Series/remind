@@ -34,8 +34,8 @@ namespace REmind.Gameplay.Tests
 
         private static IReadOnlyList<RecordChartSource> Charts() => new[]
         {
-            new RecordChartSource("easy", "EASY", 3),
-            new RecordChartSource("hard", "HARD", 9)
+            new RecordChartSource("easy", "EASY", "3.0"),
+            new RecordChartSource("hard", "HARD", "9.0")
         };
 
         [Test]
@@ -84,7 +84,7 @@ namespace REmind.Gameplay.Tests
                 ReMindRecordsController records = UnityEngine.Object.Instantiate(
                     AssetDatabase.LoadAssetAtPath<ReMindRecordsController>(
                         "Assets/Prefabs/UI/ReMindRecords.prefab"), root.transform);
-                var chart = new ChartRecordRow(new RecordChartSource("hard", "HARD", 9),
+                var chart = new ChartRecordRow(new RecordChartSource("hard", "HARD", "9.0"),
                     false, default);
                 records.Present(new List<SongRecord>
                 {

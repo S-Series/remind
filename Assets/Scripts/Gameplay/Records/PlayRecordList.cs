@@ -9,9 +9,10 @@ namespace REmind.Gameplay.Records
     {
         public string DifficultyId { get; }
         public string DisplayName { get; }
-        public int Level { get; }
+        /// <summary>The level as shown to the player.</summary>
+        public string Level { get; }
 
-        public RecordChartSource(string difficultyId, string displayName, int level)
+        public RecordChartSource(string difficultyId, string displayName, string level)
         {
             DifficultyId = difficultyId;
             DisplayName = displayName;

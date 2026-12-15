@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Newtonsoft.Json.Linq;
 using REmind.Charting;
+using REmind.Gameplay.Demo;
 using UnityEditor;
 using UnityEngine;
 
@@ -85,7 +85,7 @@ public sealed class MusicFolderCreator : EditorWindow
                 settings.UnlockHint = EditorGUILayout.TextField("Unlock hint", settings.UnlockHint);
             settings.RequiresPurchase = EditorGUILayout.Toggle("Requires purchase", settings.RequiresPurchase);
         }
-        EditorGUILayout.HelpBox("Creates a draft. Add any missing music or jacket before changing its status to test.", MessageType.Info);
+        EditorGUILayout.HelpBox("Creates a draft song asset. Set any missing music or jacket on it before changing Metadata Status to test.", MessageType.Info);
         EditorGUILayout.EndScrollView();
 
         if (!string.IsNullOrEmpty(error)) EditorGUILayout.HelpBox(error, MessageType.Error);
@@ -126,16 +126,12 @@ public sealed class MusicFolderCreator : EditorWindow
         if (File.Exists(destination) || Directory.Exists(destination) ||
             File.Exists(destination + ".meta") || Directory.Exists(destination + ".meta"))
             throw new IOException("Music folder already exists: " + assetPath);
-        foreach (string folder in Directory.EnumerateDirectories(musicDirectory))
+        foreach (string guid in AssetDatabase.FindAssets("t:SongDataAsset", new[] { MusicRoot }))
         {
-            string dataPath = Path.Combine(folder, "data.json");
-            if (!File.Exists(dataPath)) continue;
-            JObject existing;
-            try { existing = JObject.Parse(File.ReadAllText(dataPath)); }
-            catch (Newtonsoft.Json.JsonReaderException) { continue; }
-            if (existing["musicId"]?.Type == JTokenType.String &&
-                string.Equals((string)existing["musicId"], musicId, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Music ID already exists in " + Path.GetFileName(folder) + "/data.json.");
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var existing = AssetDatabase.LoadAssetAtPath<SongDataAsset>(path);
+            if (existing && string.Equals(existing.MusicId, musicId, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Music ID already exists in " + path + ".");
         }
 
         var files = new Dictionary<string, string>();
@@ -161,27 +157,24 @@ public sealed class MusicFolderCreator : EditorWindow
         if (audioSource != null && audioExtension != ".wav" && audioExtension != ".mp3" &&
             audioExtension != ".ogg" && audioExtension != ".aif" && audioExtension != ".aiff")
             throw new FormatException("Music must be a WAV, MP3, OGG, AIF or AIFF source file.");
-        string audioName = audioSource == null ? SongContentCodec.DefaultAudioFile : "audio" + audioExtension;
-        string jacketName = jacketSource == null ? SongContentCodec.DefaultJacketFile : "art" + Path.GetExtension(jacketSource).ToLowerInvariant();
-        JObject data = ReadTemplate();
-        data["date"] = values.Date;
-        data["metadataStatus"] = "draft";
-        data["musicId"] = musicId;
-        data["title"] = values.Title;
-        data["artist"] = values.Artist;
-        data["audioFile"] = audioName;
-        data["jacketFile"] = jacketName;
-        data["jacketIllustrator"] = values.JacketIllustrator;
-        data["songSeason"] = values.Season;
-        data["musicVolumeMultiplier"] = values.Volume;
-        data["previewStartMs"] = values.PreviewStartMs;
-        data["previewDurationMs"] = values.PreviewDurationMs;
-        data["hiddenType"] = values.HiddenType.ToString();
-        data["unlockHint"] = values.HiddenType == SongHiddenType.Puzzle ? values.UnlockHint : string.Empty;
-        data["requiresPurchase"] = values.RequiresPurchase;
-        string json = data.ToString();
-        SongContentCodec.Parse(json);
-        files.Add("data.json", json + Environment.NewLine);
+        string audioName = audioSource == null ? null : "audio" + audioExtension;
+        string jacketName = jacketSource == null ? null : "art" + Path.GetExtension(jacketSource).ToLowerInvariant();
+        SongContent song = SongContentCodec.Create(new SongContentDraft
+        {
+            MusicId = musicId,
+            MetadataStatus = "draft",
+            SongSeason = values.Season,
+            Title = values.Title,
+            Artist = values.Artist,
+            MusicVolumeMultiplier = values.Volume,
+            JacketIllustrator = values.JacketIllustrator,
+            PreviewStartMs = values.PreviewStartMs,
+            PreviewDurationMs = values.PreviewDurationMs,
+            HiddenType = values.HiddenType,
+            UnlockHint = values.HiddenType == SongHiddenType.Puzzle ? values.UnlockHint : string.Empty,
+            RequiresPurchase = values.RequiresPurchase
+        });
+        string songDataName = musicId + ".asset";
 
         string staging = Path.Combine(project, "Temp", "REmindMusicFolder-" + Guid.NewGuid().ToString("N"));
         bool published = false;
@@ -195,10 +188,13 @@ public sealed class MusicFolderCreator : EditorWindow
             Directory.Move(staging, destination);
             published = true;
             AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceSynchronousImport);
-            if (!AssetDatabase.IsValidFolder(assetPath) || !AssetDatabase.LoadAssetAtPath<TextAsset>(assetPath + "/data.json"))
+            if (!AssetDatabase.IsValidFolder(assetPath))
                 throw new IOException("Unity could not import the new music folder.");
-            if (audioSource != null && !AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath + "/" + audioName))
+            AudioClip audioClip = audioSource == null ? null
+                : AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath + "/" + audioName);
+            if (audioSource != null && !audioClip)
                 throw new IOException("Unity could not import the copied music.");
+            Sprite jacketSprite = null;
             if (jacketSource != null)
             {
                 string jacketPath = assetPath + "/" + jacketName;
@@ -207,9 +203,14 @@ public sealed class MusicFolderCreator : EditorWindow
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
                 importer.SaveAndReimport();
-                if (!AssetDatabase.LoadAssetAtPath<Sprite>(jacketPath))
+                jacketSprite = AssetDatabase.LoadAssetAtPath<Sprite>(jacketPath);
+                if (!jacketSprite)
                     throw new IOException("Unity could not import the copied jacket as a Sprite.");
             }
+            var songData = ScriptableObject.CreateInstance<SongDataAsset>();
+            songData.Apply(song, audioClip, jacketSprite, values.Date);
+            AssetDatabase.CreateAsset(songData, assetPath + "/" + songDataName);
+            AssetDatabase.SaveAssets();
             return assetPath;
         }
         catch
@@ -217,6 +218,7 @@ public sealed class MusicFolderCreator : EditorWindow
             if (published)
             {
                 foreach (string name in files.Keys) DeleteCreatedFile(destination, name);
+                DeleteCreatedFile(destination, songDataName);
                 if (audioSource != null) DeleteCreatedFile(destination, audioName);
                 if (jacketSource != null) DeleteCreatedFile(destination, jacketName);
                 if (Directory.GetFileSystemEntries(destination).Length == 0)
@@ -266,9 +268,6 @@ public sealed class MusicFolderCreator : EditorWindow
                 (upper.StartsWith("COM", StringComparison.Ordinal) || upper.StartsWith("LPT", StringComparison.Ordinal)));
     }
 
-    private static JObject ReadTemplate() => JObject.Parse(File.ReadAllText(
-        Path.Combine(Application.dataPath, "Editor/MusicDataTemplate.json")));
-
     [Serializable]
     internal sealed class FolderSettings
     {
@@ -288,19 +287,11 @@ public sealed class MusicFolderCreator : EditorWindow
 
         public FolderSettings()
         {
-            SongContent defaults = SongContentCodec.Parse(ReadTemplate().ToString());
-            MusicId = defaults.MusicId;
-            Title = defaults.Title;
-            Artist = defaults.Artist;
+            MusicId = Title = Artist = "default";
             Date = DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture);
-            Season = defaults.SongSeason;
-            JacketIllustrator = defaults.JacketIllustrator;
-            Volume = defaults.MusicVolumeMultiplier;
-            PreviewStartMs = defaults.PreviewStartMs;
-            PreviewDurationMs = defaults.PreviewDurationMs;
-            HiddenType = defaults.HiddenType;
-            UnlockHint = defaults.UnlockHint;
-            RequiresPurchase = defaults.RequiresPurchase;
+            JacketIllustrator = UnlockHint = string.Empty;
+            Volume = 1d;
+            PreviewDurationMs = 5000d;
             for (int i = 0; i < Selected.Length; i++)
                 Selected[i] = SongChartFiles.GetDifficultyId(i) == "hard";
         }

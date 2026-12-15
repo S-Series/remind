@@ -22,11 +22,11 @@ public static class PlayableGameSceneBuilder
             "Assets/Data/Music/i/rmp/Hard.rmp.json");
         if (!chart) throw new InvalidOperationException(
             "Export the playable sample package first.");
-        var songAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(
-            "Assets/Data/Music/i/data.json");
+        var songAsset = AssetDatabase.LoadAssetAtPath<SongDataAsset>(
+            "Assets/Data/Music/i/i.asset");
         if (!songAsset) throw new InvalidOperationException(
-            "I song data.json is missing.");
-        SongContent song = SongContentCodec.Parse(songAsset.text);
+            "I song data asset is missing.");
+        SongContent song = songAsset.ToContent();
 
         // Rebind the authored Game scene. Recreating it from DemoPlay would
         // discard the menu objects and Inspector connections in its hierarchy.
