@@ -8,6 +8,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Profile;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>Turns song folders into build-safe Unity references for Music Select.</summary>
 public static class MusicCatalogBuilder
@@ -188,6 +189,7 @@ public sealed class MusicCatalogAssetPostprocessor : AssetPostprocessor
             {
                 Debug.LogException(exception);
                 // The catalog keeps pointing at the previous rmp files, so say so
+        MusicCatalogPlayGuard.Clear();
                 // instead of leaving only a stack trace.
                 Debug.LogError("Music catalog rebuild FAILED: " + exception.Message +
                     "\nMusicCatalog.asset and rmp/*.rmp.json are out of date, so the " +
@@ -227,5 +229,48 @@ public sealed class MusicCatalogBuildPreprocessor : IPreprocessBuildWithReport
                 "Music catalog rebuild failed, so the Game build was stopped: " +
                 exception.Message);
         }
+    }
+}
+                MusicCatalogPlayGuard.RecordFailure(exception.Message);
+
+/// <summary>Stops Play from silently using charts left over from a failed rebuild.</summary>
+[InitializeOnLoad]
+public static class MusicCatalogPlayGuard
+{
+    // SessionState survives script reloads but not an editor restart.
+    private const string FailureKey = "REmind.MusicCatalog.RebuildFailure";
+
+    static MusicCatalogPlayGuard()
+    {
+        EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+        EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+    }
+
+    public static void RecordFailure(string message) =>
+        SessionState.SetString(FailureKey,
+            string.IsNullOrEmpty(message) ? "Unknown error" : message);
+
+    public static void Clear() => SessionState.EraseString(FailureKey);
+
+    private static void OnPlayModeStateChanged(PlayModeStateChange change)
+    {
+        if (change != PlayModeStateChange.ExitingEditMode) return;
+        string failure = SessionState.GetString(FailureKey, string.Empty);
+        if (string.IsNullOrEmpty(failure)) return;
+        // These scenes play the chart being edited, not the catalog.
+        string scene = SceneManager.GetActiveScene().name;
+        if (scene == "ChartMaker" || scene == "TestPlay") return;
+
+        Debug.LogError("Music catalog is OUT OF DATE: the last rebuild failed (" +
+            failure + "). Play uses the previous charts until " +
+            "REmind/Music/Rebuild Catalog succeeds.");
+        // Nobody can answer a dialog in batch mode, so only the error is left.
+        if (Application.isBatchMode) return;
+        if (EditorUtility.DisplayDialog("Music catalog is out of date",
+                "The last catalog rebuild failed:\n" + failure +
+                "\n\nPlay would use the previous charts, not the ones on disk. " +
+                "Fix the error and run REmind/Music/Rebuild Catalog.",
+                "Cancel Play", "Play anyway"))
+            EditorApplication.isPlaying = false;
     }
 }
