@@ -228,11 +228,8 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(50, entry.WorldUnlock);
             Assert.AreEqual(50, entry.RegularCurrency);
             Assert.AreEqual(50, entry.HiddenUnlock);
-            // Temporary (2026-12-14): non uses the Storm rule asset until a Storm
-            // character exists. Then point non back at DefaultGameRuleConfig and
-            // expect the Normal gauge starting at 0 again.
-            Assert.AreEqual(HealthGaugeType.Storm, entry.GaugeRule.GaugeType);
-            Assert.AreEqual(100, entry.GaugeRule.InitialHealth);
+            Assert.AreEqual(HealthGaugeType.Normal, entry.GaugeRule.GaugeType);
+            Assert.AreEqual(0, entry.GaugeRule.InitialHealth);
             Assert.AreEqual(100, entry.GaugeRule.MaxHealth);
 
             Assert.IsTrue(catalog.TryResolve("non",

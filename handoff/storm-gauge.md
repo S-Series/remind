@@ -2,7 +2,7 @@
 owner: claude
 status: review
 branch: main
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # 폭풍 게이지 (HealthGaugeType.Storm)
@@ -21,6 +21,8 @@ updated: 2026-12-14
 - 2026-12-10 마스터 지시: 감소·증감 수치를 모두 10%로 낮춤 (초당 감소 0.15, P+ 0.25, P 0.2, Great 0.1, Miss -0.9, 저체력 Miss -0.5). 관성 값(반감기 800ms, k 0.5, 상한 x3)과 기준값(시작 100, 저체력 35, 노트 1000, 120초)은 그대로. 코드 기본값과 `DefaultGameRuleConfig.asset`에 반영, Unity 미실행.
 - 2026-12-14 마스터 결정: 원래 값의 50%로 확정 (초당 감소 0.75, P+ +1.25, P +1, Great +0.5, Miss -4.5, 체력 35 이하 Miss -2.5). 기준 길이에서 시간 감소 총량은 90이다. 실패까지의 Miss 횟수는 입력 간격·틱·회복에 따라 달라진다.
 - 2026-12-14: 전용 에셋 `StormGameRuleConfig.asset`(시작 100)을 만들고 `DefaultGameRuleConfig.asset`은 Normal로 되돌림. 그동안 Default가 Storm + 시작 0이라 폭풍이 0에서 시작했다. 폭풍 캐릭터가 생기기 전까지 임시로 `non.asset`의 gaugeRule이 Storm 에셋을 가리킨다(제거 조건: 폭풍 캐릭터를 고를 수 있게 되면 non을 Default로 되돌린다).
+
+- 2026-12-15 마스터 결정: `non`은 Normal 게이지. `non.asset`의 gaugeRule을 `DefaultGameRuleConfig.asset`으로 되돌리고 `CharacterAbilityStatsTests`의 기대값도 Normal 시작 0으로 복구했다. `StormGameRuleConfig.asset`은 폭풍 캐릭터용으로 남겼다. **폭풍 캐릭터가 생기기 전까지 Game에서 폭풍 게이지와 폭풍 게이지 바는 나오지 않는다.**
 
 ## Done
 

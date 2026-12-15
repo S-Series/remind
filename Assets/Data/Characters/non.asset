@@ -24,7 +24,7 @@ MonoBehaviour:
     y: 0.60
     width: 0.20
     height: 0.31
-  gaugeRule: {fileID: 11400000, guid: 8b953c2cca574ddea3118c887e1d465e, type: 2}
+  gaugeRule: {fileID: 11400000, guid: f8ac394c9c037289470c6e953c51d9fa, type: 2}
   worldUnlock: 50
   regularCurrency: 50
   hiddenUnlock: 50

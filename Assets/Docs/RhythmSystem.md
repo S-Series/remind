@@ -262,7 +262,7 @@ Long Scratch의 성공한 시작·유지·종료는 모두 Perfect+다. 놓친 �
 
 판정 등급이 게이지에 주는 값은 `GameRuleConfig`(기본 에셋
 `Assets/Settings/Gameplay/Rules/DefaultGameRuleConfig.asset`, 캐릭터 `gaugeRule`이 덮어씀)가 원본이다.
-2026-12-14 기준으로 기본 에셋은 Normal, `non`의 임시 지정은 `StormGameRuleConfig.asset`이다.
+2026-12-15 기준으로 기본 에셋은 Normal이고 `non`도 기본 에셋을 쓴다. `StormGameRuleConfig.asset`은 폭풍 캐릭터용으로 남아 있고 아직 쓰는 캐릭터가 없다.
 아래 보정용 노트 수는 6.1절의 가중치 합을 반올림한 값이다.
 
 - **Normal:** 판정별 증감에 `기준 노트 수 / 채보 노트 수`를 곱한다. 기본 에셋의 기준 노트 수는 200이다
