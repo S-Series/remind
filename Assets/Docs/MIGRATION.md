@@ -365,7 +365,7 @@ Game 빌드의 첫 씬은 `Bootstrap`이다. 씬 전용 `BootstrapLoadingControl
 Bootstrap→Home을 포함한 Game 씬 이동은 AppRoot 자식의
 `SceneTransitionController`를 통한다. 전환 연출(Crystal 오버레이, 흰 화면, 어두운
 덮개, 옛 `MusicSelected` Animator)은 2026-12-15에 모두 지웠다. 씬은 준비되는 대로
-바로 바뀐다. 씬 로드는 Game 전용이며 판정·재생 세션은 Game 씬에 남는다.
+바로 바뀐다. 곡 선택→Game에는 같은 날 곡 진입 창(`SongIntroOverlay`)을 새로 넣었다. 씬 로드는 Game 전용이며 판정·재생 세션은 Game 씬에 남는다.
 
 현재 존재하는 코드의 폴더명이나 클래스명만으로 장기 Source of Truth를 판단하지 않는다.
 

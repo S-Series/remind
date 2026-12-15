@@ -232,8 +232,11 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   `DontDestroyOnLoad`로 유지하며 Home을 연다. 이 루트는 곡/난이도 선택처럼
   씬 사이의 선택·결과 요약과 로컬 플레이어 기록 저장소를 소유한다. 그 자식의
   `SceneTransitionController`는 Bootstrap→Home을 포함한 Game의 씬 이동을 맡는다.
-  전환 연출은 없다(2026-12-15 제거). 씬을 비동기로 불러와 준비되면 바로 바꾸고,
-  그동안 `IsTransitioning`으로 입력만 막는다. `GameManager`, 채보·판정·Effect·오디오
+  일반 이동에는 전환 연출이 없다(2026-12-15 제거). 씬을 비동기로 불러와 준비되면 바로 바꾸고,
+  그동안 `IsTransitioning`으로 입력만 막는다. 곡 선택→Game만 곡 진입 창(`SongIntroOverlay`,
+  AppRoot 자식)이 덮는다. 순서는 In → 덮인 뒤 로드 → Game이 `AppRoot.MarkSceneReady()`로
+  준비를 알리고 최소 표시 시간이 지나면 Out → Out이 끝나야 `IsTransitioning`이 풀려 곡이 시작한다.
+  순서 규칙은 순수 C# `CoverSequence`에 있다. `GameManager`, 채보·판정·Effect·오디오
   세션은 계속 Game 씬이 소유하고 씬 종료 시 정리한다.
   Bootstrap의 씬 전용 Canvas는 로고·문구·장식과 진행 표시를 보여준다.
   `BootstrapLoadingController`가 표시 시간을 마친 뒤 새 키·클릭·터치·게임패드
