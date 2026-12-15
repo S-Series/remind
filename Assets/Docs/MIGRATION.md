@@ -261,7 +261,9 @@ Tap/Air/Floor의 선택·해제, override 범위, alpha 복원과 공유 재질 
 Maker의 Floor/Floor Long 메뉴를 중앙 배치로 연결했고 `.rd` v2 `centerNotes`에
 `holdStart`/`holdEnd` 쌍을 저장한다. 순서 오류·미완성 쌍·단타와 롱 Start의 같은 위치는
 codec/adapter에서 거부하며 공용 컴파일러도 같은 Start timestamp 충돌을 거부한다.
-롱 도중/End의 단타는 허용한다. Runtime v2는 Kind `7`, Lane `10`, 기존 Start/End 두 점을 쓰며
+롱 도중/End의 단타는 허용한다. 규칙 자체는 그대로지만 ChartMaker 저장은 2026-12-15부터
+거부하는 대신 걸린 요소만 빼고 저장한다(`ChartSaveSanitizer`, 아래 Runtime 규칙과 무관).
+Runtime v2는 Kind `7`, Lane `10`, 기존 Start/End 두 점을 쓰며
 새 DTO 필드는 없다. 세부 계약은 [ChartFormat.md](ChartFormat.md) 18.3절과 20절을 따른다.
 
 판정은 공용 세션에 추가했다. 새 Start Down 뒤 좌/우 Shift와 ON인 Space 중 하나라도

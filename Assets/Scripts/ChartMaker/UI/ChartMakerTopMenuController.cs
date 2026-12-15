@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -60,6 +61,8 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
     private VisualElement playbackMenuPopup;
     private VisualElement unsavedChangesOverlay;
     private Label unsavedChangesMessage;
+    private VisualElement saveNoticeOverlay;
+    private Label saveNoticeList;
     private Label documentStatusLabel;
     private PendingFileAction pendingFileAction;
     private TopMenuType openMenu;
@@ -832,6 +835,14 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
             return;
         }
 
+        if (chartToFile && chartToFile.LastSaveNotices.Count > 0)
+        {
+            // The save left parts out. Stop here so the list can be read, and
+            // undone, before the chart is replaced or the app closes.
+            CancelPendingAction();
+            return;
+        }
+
         PendingFileAction action = pendingFileAction;
         CancelPendingAction();
         ExecuteFileAction(action);
@@ -929,9 +940,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
             return false;
         }
 
-        SetStatus($"Saved: {Path.GetFileName(chartToFile.CurrentFilePath)}",
-            false);
-        Debug.Log($"Chart saved: {chartToFile.CurrentFilePath}", this);
+        ReportSaved();
         return true;
     }
 
@@ -969,9 +978,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
             return false;
         }
 
-        SetStatus($"Saved: {Path.GetFileName(chartToFile.CurrentFilePath)}",
-            false);
-        Debug.Log($"Chart saved: {chartToFile.CurrentFilePath}", this);
+        ReportSaved();
         return true;
     }
 
@@ -1006,6 +1013,74 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         {
             selectionController?.ClearSelection();
         }
+    }
+
+    private void ReportSaved()
+    {
+        string fileName = Path.GetFileName(chartToFile.CurrentFilePath);
+        IReadOnlyList<string> notices = chartToFile.LastSaveNotices;
+        Debug.Log($"Chart saved: {chartToFile.CurrentFilePath}", this);
+
+        if (notices.Count == 0)
+        {
+            SetStatus($"Saved: {fileName}", false);
+            return;
+        }
+
+        SetStatus($"Saved with {notices.Count} change(s): {fileName}", true);
+        ShowSaveNotices(notices);
+    }
+
+    /// <summary>Lists what a save changed or left out, so nothing disappears silently.</summary>
+    private void ShowSaveNotices(IReadOnlyList<string> notices)
+    {
+        if (unsavedChangesOverlay == null || unsavedChangesOverlay.parent == null)
+        {
+            return;
+        }
+
+        // The document can rebuild its tree; a dialog left on the old one is stale.
+        if (saveNoticeOverlay == null ||
+            saveNoticeOverlay.parent != unsavedChangesOverlay.parent)
+        {
+            saveNoticeOverlay = new VisualElement { name = "save-notice-overlay" };
+            saveNoticeOverlay.AddToClassList("modal-overlay");
+            var dialog = new VisualElement();
+            dialog.AddToClassList("modal-dialog");
+            dialog.style.width = 620;
+            var title = new Label("Saved with changes");
+            title.AddToClassList("modal-title");
+            var intro = new Label(
+                "These parts broke a save rule, so they were changed or left out " +
+                "of the file and of the chart. Undo brings them back. The previous " +
+                "version of the file, if there was one, is kept as .rd.bak.");
+            intro.AddToClassList("modal-message");
+            var scroll = new ScrollView { name = "save-notice-scroll" };
+            scroll.style.maxHeight = 320;
+            saveNoticeList = new Label { name = "save-notice-list" };
+            saveNoticeList.AddToClassList("modal-message");
+            scroll.Add(saveNoticeList);
+            var actions = new VisualElement();
+            actions.AddToClassList("modal-actions");
+            var close = new Button(() =>
+                saveNoticeOverlay.style.display = DisplayStyle.None)
+            {
+                name = "save-notice-close-button",
+                text = "OK"
+            };
+            close.AddToClassList("modal-button");
+            close.AddToClassList("primary-button");
+            actions.Add(close);
+            dialog.Add(title);
+            dialog.Add(intro);
+            dialog.Add(scroll);
+            dialog.Add(actions);
+            saveNoticeOverlay.Add(dialog);
+            unsavedChangesOverlay.parent.Add(saveNoticeOverlay);
+        }
+
+        saveNoticeList.text = string.Join("\n", notices);
+        saveNoticeOverlay.style.display = DisplayStyle.Flex;
     }
 
     private void SetStatus(string message, bool isError)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -20,6 +21,7 @@ public sealed class ChartToFile : MonoBehaviour
     private string savedChartText = string.Empty;
     private string jacketFile;
     private bool recoveredStateRequiresSave;
+    private string[] lastSaveNotices = Array.Empty<string>();
 
     public string CurrentFilePath => currentFilePath;
     public bool HasSavePath => !string.IsNullOrWhiteSpace(currentFilePath);
@@ -43,6 +45,12 @@ public sealed class ChartToFile : MonoBehaviour
             }
         }
     }
+
+    /// <summary>
+    /// What the last successful save changed or left out because it broke a
+    /// save rule. Empty when the chart was written as it was.
+    /// </summary>
+    public IReadOnlyList<string> LastSaveNotices => lastSaveNotices;
 
     public event Action<string> ChartSaved;
 
@@ -113,6 +121,7 @@ public sealed class ChartToFile : MonoBehaviour
     public void SaveToPath(string filePath)
     {
         ResolveChartCore();
+        lastSaveNotices = Array.Empty<string>();
 
         if (chartCore && chartCore.IsTestPlaying)
         {
@@ -147,11 +156,6 @@ public sealed class ChartToFile : MonoBehaviour
         ChartLongNoteSaveNormalizationPlan normalizationPlan =
             ChartLongNoteSaveNormalizer.CreatePlan(
                 ChartManager.ChartHolders);
-        ChartEditHistory.ChartEditTransaction editTransaction =
-            normalizationPlan.HasChanges
-                ? ChartEditHistory.BeginChange(
-                    normalizationPlan.AffectedPositions)
-                : default;
         if (!chartCore) throw new InvalidOperationException("ChartCore is required for saving.");
         bool isSongChart = SongContentFileStore.FindDataPath(fullPath) != null;
         string difficultyId = REmind.Charting.SongChartFiles.GetDifficultyIdFromFileName(
@@ -166,13 +170,34 @@ public sealed class ChartToFile : MonoBehaviour
             ChartEffectDocumentState.GimmickId, Guid.NewGuid().ToString("N"),
             ChartEffectDocumentState.Level, ChartEffectDocumentState.Author,
             difficultyId == "extra" ? ChartEffectDocumentState.ExtraName : string.Empty);
-        string chartText = ChartFileCodec.Serialize(ChartManager.ChartHolders,
+        // Elements that break a save rule are left out of the file instead of
+        // blocking the save. The edited chart only changes once the file is written.
+        ChartSaveSanitizePlan sanitizePlan = ChartSaveSanitizer.TryCreatePlan(
+            ChartManager.ChartHolders, candidate =>
+            {
+                try
+                {
+                    ChartFileCodec.Parse(ChartFileCodec.Serialize(candidate,
+                        chartCore.Bpm, chartCore.StartCorrectionMs, metadata, jacketFile));
+                    return null;
+                }
+                catch (Exception exception) { return exception.Message; }
+            });
+        var changedPositions = new List<int>(normalizationPlan.AffectedPositions);
+        if (sanitizePlan != null) changedPositions.AddRange(sanitizePlan.AffectedPositions);
+        ChartEditHistory.ChartEditTransaction editTransaction =
+            changedPositions.Count > 0
+                ? ChartEditHistory.BeginChange(changedPositions.ToArray())
+                : default;
+        string chartText = ChartFileCodec.Serialize(
+            sanitizePlan != null ? sanitizePlan.Holders : ChartManager.ChartHolders,
             chartCore.Bpm, chartCore.StartCorrectionMs, metadata, jacketFile);
         SongContentFileStore.ValidateChart(fullPath, ChartFileCodec.Parse(chartText));
         ChartEffectFileStore.Save(fullPath, chartText);
         ChartEffectDocumentState.Restore(metadata);
-        ApplySaveNormalization(
+        ApplySaveChanges(
             normalizationPlan,
+            sanitizePlan,
             editTransaction);
 
         currentFilePath = fullPath;
@@ -321,16 +346,40 @@ public sealed class ChartToFile : MonoBehaviour
         }
     }
 
-    private void ApplySaveNormalization(
+    private void ApplySaveChanges(
         ChartLongNoteSaveNormalizationPlan plan,
+        ChartSaveSanitizePlan sanitizePlan,
         ChartEditHistory.ChartEditTransaction editTransaction)
     {
-        if (plan == null || !plan.HasChanges)
+        bool normalized = plan != null && plan.HasChanges;
+        if (!normalized && sanitizePlan == null)
         {
             return;
         }
 
-        plan.Apply();
+        var notices = new List<string>();
+        if (normalized)
+        {
+            plan.Apply();
+            foreach (int position in plan.AffectedPositions)
+            {
+                notices.Add(
+                    $"Measure {position / ChartHolder.PositionUnitsPerMeasure}, " +
+                    $"pos {position % ChartHolder.PositionUnitsPerMeasure}: " +
+                    "unfinished Long Note changed to a single note.");
+            }
+        }
+
+        if (sanitizePlan != null)
+        {
+            sanitizePlan.ApplyToLiveChart();
+            foreach (ChartSaveRemovedItem item in sanitizePlan.Removed)
+            {
+                notices.Add(item.ToString());
+            }
+        }
+
+        lastSaveNotices = notices.ToArray();
         ChartEditHistory.CommitChange(editTransaction);
 
         if (placementController)
@@ -344,10 +393,7 @@ public sealed class ChartToFile : MonoBehaviour
         }
 
         Debug.LogWarning(
-            $"Save normalized unfinished Long Notes: " +
-            $"Long Tap {plan.ConvertedLongTapCount}, " +
-            $"Long Scratch points " +
-            $"{plan.ConvertedLongScratchPointCount}.",
+            "Save changed the chart:\n" + string.Join("\n", notices),
             this);
     }
 
