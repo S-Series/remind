@@ -40,7 +40,13 @@ namespace REmind.Common.UI
 
         public void BindController(MenuNavigationController value) =>
             controller = value;
-        public bool HasCancelAction => onCancel.GetPersistentEventCount() > 0;
+        private Action cancelAction;
+
+        public bool HasCancelAction => cancelAction != null ||
+            onCancel.GetPersistentEventCount() > 0;
+
+        /// <summary>Esc handler for scopes wired in code. Runs before the serialized onCancel.</summary>
+        public void SetCancelAction(Action handler) => cancelAction = handler;
         public NavigationNode FirstAvailableNode
         {
             get
@@ -104,7 +110,11 @@ namespace REmind.Common.UI
             if (active) RebuildNavigation();
         }
 
-        public void InvokeCancel() => onCancel.Invoke();
+        public void InvokeCancel()
+        {
+            cancelAction?.Invoke();
+            onCancel.Invoke();
+        }
 
         private Selectable Resolve(NavigationNode source, int rowStep,
             int columnStep, NavigationNode explicitNode)

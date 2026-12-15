@@ -37,6 +37,8 @@ namespace REmind.Common.UI
 
         private void Awake()
         {
+            // Null when the node was added in code instead of authored in a scene.
+            selectionGraphics ??= System.Array.Empty<Graphic>();
             normalColors = new Color[selectionGraphics.Length];
             for (int i = 0; i < selectionGraphics.Length; i++)
                 if (selectionGraphics[i]) normalColors[i] = selectionGraphics[i].color;
