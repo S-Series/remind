@@ -234,6 +234,8 @@ namespace REmind.Gameplay
             "<Keyboard>/numpadEnter", "<Keyboard>/upArrow",
             "<Keyboard>/downArrow", "<Keyboard>/leftArrow",
             "<Keyboard>/rightArrow",
+            // Quick restart is held during play, so it can never be a lane.
+            "<Keyboard>/f5",
         };
 
         public static bool IsReservedBinding(string path)
@@ -257,7 +259,7 @@ namespace REmind.Gameplay
                     nameof(path));
             if (IsReservedBinding(path))
                 throw new ArgumentException(
-                    "That key is reserved for menus (Tab, Enter, arrow keys).",
+                    "That key is reserved for menus (Tab, Enter, arrow keys, F5).",
                     nameof(path));
             if (document.spaceTapEnabled && IsSpaceBinding(path))
                 throw new ArgumentException("Space is reserved for Central Tap. Disable Space Tap first.",

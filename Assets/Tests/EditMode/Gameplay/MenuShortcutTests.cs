@@ -48,16 +48,45 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
-        public void Keys_EveryActionIsBoundExceptUndecidedSlots()
+        public void Keys_EveryActionIsBound()
         {
             foreach (MenuAction action in Enum.GetValues(typeof(MenuAction)))
-            {
-                int count = MenuKeys.For(action).Count;
-                if (action == MenuAction.QuickRestart)
-                    Assert.AreEqual(0, count, "The quick restart key is not decided.");
-                else
-                    Assert.Greater(count, 0, action + " has no key.");
-            }
+                Assert.Greater(MenuKeys.For(action).Count, 0, action + " has no key.");
+        }
+
+        [Test]
+        public void QuickRestart_IsF5HeldHalfASecondAndNeverALaneKey()
+        {
+            Assert.AreEqual(0.5f, MenuKeys.QuickRestartHoldSeconds);
+            Assert.IsTrue(MenuKeys.UsesBinding(MenuAction.QuickRestart, "<Keyboard>/f5"));
+            Assert.IsFalse(MenuKeys.UsesBinding(MenuAction.QuickRestart, "<Keyboard>/z"));
+            Assert.IsTrue(REmind.Gameplay.GameSettings.IsReservedBinding("<Keyboard>/f5"));
+        }
+
+        [Test]
+        public void HoldTrigger_FiresOnceAndNeedsANewPress()
+        {
+            var hold = new HoldTrigger(0.5f);
+            Assert.IsFalse(hold.Tick(true, 0.3f));
+            Assert.AreEqual(0.6f, hold.Progress, 0.001f);
+            Assert.IsFalse(hold.Tick(false, 0.1f), "Releasing early cancels.");
+            Assert.AreEqual(0f, hold.Progress);
+            Assert.IsFalse(hold.Tick(true, 0.3f));
+            Assert.IsTrue(hold.Tick(true, 0.3f));
+            Assert.IsFalse(hold.Tick(true, 5f), "Staying down must not fire again.");
+            hold.Tick(false, 0f);
+            Assert.IsTrue(hold.Tick(true, 0.5f));
+        }
+
+        [Test]
+        public void HoldTrigger_CancelIgnoresTheKeyUntilReleased()
+        {
+            var hold = new HoldTrigger(0.5f);
+            hold.Tick(true, 0.4f);
+            hold.Cancel();
+            Assert.IsFalse(hold.Tick(true, 1f));
+            hold.Tick(false, 0f);
+            Assert.IsTrue(hold.Tick(true, 0.5f));
         }
     }
 }

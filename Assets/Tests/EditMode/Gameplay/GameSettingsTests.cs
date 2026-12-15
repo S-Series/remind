@@ -87,7 +87,7 @@ namespace REmind.Gameplay.Tests
             Assert.Throws<ArgumentException>(() =>
                 settings.SetLaneBinding(0, "<Keyboard>/F10"));
             foreach (string reserved in new[] { "tab", "enter", "numpadEnter",
-                         "upArrow", "downArrow", "leftArrow", "rightArrow" })
+                         "upArrow", "downArrow", "leftArrow", "rightArrow", "f5" })
                 Assert.Throws<ArgumentException>(() =>
                     settings.SetLaneBinding(0, "<Keyboard>/" + reserved),
                     reserved);

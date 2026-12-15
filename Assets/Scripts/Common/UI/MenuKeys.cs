@@ -25,7 +25,7 @@ namespace REmind.Common.UI
         Left,
         Right,
         Pause,
-        // Slot only: the key and hold time are not decided yet, so no key is bound.
+        // Held, not pressed: see MenuKeys.QuickRestartHoldSeconds.
         QuickRestart,
     }
 
@@ -35,6 +35,9 @@ namespace REmind.Common.UI
     /// </summary>
     public static class MenuKeys
     {
+        /// <summary>How long QuickRestart must stay down while playing.</summary>
+        public const float QuickRestartHoldSeconds = 0.5f;
+
         private static readonly Key[] None = Array.Empty<Key>();
         private static readonly Dictionary<MenuAction, Key[]> Bindings = new()
         {
@@ -55,6 +58,7 @@ namespace REmind.Common.UI
             { MenuAction.Left, new[] { Key.LeftArrow } },
             { MenuAction.Right, new[] { Key.RightArrow } },
             { MenuAction.Pause, new[] { Key.Escape } },
+            { MenuAction.QuickRestart, new[] { Key.F5 } },
         };
 
         public static IReadOnlyList<Key> For(MenuAction action) =>
@@ -67,6 +71,25 @@ namespace REmind.Common.UI
             if (keyboard == null) return false;
             foreach (Key key in For(action))
                 if (keyboard[key].wasPressedThisFrame) return true;
+            return false;
+        }
+
+        /// <summary>True while one of the action's keys is down.</summary>
+        public static bool Held(MenuAction action)
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return false;
+            foreach (Key key in For(action))
+                if (keyboard[key].isPressed) return true;
+            return false;
+        }
+
+        /// <summary>True when a lane binding such as "&lt;Keyboard&gt;/f5" is one of the action's keys.</summary>
+        public static bool UsesBinding(MenuAction action, string bindingPath)
+        {
+            foreach (Key key in For(action))
+                if (string.Equals(bindingPath, "<Keyboard>/" + key,
+                        StringComparison.OrdinalIgnoreCase)) return true;
             return false;
         }
     }

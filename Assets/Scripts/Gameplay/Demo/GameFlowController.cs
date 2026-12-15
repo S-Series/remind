@@ -54,6 +54,8 @@ namespace REmind.Gameplay.Demo
         private int miss;
         private int maxCombo;
         private int lastPauseTransitionFrame = -1;
+        private readonly HoldTrigger quickRestart =
+            new HoldTrigger(MenuKeys.QuickRestartHoldSeconds);
         private bool resultDispatched;
         private GameResultSnapshot pendingSaveResult;
         private bool handlingEffectFailure;
@@ -209,11 +211,38 @@ namespace REmind.Gameplay.Demo
                 else if (sessionState && sessionState.IsFailed && gameManager &&
                     gameManager.PlaybackState == PlaybackState.Ready)
                     FinishSong();
+                // Last, so a result decided on this frame wins over the restart.
+                else if (quickRestart.Tick(QuickRestartHeld, Time.unscaledDeltaTime))
+                    Restart();
             }
 
             if ((screen == Screen.Playing || screen == Screen.Paused) && hudText && sessionState)
+            {
                 hudText.text = $"{songTitle}    Score {sessionState.CurrentScore:0}    " +
                     $"Combo {sessionState.CurrentCombo}    Health {sessionState.CurrentHealth:0}";
+                if (screen == Screen.Playing && quickRestart.Progress > 0f)
+                    hudText.text += $"    Restart {quickRestart.Progress * 100f:0}%";
+            }
+        }
+
+        // A lane bound to the same key (an old save) keeps the key for play.
+        private static bool QuickRestartHeld
+        {
+            get
+            {
+                if (!MenuKeys.Held(MenuAction.QuickRestart)) return false;
+                GameSettings settings = AppRoot.Current ? AppRoot.Current.Settings : null;
+                if (settings == null) return true;
+                for (int lane = 0; lane < GameSettings.LaneCount; lane++)
+                    if (MenuKeys.UsesBinding(MenuAction.QuickRestart,
+                            settings.GetLaneBinding(lane))) return false;
+                return true;
+            }
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) quickRestart.Cancel();
         }
 
         public void StartSong()
@@ -365,6 +394,8 @@ namespace REmind.Gameplay.Demo
         private void Show(Screen next)
         {
             screen = next;
+            // Entering any screen needs a fresh press, including the restart itself.
+            quickRestart.Cancel();
             if (next != Screen.Playing && next != Screen.Paused)
                 ClearStartNotice();
             navigation?.Clear();
