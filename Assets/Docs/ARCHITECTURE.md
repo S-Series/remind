@@ -232,10 +232,8 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   `DontDestroyOnLoad`로 유지하며 Home을 연다. 이 루트는 곡/난이도 선택처럼
   씬 사이의 선택·결과 요약과 로컬 플레이어 기록 저장소를 소유한다. 그 자식의
   `SceneTransitionController`는 Bootstrap→Home을 포함한 Game의 씬 이동을 맡는다.
-  일반 이동은 투명 `CrystalOverlayTransition`의 Intro를 시작하고, 씬 로딩이 길어지면
-  Loop를 반복한 뒤 Outro로 새 화면을 드러내며 어두운 덮개로 로드 순간을 가린다.
-  Music Select→Game은 `CrystalTransition`의 흰 화면만 사용하고 투명 오버레이의
-  세 단계와 어두운 덮개를 생략한다. `GameManager`, 채보·판정·Effect·오디오
+  전환 연출은 없다(2026-12-15 제거). 씬을 비동기로 불러와 준비되면 바로 바꾸고,
+  그동안 `IsTransitioning`으로 입력만 막는다. `GameManager`, 채보·판정·Effect·오디오
   세션은 계속 Game 씬이 소유하고 씬 종료 시 정리한다.
   Bootstrap의 씬 전용 Canvas는 로고·문구·장식과 진행 표시를 보여준다.
   `BootstrapLoadingController`가 표시 시간을 마친 뒤 새 키·클릭·터치·게임패드

@@ -67,8 +67,6 @@ public static class PlayableGameSmokeRunner
     private static int settingsRebindCancelledFrame;
     private static int temporaryScreenIndex;
     private static bool startedSelection;
-    private static float transitionFirstElapsed;
-    private static bool transitionAdvanced;
     private static bool assignedTestData;
     private static bool checkingResult;
     private static bool returningToSelect;
@@ -79,8 +77,6 @@ public static class PlayableGameSmokeRunner
     private static bool checkingFailedResult;
     private static bool checkedNormalIsolation;
     private static bool expectGameEntry;
-    private static bool expectWhiteGameEntry;
-    private static bool sawGameTransitionHold;
     private static bool startedDuringGameTransition;
     private static int gameEntryStartCount;
     private static GamePlay gameEntryPlayback;
@@ -147,8 +143,6 @@ public static class PlayableGameSmokeRunner
         settingsRebindCancelledFrame = -1;
         temporaryScreenIndex = 0;
         startedSelection = false;
-        transitionFirstElapsed = 0f;
-        transitionAdvanced = false;
         assignedTestData = false;
         checkingResult = false;
         returningToSelect = false;
@@ -159,8 +153,6 @@ public static class PlayableGameSmokeRunner
         checkingFailedResult = false;
         checkedNormalIsolation = false;
         expectGameEntry = false;
-        expectWhiteGameEntry = false;
-        sawGameTransitionHold = false;
         startedDuringGameTransition = false;
         gameEntryStartCount = 0;
         gameEntryPlayback = null;
@@ -251,25 +243,9 @@ public static class PlayableGameSmokeRunner
                 if (!bootstrap.TryContinue())
                     throw new InvalidOperationException(
                         "Bootstrap did not accept interaction after loading.");
-                SceneTransitionController generalTransition = AppRoot.Current
-                    .GetComponentInChildren<SceneTransitionController>(true);
-                CrystalTransitionPlayer generalOverlay =
-                    GetTransitionPlayer(generalTransition,
-                        "crystalOverlayTransition");
-                CrystalTransitionPlayer generalWhite =
-                    GetTransitionPlayer(generalTransition,
-                        "crystalTransition");
-                Canvas generalDark = generalTransition
-                    ? (Canvas)typeof(SceneTransitionController)
-                        .GetField("fadeCanvas", BindingFlags.Instance |
-                            BindingFlags.NonPublic)
-                        .GetValue(generalTransition) : null;
-                if (!generalTransition || !generalTransition.IsTransitioning ||
-                    !generalOverlay || !generalOverlay.IsPlaying ||
-                    generalWhite && generalWhite.IsPlaying ||
-                    !generalDark || !generalDark.enabled)
+                if (!AppRoot.Current.IsTransitioning)
                     throw new InvalidOperationException(
-                        "Bootstrap did not start the general overlay and dark cover transition.");
+                        "Bootstrap did not start loading Home.");
                 bootstrapContinueRequested = true;
                 return;
             }
@@ -278,11 +254,6 @@ public static class PlayableGameSmokeRunner
                 if (expectGameEntry &&
                     SceneManager.GetActiveScene().name == "Game")
                 {
-                    SceneTransitionController enteringTransition =
-                        AppRoot.Current.GetComponentInChildren<
-                            SceneTransitionController>(true);
-                    if (expectWhiteGameEntry)
-                        AssertWhiteOnlyTransition(enteringTransition);
                     GameManager enteringManager = UnityEngine.Object
                         .FindFirstObjectByType<GameManager>();
                     GameFlowController enteringFlow = UnityEngine.Object
@@ -293,17 +264,6 @@ public static class PlayableGameSmokeRunner
                         gameEntryStartCount != 0)
                         throw new InvalidOperationException(
                             "Game playback started before the scene transition completed.");
-                    sawGameTransitionHold = true;
-                }
-                if (startedSelection && expectWhiteGameEntry &&
-                    SceneManager.GetActiveScene().name == "MusicSelect")
-                {
-                    SceneTransitionController current = AppRoot.Current
-                        .GetComponentInChildren<SceneTransitionController>(true);
-                    AssertWhiteOnlyTransition(current);
-                    if (current && current.TransitionElapsed >
-                        transitionFirstElapsed + 0.05f)
-                        transitionAdvanced = true;
                 }
                 return;
             }
@@ -437,8 +397,6 @@ public static class PlayableGameSmokeRunner
                     waitingForPauseResume = false;
                     checkedScene = false;
                     expectGameEntry = true;
-                    expectWhiteGameEntry = false;
-                    sawGameTransitionHold = false;
                     actions.Retry();
                     return;
                 }
@@ -590,7 +548,7 @@ public static class PlayableGameSmokeRunner
                     openedMusicSelect = true;
                     return;
                 }
-                menu.SelectCategory(1);
+                menu.SelectCategory(2); // 0 gameplay, 1 display, 2 audio, 3 controls
                 StepSetting(menu, "audio.master", -4);
                 if (Math.Abs(AppRoot.Current.Settings.MasterVolume - 0.8f) >
                     0.001f || Math.Abs(AudioListener.volume - 0.8f) > 0.001f)
@@ -622,7 +580,7 @@ public static class PlayableGameSmokeRunner
                     throw new InvalidOperationException(
                         "Settings timing row did not change local preferences.");
                 StepSetting(menu, "gameplay.judgementOffset", -1);
-                menu.SelectCategory(2);
+                menu.SelectCategory(3);
                 if (!menu.ActivateItem("controls.lane1") || !menu.IsCapturingKey)
                     throw new InvalidOperationException(
                         "Lane 1 row did not start a key change.");
@@ -931,38 +889,22 @@ public static class PlayableGameSmokeRunner
                             "Music Select did not save the favorite toggle.");
                 }
                 selection.PlaySelectedSong();
-                SceneTransitionController transition = AppRoot.Current
-                    .GetComponentInChildren<SceneTransitionController>(true);
                 if (!AppRoot.Current.IsTransitioning ||
-                    !transition || !transition.OverlayVisible ||
                     SceneManager.GetActiveScene().name != "MusicSelect")
                     throw new InvalidOperationException(
-                        "Music Select did not start the persistent visual transition.");
-                AssertWhiteOnlyTransition(transition);
+                        "Music Select did not start loading Game.");
                 selection.PlaySelectedSong();
                 if (!AppRoot.Current.IsTransitioning ||
                     SceneManager.GetActiveScene().name != "MusicSelect")
                     throw new InvalidOperationException(
-                        "A second Play action interrupted the transition.");
-                transitionFirstElapsed = transition.TransitionElapsed;
-                transitionAdvanced = false;
+                        "A second Play action interrupted the scene load.");
                 startedSelection = true;
                 expectGameEntry = true;
-                expectWhiteGameEntry = true;
-                sawGameTransitionHold = false;
                 return;
             }
             if (!startedSelection ||
                 SceneManager.GetActiveScene().name != "Game") return;
-            if (!transitionAdvanced)
-                throw new InvalidOperationException(
-                    "Game opened before the Music Selected animation advanced.");
             if (AppRoot.Current.IsTransitioning) return;
-            SceneTransitionController completedTransition = AppRoot.Current
-                .GetComponentInChildren<SceneTransitionController>(true);
-            if (!completedTransition || completedTransition.OverlayVisible)
-                throw new InvalidOperationException(
-                    "The Music Select overlay remained visible after entering Game.");
             DemoPlayController presenter = UnityEngine.Object
                 .FindFirstObjectByType<DemoPlayController>();
             if (!presenter || !presenter.IsReady) return;
@@ -1270,17 +1212,15 @@ public static class PlayableGameSmokeRunner
     private static void AssertGameEntryStartedOnce()
     {
         if (!expectGameEntry) return;
-        if (!sawGameTransitionHold || startedDuringGameTransition ||
+        if (startedDuringGameTransition ||
             gameEntryStartCount != 1 ||
             AppRoot.Current && AppRoot.Current.IsTransitioning)
             throw new InvalidOperationException(
-                "Game scene entry did not wait for transition completion " +
-                "and start exactly once. Saw hold=" +
-                sawGameTransitionHold + ", early=" +
+                "Game scene entry did not wait for the scene load " +
+                "and start exactly once. Early=" +
                 startedDuringGameTransition + ", starts=" +
                 gameEntryStartCount + ".");
         expectGameEntry = false;
-        expectWhiteGameEntry = false;
     }
 
     private static void CaptureHardSceneLoad(Scene scene, LoadSceneMode mode)
@@ -1339,8 +1279,6 @@ public static class PlayableGameSmokeRunner
                     "The selected Hard song did not start its Game transition.");
             hardPhase = HardPhase.Start;
             expectGameEntry = true;
-            expectWhiteGameEntry = true;
-            sawGameTransitionHold = false;
             return;
         }
 
@@ -1391,8 +1329,6 @@ public static class PlayableGameSmokeRunner
                 AppRoot.Current.IsTransitioning) return;
             AppRoot.Current.SelectSong("i", "hard");
             expectGameEntry = true;
-            expectWhiteGameEntry = true;
-            sawGameTransitionHold = false;
             if (!AppRoot.Current.TryStartSelectedGame())
                 throw new InvalidOperationException(
                     "Effect failure attempt did not start its Game transition.");
@@ -1426,8 +1362,6 @@ public static class PlayableGameSmokeRunner
                 AppRoot.Current.IsTransitioning) return;
             AppRoot.Current.SelectSong("i", "hard");
             expectGameEntry = true;
-            expectWhiteGameEntry = true;
-            sawGameTransitionHold = false;
             if (!AppRoot.Current.TryStartSelectedGame())
                 throw new InvalidOperationException(
                     "Component disable attempt did not start its transition.");
@@ -1948,35 +1882,6 @@ public static class PlayableGameSmokeRunner
             result.AttemptStart.CharacterAbility.DefinitionVersion != 1)
             throw new InvalidOperationException(
                 "Result lost the equipped NON identity or attempt snapshot.");
-    }
-
-    private static CrystalTransitionPlayer GetTransitionPlayer(
-        SceneTransitionController controller, string fieldName)
-    {
-        if (!controller) return null;
-        return (CrystalTransitionPlayer)typeof(SceneTransitionController)
-            .GetField(fieldName, BindingFlags.Instance |
-                BindingFlags.NonPublic).GetValue(controller);
-    }
-
-    private static void AssertWhiteOnlyTransition(
-        SceneTransitionController controller)
-    {
-        CrystalTransitionPlayer white = GetTransitionPlayer(controller,
-            "crystalTransition");
-        CrystalTransitionPlayer overlay = GetTransitionPlayer(controller,
-            "crystalOverlayTransition");
-        Canvas dark = controller ? (Canvas)typeof(SceneTransitionController)
-            .GetField("fadeCanvas", BindingFlags.Instance |
-                BindingFlags.NonPublic).GetValue(controller) : null;
-        bool overlayActive = overlay &&
-            (overlay.IsPlaying || overlay.visibility &&
-             overlay.visibility.alpha > 0f);
-        bool darkActive = dark && dark.enabled;
-        if (!white || !white.visibility ||
-            white.visibility.alpha <= 0f || overlayActive || darkActive)
-            throw new InvalidOperationException(
-                "Music Select played the general overlay or failed to show the white transition.");
     }
 
     private static Button FindButton(Component root, string name)

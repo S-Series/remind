@@ -65,7 +65,6 @@ MusicSelect→Game은 투명 오버레이 없이 흰 결정 연출만 사용한�
 Settings/Option은 씬 이동 없이 영속 Canvas의 모달을 연다. 두 모달은
 `OverlayPresentation`으로 비축척 시간 Intro·Outro를 표시하고, 닫힘 완료 뒤
 Home 선택을 복원한다.
-전환 편집은 [CrystalTransition.md](CrystalTransition.md)에 설명한다.
 
 ## 4. 실제 플레이 구성요소
 
@@ -112,7 +111,7 @@ Home 선택을 복원한다.
 | 판정 통계·최대 콤보와 결과 확정 | `GameFlowController` → `GameResultSnapshot` |
 | 영구 진행·즐겨찾기 | `AppRoot`가 소유한 `LocalPlayerDataStore` |
 | 사용자 음량·판정/화면 보정·노트 속도·타이밍 표시·키 | `AppRoot`가 소유한 `GameSettings` (저장은 `IGameSettingsStorage`) |
-| 씬 전환 상태 / 표시 | `SceneTransitionController` / `CrystalTransitionPlayer` |
+| 씬 전환 상태 | `SceneTransitionController` (연출 없음) |
 
 Resume은 세션을 유지하고 Restart는 성공한 시작 경계에서 판정·Effect·집계를
 초기화/교체한다. 이전 generation의 callback/cleanup이 새 세션을 변경하지 않아야 한다.

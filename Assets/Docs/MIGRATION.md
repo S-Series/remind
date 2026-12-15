@@ -361,13 +361,9 @@ Game 빌드의 첫 씬은 `Bootstrap`이다. 씬 전용 `BootstrapLoadingControl
 곡/난이도 ID를 보유한다. Game 씬은 카탈로그에서 해당
 실행 패키지와 음원을 찾아 ID·곡 데이터를 확인한 뒤 세션을 준비한다.
 Bootstrap→Home을 포함한 Game 씬 이동은 AppRoot 자식의
-`SceneTransitionController`를 통한다. 일반 이동에서는 투명
-`CrystalOverlayTransition`을 로드 전후로 이어 재생하고 어두운 덮개로 로드 순간을
-가린다. Music Select→Game은 `CrystalTransition`의 흰 화면 연출만 재생한다.
-흰 화면이 덮인 뒤 씬을 로드·활성화하고 새 씬에서 화면을 드러내며, 이 경로에서
-투명 오버레이의 Intro/Loop/Outro와 어두운 덮개는 실행하지 않는다.
-기존 `MusicSelected` Animator/스프라이트는 실행 시 비활성화한다.
-전환 표시와 씬 로드는 Game 전용이며 판정·재생 세션은 Game 씬에 남는다.
+`SceneTransitionController`를 통한다. 전환 연출(Crystal 오버레이, 흰 화면, 어두운
+덮개, 옛 `MusicSelected` Animator)은 2026-12-15에 모두 지웠다. 씬은 준비되는 대로
+바로 바뀐다. 씬 로드는 Game 전용이며 판정·재생 세션은 Game 씬에 남는다.
 
 현재 존재하는 코드의 폴더명이나 클래스명만으로 장기 Source of Truth를 판단하지 않는다.
 

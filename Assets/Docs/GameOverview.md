@@ -30,8 +30,8 @@ Game 실행
 ```
 
 Bootstrap의 백분율은 최소 표시 시간에 따른 연출이다. 입력을 기다린 뒤
-`AppRoot`에 Home 전환을 요청한다. 일반 씬 이동과 MusicSelect→Game 전환 연출은
-[CrystalTransition.md](CrystalTransition.md)에 설명한다.
+`AppRoot`에 Home 전환을 요청한다. 씬 이동에는 전환 연출이 없고
+준비되는 대로 바로 바뀐다.
 
 Result는 점수·랭크·판정 수·최대 콤보·점수 비율 정확도와 저장된 진행을 표시한다.
 최고 기록·즐겨찾기·플레이 횟수·클리어 이력·최고 콤보를 로컬에 보존한다.

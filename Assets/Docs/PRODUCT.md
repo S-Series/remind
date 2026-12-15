@@ -225,7 +225,6 @@ ChartMaker에서 제작한 콘텐츠가 실제 Game에서 안정적으로 재생
 | 실제 Game 구성 / 시간·입력·판정 계약 | [GameplayStructure.md](GameplayStructure.md), [RhythmSystem.md](RhythmSystem.md) |
 | 제작 파일 / 곡 카탈로그 계약 | [ChartFormat.md](ChartFormat.md), [MusicContent.md](MusicContent.md) |
 | Effect 제작·확장 / 작업 재개 | [EffectGimmickGuide.md](EffectGimmickGuide.md), [EffectGimmickHandoff.md](EffectGimmickHandoff.md) |
-| 전환 표시 에셋 편집 | [CrystalTransition.md](CrystalTransition.md) |
 | 앞으로의 작업 / 최신 현황·검증 | [ROADMAP.md](ROADMAP.md), [TASKS.md](TASKS.md) |
 | 과거 설계·검증 기록 | [ChartCoreRefactoring.md](ChartCoreRefactoring.md), [Milestones.md](Milestones.md), [EffectGimmickWorkLog.md](EffectGimmickWorkLog.md) |
 

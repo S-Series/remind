@@ -187,8 +187,7 @@ namespace REmind.Gameplay.Demo
                     if (AppRoot.Current &&
                         AppRoot.Current.TryGetSelectedSong(out _))
                     {
-                        // Scene activation precedes the transition's Outro. Keep
-                        // the prepared chart idle until the cover is fully gone.
+                        // Keep the prepared chart idle until the scene load has finished.
                         if (!AppRoot.Current.IsTransitioning)
                             BeginSong(false);
                     }
