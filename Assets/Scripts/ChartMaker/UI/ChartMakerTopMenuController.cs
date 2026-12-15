@@ -50,6 +50,9 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
     private Button startTestPlayButton;
     private Button endTestPlayButton;
     private Button manualTestPlayButton;
+    private Button audioDelayUpButton;
+    private Button audioDelayDownButton;
+    private Button audioDelayAutoButton;
     private Button savePendingButton;
     private Button discardPendingButton;
     private Button cancelPendingButton;
@@ -190,6 +193,9 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         startTestPlayButton = QueryButton("start-test-play-menu-item");
         endTestPlayButton = QueryButton("end-test-play-menu-item");
         manualTestPlayButton = QueryButton("manual-test-play-menu-item");
+        audioDelayUpButton = QueryButton("audio-delay-up-menu-item");
+        audioDelayDownButton = QueryButton("audio-delay-down-menu-item");
+        audioDelayAutoButton = QueryButton("audio-delay-auto-menu-item");
         savePendingButton = QueryButton("save-pending-action-button");
         discardPendingButton = QueryButton("discard-pending-action-button");
         cancelPendingButton = QueryButton("cancel-pending-action-button");
@@ -240,6 +246,9 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         startTestPlayButton.clicked += HandleStartTestPlayRequested;
         endTestPlayButton.clicked += HandleEndTestPlayRequested;
         manualTestPlayButton.clicked += HandleManualTestPlayRequested;
+        audioDelayUpButton.clicked += HandleAudioDelayUpRequested;
+        audioDelayDownButton.clicked += HandleAudioDelayDownRequested;
+        audioDelayAutoButton.clicked += HandleAudioDelayAutoRequested;
         savePendingButton.clicked += HandleSavePendingAction;
         discardPendingButton.clicked += HandleDiscardPendingAction;
         cancelPendingButton.clicked += CancelPendingAction;
@@ -327,6 +336,9 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         startTestPlayButton.clicked -= HandleStartTestPlayRequested;
         endTestPlayButton.clicked -= HandleEndTestPlayRequested;
         manualTestPlayButton.clicked -= HandleManualTestPlayRequested;
+        audioDelayUpButton.clicked -= HandleAudioDelayUpRequested;
+        audioDelayDownButton.clicked -= HandleAudioDelayDownRequested;
+        audioDelayAutoButton.clicked -= HandleAudioDelayAutoRequested;
         savePendingButton.clicked -= HandleSavePendingAction;
         discardPendingButton.clicked -= HandleDiscardPendingAction;
         cancelPendingButton.clicked -= CancelPendingAction;
@@ -381,6 +393,9 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
                startTestPlayButton != null &&
                endTestPlayButton != null &&
                manualTestPlayButton != null &&
+               audioDelayUpButton != null &&
+               audioDelayDownButton != null &&
+               audioDelayAutoButton != null &&
                savePendingButton != null &&
                discardPendingButton != null &&
                cancelPendingButton != null &&
@@ -658,6 +673,39 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         startTestPlayButton.SetEnabled(chartCore && !isPlaying);
         endTestPlayButton.SetEnabled(chartCore && isPlaying);
         manualTestPlayButton.SetEnabled(manualTestPlay && chartCore && !isPlaying && !manualTestPlay.IsRunning);
+
+        bool canChangeDelay = chartCore && !isPlaying;
+        double delayMs = chartCore ? chartCore.AudioDelayMs : 0d;
+        audioDelayUpButton.SetEnabled(
+            canChangeDelay && delayMs < ChartMakerAudioDelay.MaximumMs);
+        audioDelayDownButton.SetEnabled(
+            canChangeDelay && delayMs > ChartMakerAudioDelay.MinimumMs);
+        audioDelayAutoButton.SetEnabled(canChangeDelay);
+        audioDelayUpButton.text =
+            $"Audio Delay +{ChartMakerAudioDelay.StepMs:0} ms (now {delayMs:0.#} ms)";
+        audioDelayAutoButton.text =
+            $"Audio Delay: Auto ({ChartMakerAudioDelay.AutoMs():0.#} ms)";
+    }
+
+    // These keep the menu open so the value can be stepped several times.
+    private void HandleAudioDelayUpRequested()
+    {
+        chartCore.SetAudioDelayMs(
+            chartCore.AudioDelayMs + ChartMakerAudioDelay.StepMs);
+        RefreshPlaybackMenuState();
+    }
+
+    private void HandleAudioDelayDownRequested()
+    {
+        chartCore.SetAudioDelayMs(
+            chartCore.AudioDelayMs - ChartMakerAudioDelay.StepMs);
+        RefreshPlaybackMenuState();
+    }
+
+    private void HandleAudioDelayAutoRequested()
+    {
+        chartCore.ResetAudioDelayToAuto();
+        RefreshPlaybackMenuState();
     }
 
     private void HandleNewRequested()

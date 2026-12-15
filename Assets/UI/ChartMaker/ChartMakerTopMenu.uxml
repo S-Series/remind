@@ -102,6 +102,10 @@
                 <ui:Button name="start-test-play-menu-item" text="Start In-Game Test Play" class="menu-item" />
                 <ui:Button name="end-test-play-menu-item" text="Stop In-Game Test Play" class="menu-item" />
                 <ui:Button name="manual-test-play-menu-item" text="Open Manual Test Play" class="menu-item" />
+                <ui:VisualElement class="menu-separator" />
+                <ui:Button name="audio-delay-up-menu-item" text="Audio Delay +5 ms" class="menu-item" />
+                <ui:Button name="audio-delay-down-menu-item" text="Audio Delay -5 ms" class="menu-item" />
+                <ui:Button name="audio-delay-auto-menu-item" text="Audio Delay: Auto" class="menu-item" />
             </ui:VisualElement>
         </ui:VisualElement>
 

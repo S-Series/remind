@@ -40,6 +40,7 @@ public sealed class ChartTestPlay : MonoBehaviour
     private float scrollYBeforeTest;
     private double previousAutoTestTimeMs = double.NegativeInfinity;
     private int nextAutoTestNoteIndex;
+    private int nextHitSoundNoteIndex;
     private bool hasStoredScrollPosition;
     [Header("Test Play Effects (test state only)")]
     [SerializeField, Range(0, 100)] private float effectPreviewHealth = 100f;
@@ -857,6 +858,7 @@ public sealed class ChartTestPlay : MonoBehaviour
             nextAutoTestNoteIndex++;
         }
 
+        nextHitSoundNoteIndex = nextAutoTestNoteIndex;
         previousAutoTestTimeMs = chartTimeMs;
     }
 
@@ -947,8 +949,38 @@ public sealed class ChartTestPlay : MonoBehaviour
                    autoTestNotes[nextAutoTestNoteIndex].TargetTimeMs -
                    hitTimeMs) <= TargetTimeEpsilonMs);
 
-        PlayHitSound();
         PlayHitEffects(hitEffectLaneMask);
+    }
+
+    // Hit sounds follow the mixer clock, not the delayed screen clock. A sound
+    // started now is heard as late as the music entering the mixer now, so
+    // this keeps the hit sound on the music it belongs to.
+    private void Update()
+    {
+        if (snapshot == null || !chartCore ||
+            !chartCore.TryGetMixerAudioMs(out double audioMs))
+        {
+            return;
+        }
+
+        double chartTimeMs = audioMs + chartCore.StartCorrectionMs;
+        while (nextHitSoundNoteIndex < autoTestNotes.Count &&
+               autoTestNotes[nextHitSoundNoteIndex].TargetTimeMs <=
+               chartTimeMs + TargetTimeEpsilonMs)
+        {
+            double hitTimeMs =
+                autoTestNotes[nextHitSoundNoteIndex].TargetTimeMs;
+            do
+            {
+                nextHitSoundNoteIndex++;
+            }
+            while (nextHitSoundNoteIndex < autoTestNotes.Count &&
+                   Math.Abs(
+                       autoTestNotes[nextHitSoundNoteIndex].TargetTimeMs -
+                       hitTimeMs) <= TargetTimeEpsilonMs);
+
+            PlayHitSound();
+        }
     }
 
     private void PlayHitSound()
@@ -1003,6 +1035,7 @@ public sealed class ChartTestPlay : MonoBehaviour
         }
 
         nextAutoTestNoteIndex = 0;
+        nextHitSoundNoteIndex = 0;
         previousAutoTestTimeMs = double.NegativeInfinity;
 
         if (clearQueue)

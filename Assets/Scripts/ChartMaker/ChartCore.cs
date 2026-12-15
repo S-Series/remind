@@ -20,6 +20,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
 
     private DspSongClock songClock;
     private double playbackStartMs;
+    private double audioDelayMs;
     private bool isTestPlaying;
     private bool startInProgress;
     private bool startCancellationRequested;
@@ -67,7 +68,13 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
     public long CurrentTestPlaybackAttemptId { get; private set; }
     public long ActiveTestPlaybackSessionId { get; private set; }
     public bool HasReachedScheduledStart => isTestPlaying &&
-        AudioSettings.dspTime >= songClock.DspTimeAt(playbackStartMs);
+        ScreenDspTime >= songClock.DspTimeAt(playbackStartMs);
+    public double AudioDelayMs => audioDelayMs;
+
+    // The screen shows what is leaving the speakers now, which entered the
+    // mixer AudioDelayMs ago.
+    private double ScreenDspTime =>
+        AudioSettings.dspTime - audioDelayMs / 1000d;
     public double TestMs => testMs;
     public double Bpm => bpm;
     public double StartCorrectionMs => startCorrectionMs;
@@ -97,11 +104,71 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
             }
 
             double clockSongTimeMs = songClock.SongTimeMsAt(
-                AudioSettings.dspTime);
+                ScreenDspTime);
             return Math.Max(
                 playbackStartMs,
                 Math.Min(clockSongTimeMs, AudioDurationMs));
         }
+    }
+
+    /// <summary>
+    /// 믹서 기준 음악 위치입니다. 화면 지연을 빼지 않으므로, 지금 재생을 시작하는
+    /// 소리(히트음)를 음악에 맞출 때만 씁니다. 예약 시작 전에는 false입니다.
+    /// </summary>
+    public bool TryGetMixerAudioMs(out double audioMs)
+    {
+        audioMs = 0d;
+        if (!isTestPlaying ||
+            AudioSettings.dspTime < songClock.DspTimeAt(playbackStartMs))
+        {
+            return false;
+        }
+
+        audioMs = Math.Min(
+            songClock.SongTimeMsAt(AudioSettings.dspTime),
+            AudioDurationMs);
+        return true;
+    }
+
+    /// <summary>화면이 믹서 시계보다 늦게 따라가는 시간을 정하고 저장합니다.</summary>
+    public bool SetAudioDelayMs(double value)
+    {
+        if (!CanChangeAudioDelay())
+        {
+            return false;
+        }
+
+        audioDelayMs = ChartMakerAudioDelay.Clamp(value);
+        ChartMakerAudioDelay.Save(audioDelayMs);
+        return true;
+    }
+
+    /// <summary>저장한 값을 지우고 Unity 믹서 버퍼에서 계산한 값으로 되돌립니다.</summary>
+    public bool ResetAudioDelayToAuto()
+    {
+        if (!CanChangeAudioDelay())
+        {
+            return false;
+        }
+
+        ChartMakerAudioDelay.Forget();
+        audioDelayMs = ChartMakerAudioDelay.AutoMs();
+        return true;
+    }
+
+    // A change mid-play would move screen time backwards, which the
+    // monotonic EffectRunner rejects.
+    private bool CanChangeAudioDelay()
+    {
+        if (!IsTestPlaying && !startInProgress && !stopInProgress)
+        {
+            return true;
+        }
+
+        Debug.LogWarning(
+            "Stop test playback before changing the audio delay.",
+            this);
+        return false;
     }
 
     protected override void Awake()
@@ -134,6 +201,7 @@ public sealed class ChartCore : MonoSingleton<ChartCore>
         testMs = NormalizeTestMs(testMs);
         bpm = NormalizeBpm(bpm);
         startCorrectionMs = NormalizeCorrectionMs(startCorrectionMs);
+        audioDelayMs = ChartMakerAudioDelay.Load();
     }
 
     private void Update()
