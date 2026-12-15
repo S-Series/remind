@@ -6,7 +6,6 @@ using REmind.Gameplay.Effects;
 using REmind.Gameplay.Input.Judgement;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace REmind.Gameplay.Demo
@@ -139,7 +138,27 @@ namespace REmind.Gameplay.Demo
             screen = Screen.Loading;
         }
 
-        private void Start() => Show(Screen.Loading);
+        private void Start()
+        {
+            if (pauseScope)
+            {
+                pauseScope.SetShortcut(MenuAction.Cancel, () =>
+                {
+                    if (screen == Screen.Paused && !SettingsBlockInput &&
+                        lastPauseTransitionFrame != Time.frameCount)
+                        Resume();
+                });
+                pauseScope.SetShortcut(MenuAction.OpenSettings, () =>
+                {
+                    if (screen == Screen.Paused && !SettingsBlockInput)
+                        OpenSettings();
+                });
+            }
+            Show(Screen.Loading);
+        }
+
+        private static bool SettingsBlockInput =>
+            AppRoot.Current && AppRoot.Current.IsSettingsOpen;
 
         private void Update()
         {
@@ -179,8 +198,8 @@ namespace REmind.Gameplay.Demo
             }
             else if (screen == Screen.Playing)
             {
-                if (Keyboard.current != null &&
-                    Keyboard.current.escapeKey.wasPressedThisFrame &&
+                // No menu scope is active while playing, so this is read directly.
+                if (MenuKeys.Pressed(MenuAction.Pause) &&
                     lastPauseTransitionFrame != Time.frameCount)
                     Pause();
                 else if (gameManager &&
@@ -191,15 +210,6 @@ namespace REmind.Gameplay.Demo
                     gameManager.PlaybackState == PlaybackState.Ready)
                     FinishSong();
             }
-            else if (screen == Screen.Paused && Keyboard.current != null &&
-                     Keyboard.current.escapeKey.wasPressedThisFrame &&
-                     lastPauseTransitionFrame != Time.frameCount &&
-                     !(AppRoot.Current && AppRoot.Current.IsSettingsOpen))
-                Resume();
-            else if (screen == Screen.Paused && Keyboard.current != null &&
-                     Keyboard.current.f10Key.wasPressedThisFrame &&
-                     !(AppRoot.Current && AppRoot.Current.IsSettingsOpen))
-                OpenSettings();
 
             if ((screen == Screen.Playing || screen == Screen.Paused) && hudText && sessionState)
                 hudText.text = $"{songTitle}    Score {sessionState.CurrentScore:0}    " +

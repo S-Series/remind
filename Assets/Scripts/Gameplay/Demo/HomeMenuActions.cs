@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using REmind.Common.UI;
 using TMPro;
 
@@ -12,12 +11,14 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private MenuNavigationController navigation;
         [SerializeField] private TMP_Text storyStatus;
 
-        private void Update()
+        private void Awake()
         {
             // Quietly ignored while a transition or the Character overlay is up.
-            if (Keyboard.current != null &&
-                Keyboard.current.f10Key.wasPressedThisFrame && AppRoot.Current)
-                AppRoot.Current.TryOpenSettings(navigation);
+            if (navigation && navigation.InitialScope)
+                navigation.InitialScope.SetShortcut(MenuAction.OpenSettings, () =>
+                {
+                    if (AppRoot.Current) AppRoot.Current.TryOpenSettings(navigation);
+                });
         }
 
         public void OpenStory()

@@ -5,7 +5,6 @@ using REmind.Common.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -192,73 +191,64 @@ namespace REmind.Gameplay.Demo
             UpdatePreviewLoop();
             if (trackContainer && viewportHeight != trackContainer.rect.height)
                 PositionTrackRows();
-            if (NoticeBlocksInput) return;
-            if (AppRoot.Current && (AppRoot.Current.IsTransitioning ||
-                AppRoot.Current.IsSettingsOpen)) return;
-            var keyboard = Keyboard.current;
-            if (keyboard == null) return;
-            if (Searching)
+            // Keys arrive as shortcuts on the active scope (see BindShortcuts).
+            if (Searching) lastSearchFrame = Time.frameCount;
+            else if (!InputBlocked && navigation &&
+                     navigation.ActiveScope == selectScope)
+                KeepFocusOnPlay();
+        }
+
+        // The key that closed the search must not also act on the song list.
+        private bool InputBlocked => NoticeBlocksInput ||
+            Time.frameCount <= lastSearchFrame + 1 ||
+            (AppRoot.Current && (AppRoot.Current.IsTransitioning ||
+                AppRoot.Current.IsSettingsOpen));
+
+        private void BindShortcuts()
+        {
+            if (selectScope)
+            {
+                // Enter and Esc arrive through the menu navigation (Play's
+                // onClick and selectScope's cancel), not as shortcuts.
+                void On(MenuAction action, Action handler) =>
+                    selectScope.SetShortcut(action, () =>
+                    {
+                        if (!InputBlocked) handler();
+                    });
+                On(MenuAction.OpenSettings, OpenSettings);
+                On(MenuAction.Start, PlaySelectedSong);
+                On(MenuAction.Search, OpenSearch);
+                On(MenuAction.Categories, OpenCategories);
+                On(MenuAction.PlayOptions, OpenPlayOptions);
+                On(MenuAction.Favorite, ToggleFavorite);
+                On(MenuAction.Sort, CycleSort);
+                On(MenuAction.LevelFilter, CycleLevelFilter);
+                On(MenuAction.PreviousTab, () => SetCategory((category + 4) % 5));
+                On(MenuAction.NextTab, () => SetCategory((category + 1) % 5));
+                On(MenuAction.Up, () => MoveSelection(-1));
+                On(MenuAction.Down, () => MoveSelection(1));
+                On(MenuAction.Left, () => MoveDifficulty(-1));
+                On(MenuAction.Right, () => MoveDifficulty(1));
+            }
+            if (categoryScope)
+                categoryScope.SetShortcut(MenuAction.Categories, () =>
+                {
+                    if (!InputBlocked) CloseCategories();
+                });
+            if (searchScope)
             {
                 // Every other key is text while the search field is focused.
-                lastSearchFrame = Time.frameCount;
-                if (keyboard.escapeKey.wasPressedThisFrame)
+                searchScope.SetShortcut(MenuAction.Cancel, () =>
                 {
-                    searchField.text = string.Empty;
+                    if (searchField) searchField.text = string.Empty;
                     closeSearchRequested = true;
-                }
-                else if (keyboard.tabKey.wasPressedThisFrame &&
-                         Time.frameCount != searchOpenedFrame)
-                    closeSearchRequested = true;
-                return;
+                });
+                searchScope.SetShortcut(MenuAction.Search, () =>
+                {
+                    if (Time.frameCount != searchOpenedFrame)
+                        closeSearchRequested = true;
+                });
             }
-            // The key that closed the search must not also act on the song list.
-            if (Time.frameCount <= lastSearchFrame + 1) return;
-            if (ChoosingCategory)
-            {
-                if (keyboard.leftShiftKey.wasPressedThisFrame) CloseCategories();
-                return;
-            }
-            // Another scope (settings, notice) is on top of this screen.
-            if (navigation && navigation.ActiveScope != selectScope) return;
-            KeepFocusOnPlay();
-            // Enter and Esc arrive through the menu navigation (Play's onClick
-            // and selectScope's cancel). Everything below is a screen shortcut.
-            if (keyboard.f10Key.wasPressedThisFrame)
-            {
-                OpenSettings();
-                return;
-            }
-            if (keyboard.spaceKey.wasPressedThisFrame ||
-                keyboard.numpadEnterKey.wasPressedThisFrame)
-            {
-                PlaySelectedSong();
-                return;
-            }
-            if (keyboard.tabKey.wasPressedThisFrame)
-            {
-                OpenSearch();
-                return;
-            }
-            if (keyboard.leftShiftKey.wasPressedThisFrame)
-            {
-                OpenCategories();
-                return;
-            }
-            if (keyboard.rightShiftKey.wasPressedThisFrame)
-            {
-                OpenPlayOptions();
-                return;
-            }
-            // Right Shift is kept free for the play option panel.
-            if (keyboard.fKey.wasPressedThisFrame) ToggleFavorite();
-            if (keyboard.rKey.wasPressedThisFrame) CycleSort();
-            if (keyboard.tKey.wasPressedThisFrame) CycleLevelFilter();
-            if (keyboard.qKey.wasPressedThisFrame) SetCategory((category + 4) % 5);
-            if (keyboard.eKey.wasPressedThisFrame) SetCategory((category + 1) % 5);
-            if (keyboard.upArrowKey.wasPressedThisFrame) MoveSelection(-1);
-            if (keyboard.downArrowKey.wasPressedThisFrame) MoveSelection(1);
-            if (keyboard.leftArrowKey.wasPressedThisFrame) MoveDifficulty(-1);
-            if (keyboard.rightArrowKey.wasPressedThisFrame) MoveDifficulty(1);
         }
 
         private void LateUpdate()
@@ -330,6 +320,7 @@ namespace REmind.Gameplay.Demo
 
         private void InitializeNavigation()
         {
+            BindShortcuts();
             if (!navigation || !selectScope)
                 Debug.LogWarning("Music Select has no menu navigation: Enter, Esc, " +
                     "search and the category list will not respond.", this);

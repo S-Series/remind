@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -14,7 +15,11 @@ namespace REmind.Common.UI
         private readonly List<NavigationScope> scopes = new List<NavigationScope>();
         private readonly List<NavigationNode> savedSelections = new List<NavigationNode>();
 
+        private static readonly MenuAction[] Actions =
+            (MenuAction[])Enum.GetValues(typeof(MenuAction));
+
         public NavigationScope ActiveScope => scopes.Count == 0 ? null : scopes[scopes.Count - 1];
+        public NavigationScope InitialScope => initialScope;
 
         // The serialized reference can be empty or destroyed when this controller
         // outlives a scene (the persistent settings popup), so resolve it late.
@@ -25,6 +30,26 @@ namespace REmind.Common.UI
         {
             if (initialScope)
                 ShowRoot(initialScope);
+        }
+
+        private void Update()
+        {
+            NavigationScope scope = ActiveScope;
+            if (!scope || !scope.HasShortcuts) return;
+            foreach (MenuAction action in Actions)
+            {
+                if (!MenuKeys.Pressed(action)) continue;
+                Dispatch(action);
+                // A key that opened or closed a scope must not act on the next one.
+                if (ActiveScope != scope) return;
+            }
+        }
+
+        /// <summary>Sends an action to the active scope only. False when it has no handler.</summary>
+        public bool Dispatch(MenuAction action)
+        {
+            NavigationScope scope = ActiveScope;
+            return scope && scope.InvokeShortcut(action);
         }
 
         public void ShowRoot(NavigationScope scope)

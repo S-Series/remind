@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
@@ -15,7 +16,28 @@ namespace REmind.Common.UI
         [SerializeField] private List<NavigationNode> nodes = new List<NavigationNode>();
         [SerializeField] private UnityEvent onCancel = new UnityEvent();
 
+        // Runtime only: the owning screen registers these, the controller
+        // dispatches them while this scope is the active one.
+        private readonly Dictionary<MenuAction, Action> shortcuts =
+            new Dictionary<MenuAction, Action>();
+
         public MenuNavigationController Controller => controller;
+        public bool HasShortcuts => shortcuts.Count > 0;
+
+        /// <summary>Handles a menu action while this scope is active. Null removes it.</summary>
+        public void SetShortcut(MenuAction action, Action handler)
+        {
+            if (handler == null) shortcuts.Remove(action);
+            else shortcuts[action] = handler;
+        }
+
+        internal bool InvokeShortcut(MenuAction action)
+        {
+            if (!shortcuts.TryGetValue(action, out Action handler)) return false;
+            handler();
+            return true;
+        }
+
         public void BindController(MenuNavigationController value) =>
             controller = value;
         public bool HasCancelAction => onCancel.GetPersistentEventCount() > 0;

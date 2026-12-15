@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using REmind.Charting;
+using REmind.Common.UI;
 using REmind.Gameplay.Demo;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -69,6 +70,8 @@ namespace REmind.Gameplay.Tests
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
                     InputSystem.Update();
                     Assert.That(keyboard[key].wasPressedThisFrame, Is.True);
+                    // Keys reach the screen as shortcuts dispatched by its menu navigation.
+                    Call(Get<MenuNavigationController>(controller, "navigation"), "Update");
                     Call(controller, "Update");
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                     InputSystem.Update();

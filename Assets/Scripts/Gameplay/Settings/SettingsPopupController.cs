@@ -119,6 +119,7 @@ namespace REmind.Gameplay
                 heading.text = optionsOnly ? "OPTIONS  ·  플레이 옵션"
                     : "SETTINGS  ·  설정";
             BuildTabs();
+            BindShortcuts();
             scope.BindController(navigation);
             ShowCategory(0, false);
             navigation.Push(scope);
@@ -185,19 +186,28 @@ namespace REmind.Gameplay
                 UpdateCalibration(keyboard);
                 return;
             }
-            if (!CanEdit) return;
+        }
+
+        private void BindShortcuts()
+        {
             // The right Shift that opened the options panel also closes it.
-            if (optionsOnly && Time.frameCount != openFrame &&
-                keyboard.rightShiftKey.wasPressedThisFrame)
+            scope.SetShortcut(MenuAction.PlayOptions, () =>
             {
-                RequestClose();
-                return;
-            }
-            if (categories.Count < 2) return;
-            if (keyboard.qKey.wasPressedThisFrame)
-                SelectCategory((category + categories.Count - 1) % categories.Count);
-            else if (keyboard.eKey.wasPressedThisFrame)
-                SelectCategory((category + 1) % categories.Count);
+                if (optionsOnly && AcceptsShortcut) RequestClose();
+            });
+            scope.SetShortcut(MenuAction.PreviousTab, () => StepCategory(-1));
+            scope.SetShortcut(MenuAction.NextTab, () => StepCategory(1));
+        }
+
+        // The key that just finished a lane binding or a calibration is not a shortcut.
+        private bool AcceptsShortcut => CanEdit &&
+            Time.frameCount != captureEndFrame && Time.frameCount != openFrame;
+
+        private void StepCategory(int direction)
+        {
+            if (!AcceptsShortcut || categories.Count < 2) return;
+            SelectCategory((category + direction + categories.Count) %
+                categories.Count);
         }
 
         private void OnEnable() =>

@@ -2,7 +2,6 @@ using REmind.Common.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace REmind.Gameplay.Demo
@@ -74,10 +73,8 @@ namespace REmind.Gameplay.Demo
         private void Update()
         {
             if (!opened || closing || Time.frameCount == openedFrame) return;
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame ||
-                    keyboard.numpadEnterKey.wasPressedThisFrame ||
-                    keyboard.escapeKey.wasPressedThisFrame))
+            // Read here, not through the scope: a notice can open without navigation.
+            if (MenuKeys.Pressed(MenuAction.Submit) || MenuKeys.Pressed(MenuAction.Cancel))
                 Close();
         }
 
