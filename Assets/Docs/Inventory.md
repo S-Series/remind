@@ -31,7 +31,9 @@ amounts, ability multipliers, rounding, world progress, and spending UI remain
 separate work.
 `TryPurchaseSong` spends a caller-chosen item price and sets song ownership in
 one write. An owned song is never charged again; a failed write changes nothing.
-Price, currency choice, and shop UI are not decided yet.
+The shop (decided 2026-12-15) sells songs only, for memory fragments only.
+The price is each song's Purchase Price on its SongData asset (default 5). The shop
+overlay exists; no song requires purchase yet and Home has no shop button.
 The lower-level `RecordResult` method only changes chart records;
 `RecordAndSaveResult` is the first-clear award and persistence boundary.
 

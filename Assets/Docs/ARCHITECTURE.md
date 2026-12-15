@@ -34,7 +34,7 @@ Shared는 두 앱에서 우연히 재사용할 수 있는 모든 코드를 뜻�
 
 ## 3. Chart Data Flow
 
-곡별 폴더의 `data.json`은 여러 난이도가 공유하는 곡 식별자, 제목, 아티스트,
+곡별 폴더의 `SongData` 에셋(ScriptableObject)은 여러 난이도가 공유하는 곡 식별자, 제목, 아티스트,
 음원, 선택 화면 미리듣기 구간, 공통 재킷 등 곡 카탈로그 정보를 소유한다.
 곡 파일의 난이도 목록은 난이도/레벨, 채보 제작자와 채보 경로를 소유한다.
 난이도별 채보는 BPM·박자·시간 보정, 노트와 Effect·연출 규칙을 소유한다.
@@ -51,11 +51,12 @@ Shared는 두 앱에서 우연히 재사용할 수 있는 모든 코드를 뜻�
 
 | 소유 파일 | 필드명 | 의미 |
 | --- | --- | --- |
-| 곡 `data.json` | `musicId`, `title`, `artist`, `audioFile` | 곡 식별자와 공통 표시·음원 정보. 음원 기본값 `audio.mp3` |
-| 곡 `data.json` | `musicVolumeMultiplier` | 곡 음악 볼륨 배수 `0`~`2`. 기본값 `1`은 AudioSource 볼륨 `0.5` |
-| 곡 `data.json` | `previewStartMs`, `previewDurationMs` | 곡 선택 화면의 미리듣기 구간 |
-| 곡 `data.json` | `jacketFile`, `jacketIllustrator` | 공통 재킷과 일러스트레이터. 재킷 기본값 `art.jpg` |
-| 난이도별 채보 | `level`, `author`, `extraName` | 숫자 레벨과 채보 제작자. `extraName`은 `Extra.rd`의 표시명 |
+| 곡 SongData | `musicId`, `title`, `artist`, `audioClip` | 곡 식별자와 공통 표시·음원 정보. 음원은 에셋 참조 |
+| 곡 SongData | `musicVolumeMultiplier` | 곡 음악 볼륨 배수 `0`~`2`. 기본값 `1`은 AudioSource 볼륨 `0.5` |
+| 곡 SongData | `previewStartMs`, `previewDurationMs` | 곡 선택 화면의 미리듣기 구간 |
+| 곡 SongData | `jacket`, `jacketIllustrator` | 공통 재킷(에셋 참조)과 일러스트레이터 |
+| 곡 SongData | `charts[].level*` | 난이도별 레벨. 숫자(1~20 + 소수 0~9) 또는 문자열 |
+| 난이도별 채보 | `level`, `author`, `extraName` | 채보 제작자와 SongData 레벨의 초기값. `extraName`은 `Extra.rd`의 표시명 |
 | 난이도별 채보 | `jacketFile` | 선택적 전용 재킷. 기본 `<difficultyId>.jpg`, 파일이 없으면 공통 재킷 사용 |
 | 난이도별 채보 | `musicId`와 고정 파일명 | 곡 ID는 파일 내부, 난이도 ID는 `Easy.rd`·`Normal.rd`·`Hard.rd`·`Chaos.rd`·`Extra.rd` 파일명에서 결정 |
 | 난이도별 채보 | `baseBpm`, `bpmChanges`, `musicStartCorrectionMs` | 채보의 시간 계산과 음원 정렬 |
@@ -65,7 +66,7 @@ Shared는 두 앱에서 우연히 재사용할 수 있는 모든 코드를 뜻�
 현행 계약에 반영됐다. 나머지 목표 필드 중 `.rd`와 로더에 없는 필드는 이미 지원한다고
 간주하지 않는다. 선택 화면의 BPM 표기는 채보의 시간 데이터에서 산출하며, 곡 파일에
 독립된 BPM 원본을 중복 저장하지 않는다. 버전은 파일 계약마다 따로 관리한다.
-현재 곡 `data.json`과 `.rd`는 `formatVersion`, Runtime Package는 `Version`을 쓴다.
+현재 `.rd`는 `formatVersion`, Runtime Package는 `Version`을 쓴다.
 현행 곡 목록 계약과 샘플의 파일 배치는 [MusicContent.md](MusicContent.md),
 제작/실행 파일 계약은 [ChartFormat.md](ChartFormat.md)에 기록한다.
 
@@ -278,8 +279,8 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   기존 Character 씬은 제거했다.
   NON의 월드 해금·통상 재화·히든 해금 raw stat 50과 basis 50은 중립 배율 100%를
   뜻하는 조정 가능한 개발값이다. 네 번째 stat은 미정이며 스킬·성장·실제 지급은
-  아직 연결하지 않았다. 기본 Normal은 시작 0/최대 100이다. `non`은 폭풍 캐릭터를 선택할 수 있을 때까지
-  `StormGameRuleConfig.asset`(시작 100)을 사용한다. 이후 `non`을 기본 에셋으로 되돌린다.
+  아직 연결하지 않았다. 기본 Normal은 시작 0/최대 100이고 `non`이 이 기본 에셋을 쓴다.
+  `StormGameRuleConfig.asset`(시작 100)은 폭풍 캐릭터용으로 남겨 두었고 지금은 어떤 캐릭터도 쓰지 않는다.
   Normal의 보정 기준은 200이며 분모는 틱 가중치를 반영한 노트 수다. [게이지 규칙](RhythmSystem.md#10-판정-결과와-게이지) 참조.
 - Home의 MUSIC 버튼은 하이어라키에 저장된 `MusicSelect` 곡 선택 화면을 연다.
   Play를 누르면 선택한 곡·난이도와 현재 장착한 캐릭터의 정의·게이지 규칙을
@@ -300,7 +301,7 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   요약으로 확정한다. `AppRoot`는 이 요약을 Result 씬으로 한 번 전달하고 즉시
   비운다. Result 씬은 곡 카탈로그에서 제목·아티스트·재킷·난이도를 읽어 표시한다.
   곡·난이도별 최고 점수, 클리어 이력, 플레이 횟수, 최고 콤보와 곡 즐겨찾기는
-  Game 전용 로컬 JSON에 저장한다. v1~v6의 기존 데이터를 보존해 v7로 읽고,
+  Game 전용 로컬 JSON에 저장한다. v1~v7의 기존 데이터를 보존해 v8(읽은 이야기 ID 추가)로 읽고,
   최고 점수와 최고 램프는 곡·난이도별로 독립 갱신한다.
   시도 ID가 있는 결과는 `settlements`로 중복 정산을 막는다. 미지원 미래 버전이나 복구 불가 저장은
   새 빈 데이터로 덮어쓰지 않고 시작 오류를 표시한다. Music Select는 최고 점수·즐겨찾기를,

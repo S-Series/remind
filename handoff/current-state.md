@@ -32,7 +32,7 @@ updated: 2026-12-14
 | 작업 | 내용 | 기록 |
 | --- | --- | --- |
 | 폭풍 수치 50% + 전용 에셋 | 초당 0.75, P+ +1.25, P +1, Great +0.5, Miss -4.5, 체력 35 이하 Miss -2.5. 관성 800ms / k 0.5 / ×3 유지. `StormGameRuleConfig.asset`(시작 100) 추가, `DefaultGameRuleConfig.asset`은 Normal로 복구 | `handoff/storm-gauge.md` |
-| `non` 임시 Storm 연결 | 폭풍 캐릭터가 없어 `non.asset`의 gaugeRule이 Storm 에셋을 가리킨다. 제거 조건: 폭풍 캐릭터를 고를 수 있게 되면 `non`을 Default로 되돌린다 | `handoff/storm-gauge.md` |
+| `non` 임시 Storm 연결 (12-15 해제) | 12-15 마스터 결정으로 `non.asset`의 gaugeRule을 Default(Normal)로 되돌렸다. Storm 에셋은 폭풍 캐릭터용으로 남김 | `handoff/storm-gauge.md` |
 | 폭풍 게이지 바 | `StormGaugeBar` + `Game.unity`의 `Ceil Canvas/Storm Gauge Bar`. 임시 단색 막대, Storm일 때만 보임 | `handoff/storm-gauge-bar.md` |
 | 롱노트 틱 판정 | 틱 간격 16분음표, 틱 비중 탭의 1/4, 다시 잡은 토막 하나만 Miss. 공용 규칙 `LongNoteTickRule`(ChartCore) | `handoff/long-note-ticks.md` |
 | 스토리 해금 조건 | `IStoryUnlockCondition` + 조합 조건(`AllOf`/`AnyOf`), 새 파일만 추가. 아직 어떤 화면도 호출하지 않는다 | `handoff/story-unlock-conditions.md` |
@@ -75,8 +75,8 @@ updated: 2026-12-14
 
 ## 마스터 결정 대기
 
-- 폭풍 캐릭터: 이름, 초상화, 소유 방식. 정해지면 `non`의 임시 Storm 연결을 뗀다.
-- 상점·가격·재화, 기억 조각의 쓸 곳 (`TryPurchaseSong`은 있음). 함께 정하기로 했다.
+- 폭풍 캐릭터: 이름, 초상화, 소유 방식. `non`은 12-15에 Normal(Default 에셋)로 되돌렸다. 폭풍 캐릭터가 생기기 전까지 Game에서 폭풍 게이지를 고를 방법이 없다.
+- 상점: 12-15에 정함(기억 조각만, 곡만, 곡당 기본 5조각). 틀은 [song-shop](song-shop.md). 남은 결정은 어느 곡을 구매곡으로 할지, Home의 상점 버튼 위치.
 - 화면 세부 3개: 빠른 재시작에 쓸 키와 누르는 시간, 옵션 패널을 여는 키, 기록·수집 화면에 넣을 항목의 범위.
 - 시스템 게이지 골격 (`data.json`의 `systemGaugeId` 위치 미확정).
 - 폭풍 임의값: 기준 길이 120초, 관성 반감기 800ms / k 0.5 / 상한 ×3.

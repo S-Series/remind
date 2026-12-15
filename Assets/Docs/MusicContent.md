@@ -3,40 +3,60 @@
 > 현행 곡 카탈로그 계약 — 2026-10-04 검토
 > 제작 형식은 [ChartFormat.md](ChartFormat.md), 진행 상태는 [TASKS.md](TASKS.md)를 따른다.
 
-`data.json` 형식 버전 1은 한 곡의 공통 정보만 소유한다. 난이도별 레벨·제작자·
+곡마다 하나의 `SongData` 에셋(ScriptableObject, `SongDataAsset`)이 그 곡의 공통 정보와
+난이도별 레벨의 원본이다(2026-12-15 마스터 결정으로 `data.json`을 대체했다). 제작자·Extra 표시명·
 전용 재킷·노트·시간·Effect는 `.rd`가 소유한다. 일반 채보는 v1, Knob 경로나 유한 Camera가 있으면 v3로 저장한다. 기존 v2도 읽는다.
-Game은 ChartMaker가 검증해 출력한 실행 패키지를 받으며 `.rd`를 직접 읽지 않는다.
+Game은 카탈로그 갱신 때 만든 실행 패키지를 받으며 `.rd`를 직접 읽지 않는다.
+
+**ChartMaker는 작업 중인 `.rd` 파일 하나만 본다.** 곡 폴더의 SongData, 음원, 재킷을 읽거나
+저장하지 않는다. 음원은 마지막에 쓴 파일을 다시 열고, 없으면 고르는 창을 띄운다(`.rd`에 음원 경로는 없다).
+곡별 음량 배수도 ChartMaker에는 적용하지 않는다. 게임에 넣을 때는 작업자가 `.rd`를 곡 폴더로 옮기고,
+`musicId` 일치와 고정 파일명 같은 검사는 카탈로그 갱신(`MusicCatalogBuilder.Rebuild`)이 한다.
 
 Unity Project 창에서 우클릭해 `Remind > Music Folder`를 선택하면
 `Assets/Data/Music/<musicId>/`에 새 곡 폴더를 만든다. 곡 ID·제목·아티스트와
 난이도를 입력하고 `Create Music Folder`를 누르면 생성한 폴더가 선택된다.
-최소 한 난이도를 체크하며 기본 선택은 Hard다. 선택한 난이도의 빈 `.rd`와 `data.json`이 생성된다.
+최소 한 난이도를 체크하며 기본 선택은 Hard다. 선택한 난이도의 빈 `.rd`와 `<musicId>.asset`(SongData)이 생성된다.
 채보의 기본값은 BPM 120, 시작 보정 0ms, 제작자 `Unknown`, 레벨 0이다.
 Extra를 선택하면 표시명을 입력한다. 고급 설정에서는 날짜, 시즌, 미리듣기, 볼륨,
 재킷 제작자, 숨김 유형, Puzzle 안내와 구매 여부를 정한다.
 
 음원과 재킷은 선택 사항이다. 지정한 원본 파일은 형식을 유지해 곡 폴더에 복사하며
-복사본 재킷은 Sprite로 가져온다. 생성 상태는 `draft`이고, 미디어를 나중에 추가하면서
-빈 채보를 열고 저장할 수 있다. 기존 폴더 또는 동일한 곡 ID가 있으면 생성을 거부한다.
+복사본 재킷은 Sprite로 가져오고 SongData에 연결한다. 생성 상태는 `draft`다.
+기존 폴더 또는 동일한 곡 ID가 있으면 생성을 거부한다.
+SongData만 따로 만들려면 `Create > REmind > Song Data`를 쓴다. 곡 폴더 바로 아래에 SongData는 하나만 둔다.
 
-`Remind > Music Data`를 선택하면 현재 폴더에서
-기본 `data.json`의 이름을 편집하고 생성한다. 폴더를 따로 선택할 필요가 없다.
-기존 파일은 덮어쓰지 않으며 충돌 시 `data 1.json` 같은 고유 이름을 사용한다.
-카탈로그는 `data.json`만 읽으므로 등록할 곡 폴더에 최종 이름을 `data.json`으로 맞춘다.
-Packages 등 `Assets` 외부에는 생성하지 않는다.
-`musicId`·`title`·`artist`의 생성 기본값은 `default`, 미리듣기는 시작 `0ms`와 길이 `5000ms`(5초)다.
-등록 전 `musicId`를 곡마다 고유하게 바꾸고 채보의 ID와 맞춘다. 기존 곡의 실제 값은 바꾸지 않는다.
-`date`는 생성 시 PC 로컬 시각을 `yyyy-MM-dd HH:mm:ss`로 기록하며 자동 갱신하지 않는다.
-기존 곡의 날짜는 그대로 유지한다. 날짜는 현재 작성용 메타데이터이며 공개·해금 판정에는 사용하지 않는다.
-기본값과 `_guide` 원본은 `Assets/Editor/MusicDataTemplate.json`에 있다.
+SongData는 Inspector에서 고친다. 여러 개를 함께 선택하면 한꺼번에 고칠 수 있다.
 
-새 파일은 `metadataStatus: "draft"`라 카탈로그에서 제외된다. 음원·재킷·고정 이름의 채보를 준비한 뒤
-`metadataStatus`를 `test`로 변경하면 등록된다. 등록 대상 곡은 `Assets/Data/Music/<곡 폴더>/`에 둔다.
-`Music Data` 메뉴는 `data.json` 한 파일을 만든다. `draft` 이외의 곡은 기존 콘텐츠 검증을 그대로 수행한다.
+| 칸 | 뜻 |
+| --- | --- |
+| Music Id | 1~80자의 영문·숫자·`_`·`-`. 채보의 `musicId`와 같아야 한다. 저장 데이터가 쓰므로 공개 뒤에는 바꾸지 않는다 |
+| Metadata Status | `draft`는 카탈로그에서 제외. 그 밖의 값(예: `test`)은 등록 |
+| Audio Clip, Jacket | 음원과 공통 재킷의 에셋 참조. 등록 곡은 둘 다 필요 |
+| Music Volume Multiplier | `0`~`2`. 음악 볼륨은 이 값 × 0.5 |
+| Preview Start / Duration Ms | 곡 선택 미리듣기. 길이는 0 초과 |
+| Hidden Type, Unlock Hint | 숨김 유형과 Puzzle 안내문 |
+| Requires Purchase, Purchase Price | 상점 구매 필요 여부와 가격(기억 조각, 기본 5) |
+| Date | 추가한 시각. 게임은 쓰지 않는다 |
+| Charts | 폴더의 `.rd`마다 한 줄. 카탈로그 갱신 때 다시 만든다 |
+
+**Charts의 레벨**은 SongData가 원본이다. 난이도마다 두 방식 중 하나를 고른다.
+
+- Number: 정수 자리 1~20과 소수 자리 0~9를 드롭다운으로 고른다. `12`와 `7`이면 "12.7"로 보인다.
+  정수 자리의 `-`는 미정이며 화면에 `-`로 나온다. 정수 레벨도 "12.0"처럼 소수 자리까지 보인다.
+- Text: 특수 표기용 문자열. 적은 그대로 보인다. 곡 선택의 레벨 필터·정렬에서는 레벨 없음으로 취급한다.
+
+곡 선택의 레벨 필터와 정렬은 정수 자리만 본다. Charts의 제작자·Extra 이름·BPM은 `.rd`에서 읽은 값이라 여기서 고치지 않는다.
+`.rd`가 처음 보일 때만 `.rd`의 `level`이 레벨 초기값으로 들어오고, 그 뒤로 Game은 `.rd`의 `level`을 쓰지 않는다.
+`.rd`가 폴더에서 사라지면 그 줄(레벨 포함)도 다음 갱신 때 사라진다. `draft` 곡의 Charts는 갱신하지 않는다.
+
+`.rd` 파일을 선택하면 Inspector에서 헤더 값(Music ID, Author, Extra Name, Jacket File, Base BPM,
+Music Start Correction)을 고치고 `Save to .rd`로 저장한다. 노트 줄은 바꾸지 않으며 기존 채보 저장 경로를 거쳐
+전체 검증과 `.rd.bak`이 유지된다. **Base BPM과 시작 보정은 그 채보의 모든 노트 타이밍을 움직인다.**
 
 ```text
 Assets/Data/Music/i/
-  data.json
+  i.asset             # SongData
   audio.mp3
   art.jpg
   Hard.rd
@@ -74,6 +94,7 @@ Assets/Data/Music/i/
   스크립트를 추가하되 Gameplay 어셈블리 귀속을 함께 연결한다. 빈 스크립트나 공통 코드 복제본은 두지 않는다.
   일반 Normal·Hard 공용 규칙은 기존 `Assets/Settings/Gameplay/Rules/`에 유지한다.
 - `requiresPurchase`는 곡의 이용 권한 정책이다. 참이면 사용자 `isOwned`가 있어야 플레이할 수 있다.
+  상점 가격은 `purchasePrice`(기억 조각 개수, 1 이상, 생략 시 5)로 곡마다 정한다. 재화는 기억 조각 하나다.
   소유와 해금은 독립적이다. 유료 히든곡은 소유만으로 공개되지 않으며, 해금만 된 경우 정보는 보이지만
   플레이에는 소유가 필요하다. 무료 일반곡은 두 사용자 값이 없어도 기존처럼 플레이할 수 있다.
   동일한 Game 정책을 곡 선택 화면과 선택한 곡의 Game 준비 경계에서 확인한다.
@@ -82,17 +103,15 @@ Assets/Data/Music/i/
   `Extra.rd` 다섯 개로 고정한다. 존재하는 파일만 해당 난이도로 등록하며 최소
   한 개가 필요하다. 파일명이 난이도 ID를 정한다. ID는 각각
   `easy`·`normal`·`hard`·`chaos`·`extra`이며 `.rd`에는 중복 저장하지 않는다.
-- 각 `.rd`는 숫자 `level`과 문자열 `author`를 가진다. `level: 0`은 테스트용
-  미정 표시다. `Extra.rd`는 표시용 문자열 `extraName`도 필수로 가진다.
+- 각 `.rd`는 숫자 `level`과 문자열 `author`를 가진다. `level`은 SongData 레벨의
+  초기값으로만 쓰인다. `Extra.rd`는 표시용 문자열 `extraName`도 필수로 가진다.
   기록·해금의 난이도 ID는 표시명과 무관하게 `extra`다.
 - 원본 곡 데이터와 채보는 곡 폴더 바로 아래에 둔다. 생성된 실행 패키지만
-  채보 폴더의 `rmp/` 하위 폴더에 모은다. `data.json`의 선택적 `audioFile`은
-  기본 `audio.mp3`, 선택적 `jacketFile`은 기본 `art.jpg`이다. 파일 참조에는
-  같은 곡 폴더의 파일명만 허용한다.
+  채보 폴더의 `rmp/` 하위 폴더에 모은다. 음원과 공통 재킷은 SongData의 에셋 참조다.
 - `musicVolumeMultiplier`는 곡별 음악 볼륨 배수이며 범위는 `0`~`2`,
   생략 시 `1`이다. AudioSource 음악 볼륨은 `musicVolumeMultiplier × 0.5`로
   계산한다. 따라서 `0`은 무음, `1`은 `0.5`, `2`는 `1`이다. Music Select
-  미리듣기·Game 재생과 ChartMaker의 곡 데이터 기반 음원 불러오기에 적용한다.
+  미리듣기·Game 재생에 적용한다. ChartMaker에는 적용하지 않는다.
   Game에서는 여기에 사용자 BGM 설정(`AppRoot.MusicGain`)을 곱하고 마스터 볼륨은
   AudioListener에서 적용한다. ChartMaker는 Game 사용자 설정을 읽지 않는다.
 - `.rd`의 선택적 `jacketFile`은 난이도 전용 재킷이다. 기본 파일명은
@@ -100,13 +119,11 @@ Assets/Data/Music/i/
   명시한 재킷 파일이 없으면 오류로 처리한다. 파일명에는 폴더 경로를 넣지 않는다.
 - 현재 `i`·`designant`는 테스트 콘텐츠이며 레벨·채보 제작자에 미정 값이 있다. 사용자 점수·해금·즐겨찾기와
   세션별 판정 상태는 이 파일에 저장하지 않는다.
-- ChartMaker는 곡 폴더의 채보를 열거나 저장할 때 고정 파일명·식별자·채보별
-  표시 데이터를 확인한다.
+- ChartMaker는 곡 폴더 여부를 확인하지 않는다. 고정 파일명·식별자 검사는 카탈로그 갱신이 한다.
   Effect의 정의와 파라미터는 `eventDictionary` 항목 안에서 함께 저장한다.
-- Music Select는 `Assets/Data/Music/*/data.json`을 기준으로 만든
+- Music Select는 각 곡 폴더의 SongData를 기준으로 만든
   `MusicCatalog.asset`의 곡마다 `Music Track.prefab`을 실행 중 인스턴스화한다.
-  곡명·아티스트는 같은 `data.json`에서, 기본 재킷과 음악은 각각 `jacketFile`과
-  `audioFile` 참조에서 온다. 카탈로그 생성 시 고정 이름의 채보 파일을 찾고 ID를 확인하고
+  곡명·아티스트·기본 재킷·음악은 같은 SongData에서 온다. 카탈로그 생성 시 고정 이름의 채보 파일을 찾고 ID를 확인하고
   난이도 전용 재킷 또는 기본 재킷을 연결하며,
   난이도 ID·레벨·제작자·Extra 표시명을 기록한다. Music Select는
   EASY/NORMAL/HARD/CHAOS와 Extra를 다섯 Holder에 표시한다. Extra의 이름은
@@ -134,6 +151,9 @@ Assets/Data/Music/i/
   빌드는 재생성하지 않는다. 잘못된 곡 식별자나 누락된 재킷·음악·채보는 오류로
   알린다. 파일을 가져올 때의 자동 재생성이 실패하면 카탈로그와 `rmp/`가 이전
   내용으로 남으며, Console에 "Music catalog rebuild FAILED" 오류가 뜬다.
+  그 상태로 에디터에서 Play를 누르면 `MusicCatalogPlayGuard`가 창을 띄워 Play를
+  취소하거나 그대로 진행할지 묻는다(ChartMaker·TestPlay 씬과 batchmode는 묻지 않는다).
+  재생성이 성공하면 풀린다. 에디터를 다시 켜면 실패 기록은 사라진다.
   Game 빌드는 파일 시스템의 `Assets/Data/Music`을 직접 순회하지 않는다.
 - Music Select의 Play는 선택 ID를 `AppRoot`에 기록하고 Game으로 이동한다.
   Game은 카탈로그의 패키지 ID와 선택 ID를 대조하고 음원·곡 볼륨과 함께 세션을
