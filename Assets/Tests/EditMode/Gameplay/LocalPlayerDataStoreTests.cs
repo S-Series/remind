@@ -46,7 +46,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(750000d, progress.BestScore);
             Assert.IsTrue(progress.Cleared);
             Assert.AreEqual(2, progress.PlayCount);
-            StringAssert.Contains("\"version\": 7", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 8", File.ReadAllText(path));
             Assert.AreEqual(1L, reloaded.MemoryFragmentCount);
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
@@ -70,7 +70,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
             Assert.AreEqual(0L, reloaded.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 7", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 8", File.ReadAllText(path));
         }
 
         [TestCase(true)]
@@ -98,7 +98,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(unlocked,
                 store.IsSongDifficultyUnlocked("designant", "extra"));
             Assert.AreEqual(0L, store.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 7", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 8", File.ReadAllText(path));
         }
 
         [Test]

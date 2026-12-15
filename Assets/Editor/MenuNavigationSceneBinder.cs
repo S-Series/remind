@@ -50,10 +50,13 @@ public static class MenuNavigationSceneBinder
             if (!button)
                 throw new InvalidOperationException("Missing Result button: " + names[column]);
             // A disabled button (NEXT) is skipped by the grid lookup at runtime.
-            NavigationNode node = Node(button, 0, column);
+            NavigationNode node = Node(button, 1, column);
             nodes.Add(node);
             if (column == names.Length - 1) initial = node;
         }
+        // Optional row above MUSIC SELECT; hidden unless the result opened a story.
+        Button story = root.Find("NEW_STORY_Button")?.GetComponent<Button>();
+        if (story) nodes.Add(Node(story, 0, names.Length - 1));
         MenuNavigationController controller = Controller(actions.gameObject, scene);
         NavigationScope scope = Scope(actions.gameObject, controller, nodes, initial,
             actions.MusicSelect);

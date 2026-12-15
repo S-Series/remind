@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using REmind.Common.UI;
 using REmind.Gameplay.Demo;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,7 +22,9 @@ namespace REmind.Gameplay.Tests
                 navigation.ShowRoot(home);
                 int quits = 0;
 
-                ExitConfirmPopup popup = ExitConfirmPopup.Create(canvas, null);
+                ExitConfirmPopup popup = Object.Instantiate(
+                    AssetDatabase.LoadAssetAtPath<ExitConfirmPopup>(
+                        "Assets/Prefabs/UI/ExitConfirmPopup.prefab"), canvas.transform);
                 Assert.IsFalse(popup.gameObject.activeSelf);
                 Assert.IsTrue(popup.Open(navigation, () => quits++));
                 Assert.IsFalse(popup.Open(navigation, () => quits++), "Already open.");

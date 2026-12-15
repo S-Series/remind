@@ -42,7 +42,7 @@ namespace REmind.Gameplay
     {
         public const string MemoryFragmentItemId = "currency.memory_fragment";
 
-        private const int CurrentVersion = 7;
+        private const int CurrentVersion = 8;
 
         [Serializable]
         private sealed class SaveDocument
@@ -55,6 +55,7 @@ namespace REmind.Gameplay
             public List<SongAccessRecord> songAccess = new List<SongAccessRecord>();
             public List<ItemRecord> inventory = new List<ItemRecord>();
             public List<SettlementReceipt> settlements = new List<SettlementReceipt>();
+            public List<string> readStoryIds = new List<string>();
         }
 
         // JsonUtility normalizes missing/null lists to empty lists, hiding damaged saves.
@@ -68,6 +69,7 @@ namespace REmind.Gameplay
             [DataMember] public SongAccessProbe[] songAccess;
             [DataMember] public ItemProbe[] inventory;
             [DataMember] public SettlementReceiptProbe[] settlements;
+            [DataMember] public object[] readStoryIds;
         }
 
         [DataContract]
@@ -380,6 +382,22 @@ namespace REmind.Gameplay
             document = candidate;
         }
 
+        public bool IsStoryRead(string storyId) =>
+            !string.IsNullOrWhiteSpace(storyId) &&
+            document.readStoryIds.Contains(storyId);
+
+        /// <summary>Saves the entry as read. A failed save leaves it unread and throws.</summary>
+        public void MarkStoryRead(string storyId)
+        {
+            if (string.IsNullOrWhiteSpace(storyId))
+                throw new ArgumentException("Story ID is missing.", nameof(storyId));
+            if (IsStoryRead(storyId)) return;
+            SaveDocument candidate = CloneDocument();
+            candidate.readStoryIds.Add(storyId);
+            Persist(candidate);
+            document = candidate;
+        }
+
         public bool TryGetBestRecord(string musicId, string difficultyId,
             out double score, out RankGrade rank)
         {
@@ -627,7 +645,8 @@ namespace REmind.Gameplay
                     musicId = receipt.musicId,
                     difficultyId = receipt.difficultyId,
                     resultHash = receipt.resultHash
-                })
+                }),
+            readStoryIds = new List<string>(document.readStoryIds)
         };
 
         private ChartRecord FindRecord(string musicId, string difficultyId)
@@ -688,7 +707,8 @@ namespace REmind.Gameplay
                 (header.version >= 2 && header.ownedCharacterIds == null) ||
                 (header.version >= 3 && header.songAccess == null) ||
                 (header.version >= 5 && header.inventory == null) ||
-                (header.version >= 6 && header.settlements == null))
+                (header.version >= 6 && header.settlements == null) ||
+                (header.version >= 8 && header.readStoryIds == null))
                 throw new FormatException("Player data fields are missing.");
             if (header.version >= 7)
                 foreach (ChartProbe chart in header.charts)
@@ -804,6 +824,13 @@ namespace REmind.Gameplay
                     !attemptIds.Add(receipt.attemptId))
                     throw new FormatException("Invalid or duplicate settlement receipt.");
             }
+            if (document.version < 8) document.readStoryIds = new List<string>();
+            if (document.readStoryIds == null)
+                throw new FormatException("Invalid read story list.");
+            var storyIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string storyId in document.readStoryIds)
+                if (string.IsNullOrWhiteSpace(storyId) || !storyIds.Add(storyId))
+                    throw new FormatException("Invalid or duplicate read story ID.");
             document.version = CurrentVersion;
             return document;
         }

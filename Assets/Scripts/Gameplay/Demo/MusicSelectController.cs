@@ -59,6 +59,9 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private TMP_Text sortFilterLabel;
         [SerializeField] private Image selectedRank;
         [SerializeField] private Sprite[] rankSprites = new Sprite[5];
+        // Frame drawn behind the rank letters; same RankGrade index as rankSprites.
+        [SerializeField] private Image selectedRankBorder;
+        [SerializeField] private Sprite[] rankBorderSprites = new Sprite[0];
         [SerializeField] private ClearLampDisplay clearLamp = new ClearLampDisplay();
         [SerializeField] private GameObject[] categoryIndicators;
         [SerializeField] private Color optionNormal = new(0.05f, 0.08f, 0.17f, 0.78f);
@@ -549,6 +552,13 @@ namespace REmind.Gameplay.Demo
             if (!access.CanPlay)
             {
                 StopPreview();
+                // Only ownership is missing: offer the shop on this song.
+                if (!access.NeedsUnlock && AppRoot.Current &&
+                    AppRoot.Current.TryOpenShop(navigation, track.MusicId, () =>
+                    {
+                        track.RefreshAccess();
+                        Refresh();
+                    })) return;
                 ShowNotice(access.ShowPuzzleHint ? track.UnlockHint
                     : access.NeedsUnlock ? "아직 해금되지 않은 난이도입니다."
                     : "이 곡의 이용 권한이 필요합니다.",
@@ -901,6 +911,13 @@ namespace REmind.Gameplay.Demo
                 selectedRank.sprite = hasRecord && (uint)progress.BestRank < rankSprites.Length
                     ? rankSprites[(int)progress.BestRank] : null;
                 selectedRank.enabled = selectedRank.sprite;
+            }
+            if (selectedRankBorder)
+            {
+                selectedRankBorder.sprite = hasRecord &&
+                    (uint)progress.BestRank < rankBorderSprites.Length
+                    ? rankBorderSprites[(int)progress.BestRank] : null;
+                selectedRankBorder.enabled = selectedRankBorder.sprite;
             }
         }
 

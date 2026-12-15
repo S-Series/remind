@@ -17,7 +17,7 @@ namespace REmind.Gameplay.Tests
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 
         [UnityTest]
-        public IEnumerator StoryClickAndSubmit_ShowPendingNoticeAndKeepKeyboardNavigation()
+        public IEnumerator StoryClickAndSubmit_WithoutAppRootReportAndKeepKeyboardNavigation()
         {
             yield return new EnterPlayMode();
             var root = new GameObject("Home Pending Story Test");
@@ -60,14 +60,18 @@ namespace REmind.Gameplay.Tests
                 navigation.ShowRoot(scope);
                 Assert.That(events.currentSelectedGameObject, Is.SameAs(story.gameObject));
 
+                // Story now opens AppRoot's overlay (StoryOverlayTests). Without
+                // an AppRoot it must report that and leave Home usable.
+                LogAssert.Expect(LogType.Error, "Home Story overlay is unavailable.");
                 story.OnPointerClick(new PointerEventData(events) { button = PointerEventData.InputButton.Left });
-                Assert.That(text.GetValue(label), Is.EqualTo("추후 공개됩니다."));
+                Assert.That(text.GetValue(label), Is.EqualTo("준비 중"));
                 Assert.That(navigation.ActiveScope, Is.SameAs(scope));
                 Assert.That(events.currentSelectedGameObject, Is.SameAs(story.gameObject));
 
                 text.SetValue(label, "준비 중");
+                LogAssert.Expect(LogType.Error, "Home Story overlay is unavailable.");
                 story.OnSubmit(new BaseEventData(events));
-                Assert.That(text.GetValue(label), Is.EqualTo("추후 공개됩니다."));
+                Assert.That(text.GetValue(label), Is.EqualTo("준비 중"));
                 Assert.That(navigation.ActiveScope, Is.SameAs(scope));
                 Assert.That(events.currentSelectedGameObject, Is.SameAs(story.gameObject));
                 story.OnMove(new AxisEventData(events) { moveDir = MoveDirection.Right });

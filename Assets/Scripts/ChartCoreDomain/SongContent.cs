@@ -32,6 +32,7 @@ namespace REmind.Charting
             HiddenType = hiddenType;
             UnlockHint = source.UnlockHint ?? string.Empty;
             RequiresPurchase = source.RequiresPurchase;
+            PurchasePrice = source.PurchasePrice ?? SongContentCodec.DefaultPurchasePrice;
         }
 
         public string MusicId { get; }
@@ -49,6 +50,8 @@ namespace REmind.Charting
         public SongHiddenType HiddenType { get; }
         public string UnlockHint { get; }
         public bool RequiresPurchase { get; }
+        /// <summary>Shop price in memory fragments. Only used when RequiresPurchase is true.</summary>
+        public int PurchasePrice { get; }
     }
 
     /// <summary>Canonical song chart filenames; the filename owns the difficulty ID.</summary>
@@ -103,6 +106,7 @@ namespace REmind.Charting
         public const int CurrentFormatVersion = 1;
         public const string DefaultAudioFile = "audio.mp3";
         public const string DefaultJacketFile = "art.jpg";
+        public const int DefaultPurchasePrice = 5;
         private const string FormatName = "REmindSong";
 
         public static SongContent Parse(string json)
@@ -137,6 +141,8 @@ namespace REmind.Charting
             if (!double.IsFinite(source.PreviewStartMs) || source.PreviewStartMs < 0 ||
                 !double.IsFinite(source.PreviewDurationMs) || source.PreviewDurationMs <= 0)
                 throw new FormatException("Preview start and duration must be valid milliseconds.");
+            if (source.PurchasePrice.HasValue && source.PurchasePrice.Value <= 0)
+                throw new FormatException("purchasePrice must be 1 or more.");
             if (source.Charts != null)
                 throw new FormatException("charts belongs in the fixed .rd files, not data.json.");
             return new SongContent(source, ParseHiddenType(source.HiddenType));
@@ -219,6 +225,7 @@ namespace REmind.Charting
         [DataMember(Name = "hiddenType")] public string HiddenType { get; set; }
         [DataMember(Name = "unlockHint")] public string UnlockHint { get; set; }
         [DataMember(Name = "requiresPurchase")] public bool RequiresPurchase { get; set; }
+        [DataMember(Name = "purchasePrice")] public int? PurchasePrice { get; set; }
         [DataMember(Name = "charts", EmitDefaultValue = false)] public object[] Charts { get; set; }
     }
 }

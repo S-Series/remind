@@ -11,8 +11,6 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private MenuNavigationController navigation;
         [SerializeField] private TMP_Text storyStatus;
 
-        private ExitConfirmPopup exitConfirm;
-
         private void Awake()
         {
             if (!navigation || !navigation.InitialScope) return;
@@ -25,9 +23,38 @@ namespace REmind.Gameplay.Demo
             navigation.InitialScope.SetCancelAction(ExitGame);
         }
 
+        private void OnEnable()
+        {
+            if (!AppRoot.Current) return;
+            AppRoot.Current.StoryStateChanged += RefreshStoryStatus;
+            RefreshStoryStatus();
+        }
+
+        private void OnDisable()
+        {
+            if (AppRoot.Current)
+                AppRoot.Current.StoryStateChanged -= RefreshStoryStatus;
+        }
+
         public void OpenStory()
         {
-            if (storyStatus) storyStatus.text = "추후 공개됩니다.";
+            if (!AppRoot.Current || !AppRoot.Current.TryOpenStory(navigation))
+                Debug.LogError("Home Story overlay is unavailable.", this);
+        }
+
+        // No Home button calls this yet; Music Select opens the shop for an unowned song.
+        public void OpenShop()
+        {
+            if (!AppRoot.Current || !AppRoot.Current.TryOpenShop(navigation))
+                Debug.LogError("Home Shop overlay is unavailable.", this);
+        }
+
+        // Only open, unread entries are counted; hidden ones never show here.
+        private void RefreshStoryStatus()
+        {
+            if (!storyStatus) return;
+            int unread = AppRoot.Current.UnreadStoryCount;
+            storyStatus.text = unread > 0 ? "새 이야기 " + unread : string.Empty;
         }
 
         public void OpenMusic() => AppRoot.NavigateToScene("MusicSelect");
@@ -53,21 +80,14 @@ namespace REmind.Gameplay.Demo
         /// <summary>Asks first. Cancel is the default choice.</summary>
         public void ExitGame()
         {
-            if (AppRoot.Current && (AppRoot.Current.IsTransitioning ||
-                AppRoot.Current.IsSettingsOpen)) return;
-            if (!exitConfirm)
+            if (!AppRoot.Current)
             {
-                // The popup borrows the canvas and font of a Home label.
-                Canvas canvas = storyStatus ? storyStatus.canvas : null;
-                if (!canvas || !navigation)
-                {
-                    Debug.LogWarning("Home has no canvas for the exit confirmation.", this);
-                    Application.Quit();
-                    return;
-                }
-                exitConfirm = ExitConfirmPopup.Create(canvas.rootCanvas, storyStatus.font);
+                Debug.LogWarning("Home has no AppRoot for the exit confirmation.", this);
+                Application.Quit();
+                return;
             }
-            exitConfirm.Open(navigation, Application.Quit);
+            // Quietly ignored while a transition or another overlay is up.
+            AppRoot.Current.TryOpenExitConfirm(navigation, Application.Quit);
         }
     }
 }

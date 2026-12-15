@@ -4,6 +4,7 @@ using REmind.Gameplay.Chart;
 using REmind.Gameplay.Characters;
 using REmind.Gameplay.Effects;
 using REmind.Gameplay.Input.Judgement;
+using REmind.Gameplay.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -40,6 +41,7 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private TMP_Text selectionTitle;
         [SerializeField] private TMP_Text selectionDetail;
         [SerializeField] private TMP_Text hudText;
+        [SerializeField] private QuickRestartIndicator quickRestartIndicator;
         [SerializeField] private TMP_Text resultTitle;
         [SerializeField] private TMP_Text resultDetail;
         [SerializeField] private TMP_Text errorDetail;
@@ -223,9 +225,10 @@ namespace REmind.Gameplay.Demo
             {
                 hudText.text = $"{songTitle}    Score {sessionState.CurrentScore:0}    " +
                     $"Combo {sessionState.CurrentCombo}    Health {sessionState.CurrentHealth:0}";
-                if (screen == Screen.Playing && quickRestart.Progress > 0f)
-                    hudText.text += $"    Restart {quickRestart.Progress * 100f:0}%";
             }
+            if (quickRestartIndicator)
+                quickRestartIndicator.SetProgress(
+                    screen == Screen.Playing ? quickRestart.Progress : 0f);
         }
 
         // A lane bound to the same key (an old save) keeps the key for play.

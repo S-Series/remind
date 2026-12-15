@@ -24,6 +24,12 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private Image rankImage;
         [SerializeField] private ClearLampDisplay clearLamp = new ClearLampDisplay();
         [SerializeField] private Sprite[] rankSprites = new Sprite[5];
+        // Frame drawn behind the rank letters; same RankGrade index as rankSprites.
+        [SerializeField] private Image rankBorder;
+        [SerializeField] private Sprite[] rankBorderSprites = new Sprite[0];
+        // Shown only when this result opened story entries.
+        [SerializeField] private Button newStoryButton;
+        [SerializeField] private TMP_Text newStoryLabel;
         [SerializeField] private TMP_Text clearTypeValue;
         [SerializeField] private TMP_Text[] judgementCounts = new TMP_Text[4];
         [SerializeField] private TMP_Text[] judgementPercents = new TMP_Text[4];
@@ -111,6 +117,12 @@ namespace REmind.Gameplay.Demo
                     ? rankSprites[(int)result.Rank] : null;
                 rankImage.enabled = rankImage.sprite;
             }
+            if (rankBorder)
+            {
+                rankBorder.sprite = (uint)result.Rank < rankBorderSprites.Length
+                    ? rankBorderSprites[(int)result.Rank] : null;
+                rankBorder.enabled = rankBorder.sprite;
+            }
             clearLamp.Show(result.Lamp);
             string caption = result.IsAutoPlay ? "AUTO PLAY" :
                 result.Lamp == ClearLamp.PM ? "PURE MEMORIZED" :
@@ -141,6 +153,10 @@ namespace REmind.Gameplay.Demo
             }
             PresentProgress(result);
             PresentReward(result);
+            int newStories = AppRoot.Current && !result.IsAutoPlay
+                ? AppRoot.Current.LastResultNewStoryIds.Count : 0;
+            if (newStoryButton) newStoryButton.gameObject.SetActive(newStories > 0);
+            Set(newStoryLabel, "새 이야기 " + newStories + "편 · 읽기");
             if (retryButton) retryButton.interactable = true;
         }
 
@@ -219,6 +235,11 @@ namespace REmind.Gameplay.Demo
             {
                 rankImage.sprite = null;
                 rankImage.enabled = false;
+            }
+            if (rankBorder)
+            {
+                rankBorder.sprite = null;
+                rankBorder.enabled = false;
             }
             clearLamp.Show(ClearLamp.None);
             Set(rankCaption, string.Empty);

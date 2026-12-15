@@ -51,16 +51,8 @@ public static class ResultSceneDataBinder
             Set<TMP_Text>(serialized, layout, "scoreValue", "03_Score/Score_Value");
             Set<TMP_Text>(serialized, layout, "clearTypeValue", "03_Score/Idle_Label");
             Set<Image>(serialized, layout, "rankImage", "04_Rank/Rank Icon");
-            SerializedProperty sprites = serialized.FindProperty("rankSprites");
-            string[] grades = { "d", "c", "b", "a", "s" };
-            sprites.arraySize = grades.Length;
-            for (int index = 0; index < grades.Length; index++)
-            {
-                string path = "Assets/Art/UI/Rank/rank_" + grades[index] + "_glyph_200.png";
-                Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-                if (!sprite) throw new InvalidOperationException("Missing rank sprite: " + path);
-                sprites.GetArrayElementAtIndex(index).objectReferenceValue = sprite;
-            }
+            PlayUiPrefabBuilder.AssignRankSprites(serialized, "rankSprites", "glyph");
+            PlayUiPrefabBuilder.AssignRankSprites(serialized, "rankBorderSprites", "border");
             SetArray<TMP_Text>(serialized, layout, "judgementCounts", new[]
             {
                 "05_Judgements/Perfect+/Count", "05_Judgements/Perfect/Count",

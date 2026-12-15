@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using REmind.Charting;
 using REmind.Common.UI;
 using REmind.Gameplay.Characters;
 using REmind.Gameplay.Demo;
 using REmind.Gameplay.Items;
 using REmind.Gameplay.Presentation;
+using REmind.Gameplay.Shop;
+using REmind.Gameplay.Story;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -45,6 +48,12 @@ namespace REmind.Gameplay
         [SerializeField] private SceneTransitionController sceneTransition;
         [SerializeField] private SettingsPopupController settingsPopup;
         [SerializeField] private CharacterOverlayController characterOverlay;
+        [SerializeField] private ExitConfirmPopup exitConfirm;
+        [SerializeField] private StoryCatalog storyCatalog;
+        [SerializeField] private StoryOverlayController storyOverlay;
+        // The shop lists songs from this catalog; nothing else here reads it.
+        [SerializeField] private MusicCatalog shopCatalog;
+        [SerializeField] private ShopOverlayController shopOverlay;
         [SerializeField] private CharacterCatalog characterCatalog;
         [SerializeField] private ItemCatalog itemCatalog;
         [SerializeField] private MusicUnlockLibrary musicUnlockLibrary;
@@ -54,6 +63,11 @@ namespace REmind.Gameplay
 
         public bool LastResultIsNewRecord { get; private set; }
         public bool LastResultWasFirstClear { get; private set; }
+        /// <summary>Story entries the last saved result opened, in reading order.</summary>
+        public IReadOnlyList<string> LastResultNewStoryIds { get; private set; } =
+            Array.Empty<string>();
+        /// <summary>Raised when an entry is saved as read or the story screen closes.</summary>
+        public event Action StoryStateChanged;
         public long MemoryFragmentCount => playerData?.MemoryFragmentCount ?? 0L;
         public bool TrySpendMemoryFragments(long quantity)
         {
@@ -163,6 +177,18 @@ namespace REmind.Gameplay
             if (characterOverlay.IsOverlayOpen) return true;
             characterOverlay.OpenOverlay(navigation);
             return characterOverlay.IsOverlayOpen;
+        }
+
+        /// <summary>Asks before quitting. Cancel is the default choice.</summary>
+        public bool TryOpenExitConfirm(MenuNavigationController navigation,
+            Action onConfirm)
+        {
+            if (duplicate || IsTransitioning || !exitConfirm || !navigation ||
+                IsSettingsOpen ||
+                characterOverlay && characterOverlay.IsOverlayOpen ||
+                storyOverlay && storyOverlay.IsOpen)
+                return false;
+            return exitConfirm.IsOpen || exitConfirm.Open(navigation, onConfirm);
         }
 
         /// <summary>Called when Bootstrap has finished presenting its logo and loading its startup data.</summary>
@@ -435,6 +461,7 @@ namespace REmind.Gameplay
             pendingResult = null;
             LastResultIsNewRecord = false;
             LastResultWasFirstClear = false;
+            LastResultNewStoryIds = Array.Empty<string>();
         }
 
         public bool TryGetSelectedPlayConditions(
@@ -494,8 +521,10 @@ namespace REmind.Gameplay
                 pendingResult = result;
                 LastResultIsNewRecord = false;
                 LastResultWasFirstClear = false;
+                LastResultNewStoryIds = Array.Empty<string>();
                 return;
             }
+            List<string> storiesBefore = OpenStoryIds();
             bool previouslyCleared = playerData.TryGetProgress(result.MusicId,
                 result.DifficultyId, out ChartProgressSnapshot previous) &&
                 previous.Cleared;
@@ -507,6 +536,147 @@ namespace REmind.Gameplay
             LastResultWasFirstClear = applied && result.IsCleared && !result.IsFailed &&
                 !previouslyCleared;
             LastResultIsNewRecord = newRecord;
+            LastResultNewStoryIds = StoryList.NewlyOpened(storiesBefore,
+                OpenStoryIds());
+        }
+
+        /// <summary>Open entries nobody has read yet. 0 when story data is unavailable.</summary>
+        public int UnreadStoryCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (StoryRow row in BuildStoryRows(null))
+                    if (row.State == StoryRowState.Unread) count++;
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Opens the story list over the calling screen. With
+        /// <paramref name="onlyIds"/> it lists just those entries, and a single
+        /// one opens straight into its text (the Result notification).
+        /// </summary>
+        public bool TryOpenStory(MenuNavigationController navigation,
+            IReadOnlyList<string> onlyIds = null)
+        {
+            if (duplicate || IsTransitioning || !storyOverlay || !storyCatalog ||
+                !navigation || playerData == null || IsSettingsOpen ||
+                characterOverlay && characterOverlay.IsOverlayOpen ||
+                exitConfirm && exitConfirm.IsOpen)
+                return false;
+            if (storyOverlay.IsOpen) return true;
+            return storyOverlay.Open(navigation, () => BuildStoryRows(onlyIds),
+                MarkStoryRead, onlyIds != null && onlyIds.Count == 1,
+                () => StoryStateChanged?.Invoke());
+        }
+
+        /// <summary>
+        /// Opens the song shop over the calling screen. Prices come from each
+        /// song's data; the only currency is the memory fragment.
+        /// </summary>
+        public bool TryOpenShop(MenuNavigationController navigation,
+            string focusMusicId = null, Action onClosed = null)
+        {
+            if (duplicate || IsTransitioning || !shopOverlay || !shopCatalog ||
+                !navigation || playerData == null ||
+                !string.IsNullOrEmpty(playerDataError) || IsSettingsOpen ||
+                characterOverlay && characterOverlay.IsOverlayOpen ||
+                exitConfirm && exitConfirm.IsOpen ||
+                storyOverlay && storyOverlay.IsOpen)
+                return false;
+            if (shopOverlay.IsOpen) return true;
+            return shopOverlay.Open(navigation, BuildShopItems,
+                () => MemoryFragmentCount, PurchaseSong, focusMusicId, onClosed);
+        }
+
+        private List<ShopSongItem> BuildShopItems()
+        {
+            var songs = new List<SongContent>();
+            foreach (MusicCatalogEntry entry in shopCatalog.Songs)
+            {
+                if (entry == null || !entry.SongData) continue;
+                try
+                {
+                    songs.Add(SongContentCodec.Parse(entry.SongData.text));
+                }
+                catch (FormatException exception)
+                {
+                    // Music Select skips the same broken entry.
+                    Debug.LogWarning("Shop skipped " + entry.MusicId + ": " +
+                        exception.Message, this);
+                }
+            }
+            return SongShop.Build(songs, GetSongAccess, playerData.OwnsSong,
+                MemoryFragmentCount);
+        }
+
+        /// <summary>Null on success; otherwise the message to show. Nothing is charged on failure.</summary>
+        private string PurchaseSong(SongContent song)
+        {
+            try
+            {
+                if (!song.RequiresPurchase) return "구매할 수 없는 곡입니다.";
+                return playerData.TryPurchaseSong(itemCatalog, song.MusicId,
+                    LocalPlayerDataStore.MemoryFragmentItemId, song.PurchasePrice)
+                    ? null : "구매하지 못했습니다. 기억 조각이 부족하거나 이미 보유한 곡입니다.";
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+                return "저장하지 못했습니다. 기억 조각은 차감되지 않았습니다.";
+            }
+        }
+
+        private List<StoryRow> BuildStoryRows(IReadOnlyList<string> onlyIds)
+        {
+            var rows = new List<StoryRow>();
+            if (!storyCatalog || playerData == null) return rows;
+            try
+            {
+                foreach (StoryRow row in StoryList.Build(storyCatalog.Entries,
+                    new PlayerDataStoryUnlockFacts(playerData),
+                    playerData.IsStoryRead))
+                    if (onlyIds == null || Contains(onlyIds, row.Entry.Id))
+                        rows.Add(row);
+            }
+            catch (FormatException exception)
+            {
+                Debug.LogError("Story catalog is invalid: " + exception.Message, this);
+                rows.Clear();
+            }
+            return rows;
+        }
+
+        private List<string> OpenStoryIds()
+        {
+            var ids = new List<string>();
+            foreach (StoryRow row in BuildStoryRows(null))
+                if (row.CanRead) ids.Add(row.Entry.Id);
+            return ids;
+        }
+
+        /// <summary>Null on success; otherwise the message to show. The entry stays unread on failure.</summary>
+        private string MarkStoryRead(string storyId)
+        {
+            try
+            {
+                playerData.MarkStoryRead(storyId);
+                StoryStateChanged?.Invoke();
+                return null;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+                return "저장하지 못했습니다. 다시 시도해 주세요.";
+            }
+        }
+
+        private static bool Contains(IReadOnlyList<string> ids, string id)
+        {
+            foreach (string candidate in ids)
+                if (string.Equals(candidate, id, StringComparison.Ordinal)) return true;
+            return false;
         }
 
         public bool TryGetBestRecord(string musicId, string difficultyId,
