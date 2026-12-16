@@ -66,6 +66,24 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void CharacterPurchaseSpendsAndGrantsTogetherAndNeverChargesTwice()
+        {
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            store.GrantItem(catalog, Currency, 4L);
+            Assert.IsFalse(store.TryPurchaseCharacter(catalog, "storm", Currency, 5L));
+            Assert.IsFalse(store.OwnsCharacter("storm"));
+            Assert.AreEqual(4L, store.GetItemQuantity(Currency));
+
+            store.GrantItem(catalog, Currency, 4L);
+            Assert.IsTrue(store.TryPurchaseCharacter(catalog, "storm", Currency, 5L));
+            Assert.IsFalse(store.TryPurchaseCharacter(catalog, "storm", Currency, 5L));
+
+            LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(reloaded.OwnsCharacter("storm"));
+            Assert.AreEqual(3L, reloaded.GetItemQuantity(Currency));
+        }
+
+        [Test]
         public void ExactBalancePurchaseRemovesTheEmptyItemRecord()
         {
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);

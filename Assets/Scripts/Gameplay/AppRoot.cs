@@ -401,6 +401,46 @@ namespace REmind.Gameplay
             return true;
         }
 
+        /// <summary>
+        /// Buys a locked character with memory fragments at the price on its
+        /// definition. Nothing is charged on failure.
+        /// </summary>
+        public bool TryPurchaseCharacter(string characterId, out string error)
+        {
+            if (playerData == null || !characterCatalog ||
+                !string.IsNullOrEmpty(playerDataError))
+            {
+                error = string.IsNullOrEmpty(playerDataError)
+                    ? "캐릭터 데이터를 준비할 수 없습니다." : playerDataError;
+                return false;
+            }
+            try
+            {
+                if (!characterCatalog.TryGetEntry(characterId,
+                        out CharacterDefinitionAsset entry) ||
+                    entry.PurchasePrice <= 0)
+                {
+                    error = "구매할 수 없는 캐릭터입니다.";
+                    return false;
+                }
+                if (!playerData.TryPurchaseCharacter(itemCatalog, characterId,
+                        LocalPlayerDataStore.MemoryFragmentItemId,
+                        entry.PurchasePrice))
+                {
+                    error = "구매하지 못했습니다. 기억 조각이 부족하거나 이미 보유한 캐릭터입니다.";
+                    return false;
+                }
+                error = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+                error = "저장하지 못했습니다. 기억 조각은 차감되지 않았습니다.";
+                return false;
+            }
+        }
+
         public bool TryEquipCharacter(string characterId, out string error)
         {
             error = playerDataError;

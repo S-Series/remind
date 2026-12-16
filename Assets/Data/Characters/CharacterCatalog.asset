@@ -16,3 +16,4 @@ MonoBehaviour:
   statBasis: 50
   entries:
   - {fileID: 11400000, guid: 7ec99357a4dd443e80958eff9ad2c367, type: 2}
+  - {fileID: 11400000, guid: edcc150c4aec4067ad3611c245a39126, type: 2}

@@ -19,6 +19,8 @@ namespace REmind.Gameplay.Characters
         [SerializeField] private int worldUnlock;
         [SerializeField] private int regularCurrency;
         [SerializeField] private int hiddenUnlock;
+        [Tooltip("Price in memory fragments to unlock this character. 0 = cannot be bought.")]
+        [Min(0)] [SerializeField] private int purchasePrice;
 
         public string CharacterId => characterId;
         public int DefinitionVersion => definitionVersion;
@@ -31,6 +33,7 @@ namespace REmind.Gameplay.Characters
         public int WorldUnlock => worldUnlock;
         public int RegularCurrency => regularCurrency;
         public int HiddenUnlock => hiddenUnlock;
+        public int PurchasePrice => purchasePrice;
 
         public void ValidateForUse()
         {
@@ -50,6 +53,9 @@ namespace REmind.Gameplay.Characters
             if (worldUnlock < 0 || regularCurrency < 0 || hiddenUnlock < 0)
                 throw new InvalidOperationException(
                     $"Character '{characterId}' has a negative stat.");
+            if (purchasePrice < 0)
+                throw new InvalidOperationException(
+                    $"Character '{characterId}' has a negative price.");
             if (float.IsNaN(portraitUv.x) ||
                 float.IsNaN(portraitUv.y) ||
                 float.IsNaN(portraitUv.width) ||

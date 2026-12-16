@@ -41,6 +41,9 @@ namespace REmind.Gameplay.Demo
 
         private MenuNavigationController navigation;
         private string previewCharacterId;
+        // A locked character is bought on the second Begin press; this is the
+        // one whose first press was made.
+        private string purchaseArmedId;
         private static readonly CharacterStatType[] DisplayStats =
         {
             CharacterStatType.WorldUnlock,
@@ -73,7 +76,12 @@ namespace REmind.Gameplay.Demo
             gameObject.SetActive(true);
             previewCharacterId = AppRoot.Current
                 ? AppRoot.Current.EquippedCharacterId : null;
+            purchaseArmedId = null;
             if (errorMessage) errorMessage.text = string.Empty;
+            // Temporary: the prefab has one roster card, so Q/E step through
+            // the catalog until the other cards are authored.
+            scope.SetShortcut(MenuAction.PreviousTab, () => StepRoster(-1));
+            scope.SetShortcut(MenuAction.NextTab, () => StepRoster(1));
             RefreshCharacter();
             SelectTab(0);
             hostNavigation.Push(scope);
@@ -88,7 +96,41 @@ namespace REmind.Gameplay.Demo
             if (!AppRoot.Current || !AppRoot.Current.TryGetCharacterEntryAt(
                 index, out CharacterDefinitionAsset entry)) return;
             previewCharacterId = entry.CharacterId;
+            purchaseArmedId = null;
             if (errorMessage) errorMessage.text = string.Empty;
+            RefreshCharacter();
+        }
+
+        private void StepRoster(int step)
+        {
+            if (!IsOverlayOpen || !AppRoot.Current) return;
+            int count = 0, current = 0;
+            while (AppRoot.Current.TryGetCharacterEntryAt(count,
+                out CharacterDefinitionAsset entry))
+            {
+                if (entry.CharacterId == previewCharacterId) current = count;
+                count++;
+            }
+            if (count > 1) SelectRosterIndex((current + step + count) % count);
+        }
+
+        // First press arms the purchase and shows the price; the second buys.
+        private void BuyPreviewCharacter()
+        {
+            if (!AppRoot.Current.TryGetCharacterEntry(previewCharacterId,
+                    out CharacterDefinitionAsset entry) ||
+                entry.PurchasePrice <= 0) return;
+            if (errorMessage) errorMessage.text = string.Empty;
+            if (purchaseArmedId != previewCharacterId)
+            {
+                purchaseArmedId = previewCharacterId;
+                RefreshCharacter();
+                return;
+            }
+            purchaseArmedId = null;
+            if (!AppRoot.Current.TryPurchaseCharacter(previewCharacterId,
+                    out string error) && errorMessage)
+                errorMessage.text = error;
             RefreshCharacter();
         }
 
@@ -120,6 +162,12 @@ namespace REmind.Gameplay.Demo
         {
             if (!IsOverlayOpen || !presentation ||
                 !presentation.IsInteractive) return;
+            if (AppRoot.Current &&
+                !AppRoot.Current.IsCharacterOwned(previewCharacterId))
+            {
+                BuyPreviewCharacter();
+                return;
+            }
             string error = null;
             if (!AppRoot.Current ||
                 !AppRoot.Current.TryEquipCharacter(previewCharacterId,
@@ -205,9 +253,15 @@ namespace REmind.Gameplay.Demo
                 RefreshStat(i, ability.Stats);
 
             bool owned = app.IsCharacterOwned(previewCharacterId);
-            if (beginButton) beginButton.interactable = owned;
+            int price = selected.PurchasePrice;
+            bool canBuy = !owned && price > 0;
+            if (beginButton) beginButton.interactable = owned || canBuy;
             if (equipStatus)
-                equipStatus.text = !owned ? "미해금" :
+                equipStatus.text = canBuy
+                    ? purchaseArmedId == previewCharacterId
+                        ? $"한 번 더 누르면 구매 (기억 조각 {price}개, 보유 {app.MemoryFragmentCount}개)"
+                        : $"미해금 · 기억 조각 {price}개로 구매"
+                    : !owned ? "미해금" :
                     string.Equals(app.EquippedCharacterId,
                         previewCharacterId, StringComparison.Ordinal)
                         ? "장착 중" : "장착 가능";

@@ -343,6 +343,34 @@ namespace REmind.Gameplay
             document.ownedCharacterIds.Contains(characterId);
 
         /// <summary>
+        /// Spends the price and grants the character in one write. The price and
+        /// the currency item are caller policy; an owned character is never
+        /// charged again.
+        /// </summary>
+        public bool TryPurchaseCharacter(ItemCatalog catalog, string characterId,
+            string currencyItemId, long price)
+        {
+            if (string.IsNullOrWhiteSpace(characterId))
+                throw new ArgumentException("A character ID is required.",
+                    nameof(characterId));
+            RequireItem(catalog, currencyItemId);
+            if (price <= 0)
+                throw new ArgumentOutOfRangeException(nameof(price));
+            if (OwnsCharacter(characterId) ||
+                GetItemQuantity(currencyItemId) < price)
+                return false;
+
+            SaveDocument candidate = CloneDocument();
+            ItemRecord currency = FindItem(candidate, currencyItemId);
+            currency.quantity -= price;
+            if (currency.quantity == 0) candidate.inventory.Remove(currency);
+            candidate.ownedCharacterIds.Add(characterId);
+            Persist(candidate);
+            document = candidate;
+            return true;
+        }
+
+        /// <summary>
         /// Grants the starter once and repairs an unavailable equipped ID. Unknown
         /// owned IDs remain in the save so future content can recognize them.
         /// The caller supplies the validated game catalog, including the starter.

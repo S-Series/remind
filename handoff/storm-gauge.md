@@ -44,3 +44,17 @@ updated: 2026-12-15
 
 - 미확정 수치: 기준 길이 120초, 관성 반감기 800ms / k 0.5 / 상한 x3 (설계 문서 예시값), Great 관성 0
 - 시간 감소분에는 채보 이펙트 피해 배율을 적용하지 않음 (판정이 없어서 모디파이어 인터페이스에 맞지 않음)
+
+## 12-16 폭풍 캐릭터 (임시값)
+
+코디네이터가 정한 임시값으로 폭풍 캐릭터를 넣었다. **이름·초상화·가격·구매 위치는 전부 임시**이고 마스터가 정하면 바꾼다.
+
+- `Assets/Data/Characters/storm.asset`: characterId `storm`, 이름 Storm / STORM, 초상화는 non의 그림과 UV 재사용, 게이지는 `StormGameRuleConfig.asset` 그대로,
+  스탯은 non과 같은 중립값 50/50/50, `purchasePrice: 5`. `CharacterCatalog.asset`에 둘째 항목으로 추가. 기본 소유는 non뿐이라 storm은 잠겨 있다.
+- `CharacterDefinitionAsset.purchasePrice`(0이면 구매 불가), `LocalPlayerDataStore.TryPurchaseCharacter`(차감과 소유를 한 번에 저장), `AppRoot.TryPurchaseCharacter`.
+- 구매 위치는 상점이 아니라 캐릭터 창이다. 12-15 결정이 "상점은 곡만"이라 상점 화면은 안 건드렸다.
+  잠긴 캐릭터에서 Begin을 누르면 가격을 보여 주고, 한 번 더 누르면 기억 조각을 쓰고 해금한다. 그다음 Begin이 장착이다.
+- 캐릭터 창 프리팹에 카드가 하나만 연결돼 있어(마스터가 손본 프리팹이라 빌더를 다시 돌리지 않았다) 임시로 Q/E가 캐릭터를 넘긴다.
+- 테스트 1개 추가(`CharacterPurchaseSpendsAndGrantsTogetherAndNeverChargesTwice`). EditMode 704/705(의도된 1개), 플레이 스모크 통과.
+- 미검증: 캐릭터 창에서 Q/E로 넘기기, 구매 문구가 `equipStatus` 칸에 들어가는지, 구매 뒤 장착하고 폭풍 게이지로 치기.
+- 저장 형식은 그대로다(`ownedCharacterIds`에 추가). 프리팹·씬 변경 없음.
