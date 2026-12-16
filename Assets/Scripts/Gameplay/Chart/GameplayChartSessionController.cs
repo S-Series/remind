@@ -35,6 +35,8 @@ namespace REmind.Gameplay.Chart
         private bool hitEffectBound;
 
         public PreparedGameplayChart CurrentChart { get; private set; }
+        /// <summary>Rule whose chart changes the prepared chart was built with.</summary>
+        public GameRuleConfig PreparedRule { get; private set; }
         public string CurrentSongTitle { get; private set; }
         public string LastError { get; private set; }
         public bool IsPrepared => CurrentChart != null;
@@ -69,9 +71,20 @@ namespace REmind.Gameplay.Chart
                 validateBundledSong: false);
         }
 
+        /// <summary>
+        /// <paramref name="ignoreUnlock"/> lets a takeover play a song that is
+        /// still locked. Ownership is always required.
+        /// </summary>
+        /// <param name="rule">
+        /// Rule the play will start with; its chart changes are applied now.
+        /// Null uses the current selection's rule, then the scene default.
+        /// </param>
         public bool TryPrepareSelectedChart(MusicCatalog catalog,
-            string musicId, string difficultyId)
+            string musicId, string difficultyId, bool ignoreUnlock = false,
+            GameRuleConfig rule = null)
         {
+            if (!rule && AppRoot.Current)
+                AppRoot.Current.TryGetSelectedPlayConditions(out _, out rule);
             if (!catalog || string.IsNullOrWhiteSpace(musicId) ||
                 string.IsNullOrWhiteSpace(difficultyId))
                 return Fail("A song and difficulty must be selected.");
@@ -98,7 +111,7 @@ namespace REmind.Gameplay.Chart
             SongAccessPolicy access = AppRoot.Current
                 ? AppRoot.Current.GetSongAccess(song, difficultyId)
                 : new SongAccessPolicy(song, false, false);
-            if (!access.CanPlay)
+            if (access.NeedsOwnership || (!ignoreUnlock && access.NeedsUnlock))
                 return Fail(access.NeedsOwnership
                     ? "이 곡의 이용 권한이 필요합니다."
                     : "아직 해금되지 않은 난이도입니다.");
@@ -106,7 +119,8 @@ namespace REmind.Gameplay.Chart
             return TryPrepareInternal(difficulty.RuntimePackage.text,
                 validateBundledSong: false, expectedMusicId: musicId,
                 expectedDifficultyId: difficultyId, selectedSong: entry.AudioClip,
-                selectedVolume: song.PlaybackVolume, selectedTitle: song.Title);
+                selectedVolume: song.PlaybackVolume, selectedTitle: song.Title,
+                rule: rule);
         }
 
         private bool TryPrepareInternal(
@@ -116,7 +130,8 @@ namespace REmind.Gameplay.Chart
             string expectedDifficultyId = null,
             AudioClip selectedSong = null,
             float selectedVolume = 1f,
-            string selectedTitle = null)
+            string selectedTitle = null,
+            GameRuleConfig rule = null)
         {
             if (!ResolveReferences(out string referenceError))
             {
@@ -131,11 +146,13 @@ namespace REmind.Gameplay.Chart
                     "Stop gameplay before replacing the prepared chart.");
             }
 
+            if (!rule && gameManager.GameRule)
+                rule = gameManager.GameRule.DefaultConfig;
             PreparedGameplayChart prepared;
             try
             {
-                prepared = GameplayChartPreparation.Prepare(
-                    runtimePackageJson);
+                prepared = GameplayChartPreparation.PrepareTransformed(
+                    runtimePackageJson, rule ? rule.GetChartTransforms() : null);
             }
             catch (Exception exception)
             {
@@ -234,6 +251,7 @@ namespace REmind.Gameplay.Chart
             }
 
             CurrentChart = prepared;
+            PreparedRule = rule;
             CurrentSongTitle = selectedTitle;
             LastError = null;
             return true;
@@ -256,6 +274,7 @@ namespace REmind.Gameplay.Chart
             // guard subscribed (until destruction) so a stale Effect plan can
             // never start while this owner is disabled.
             CurrentChart = null;
+            PreparedRule = null;
             CurrentSongTitle = null;
             if (gameManager &&
                 (gameManager.PlaybackState == PlaybackState.Playing ||
@@ -360,6 +379,7 @@ namespace REmind.Gameplay.Chart
         private string InvalidateLivePreparation()
         {
             CurrentChart = null;
+            PreparedRule = null;
             CurrentSongTitle = null;
             string effectError = null;
             if (effectController && !effectController.ClearPreparation())

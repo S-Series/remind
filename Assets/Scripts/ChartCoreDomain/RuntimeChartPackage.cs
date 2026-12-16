@@ -150,7 +150,12 @@ namespace REmind.Charting
             }
         }
 
-        public static RuntimeChartPackage Import(string json)
+        public static RuntimeChartPackage Import(string json) =>
+            Import(json, null);
+
+        /// <param name="transforms">Applied in order to the stored chart before it is compiled.</param>
+        public static RuntimeChartPackage Import(string json,
+            IReadOnlyList<IChartTransform> transforms)
         {
             if (string.IsNullOrWhiteSpace(json))
                 throw new FormatException("Runtime chart package is empty.");
@@ -243,6 +248,9 @@ namespace REmind.Charting
                 }
                 document.Notes.Add(note);
             }
+            if (transforms != null)
+                foreach (IChartTransform transform in transforms)
+                    transform.Apply(document);
             ChartCompileResult compiled = ChartCompiler.Compile(document,
                 dto.FloorUnitsPerPosition);
             if (!compiled.Succeeded)

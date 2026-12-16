@@ -65,10 +65,16 @@ namespace REmind.Gameplay.Chart
     /// </summary>
     public static class GameplayChartPreparation
     {
-        public static PreparedGameplayChart Prepare(string packageJson)
+        public static PreparedGameplayChart Prepare(string packageJson) =>
+            PrepareTransformed(packageJson, null);
+
+        // Not an overload of Prepare: tests find Prepare by name.
+        /// <param name="transforms">Play-rule chart changes, applied before the chart is compiled.</param>
+        public static PreparedGameplayChart PrepareTransformed(string packageJson,
+            IReadOnlyList<IChartTransform> transforms)
         {
             RuntimeChartPackage package = RuntimeChartPackageCodec.Import(
-                packageJson);
+                packageJson, transforms);
             var metadata = new GameplayChartMetadata(
                 package.MusicId, package.DifficultyId,
                 package.GimmickId, package.Revision);

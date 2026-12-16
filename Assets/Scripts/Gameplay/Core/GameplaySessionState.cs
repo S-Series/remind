@@ -25,7 +25,7 @@ namespace REmind.Gameplay
         private double totalJudgementWeight;
         private double chartLengthMs;
         private int attemptGeneration;
-        private StormGauge stormGauge;
+        private PlayGauge gauge;
 
         public event Action StateChanged;
 
@@ -46,7 +46,11 @@ namespace REmind.Gameplay
             : Math.Max(1, (int)Math.Round(totalJudgementWeight,
                 MidpointRounding.AwayFromZero));
         /// <summary>Live Storm gauge, or null when the rule is not Storm.</summary>
-        public StormGauge StormGauge => stormGauge;
+        public StormGauge StormGauge => (gauge as StormPlayGauge)?.Storm;
+        /// <summary>The attempt's gauge; null before a chart is prepared.</summary>
+        public PlayGauge Gauge => gauge;
+        /// <summary>Current top of the gauge; a rule's gauge may move it during play.</summary>
+        public double CurrentMaxHealth => gauge != null ? gauge.MaxValue : 0d;
 
         private void Awake()
         {
@@ -57,6 +61,11 @@ namespace REmind.Gameplay
                 !GetComponent<StormGaugeDebugOverlay>())
             {
                 gameObject.AddComponent<StormGaugeDebugOverlay>();
+            }
+            if (Application.isPlaying && Debug.isDebugBuild &&
+                !GetComponent<GaugeDebugKeys>())
+            {
+                gameObject.AddComponent<GaugeDebugKeys>();
             }
         }
 
@@ -72,17 +81,17 @@ namespace REmind.Gameplay
 
         private void Update()
         {
-            // Storm drains with chart time between judgements. Paused playback
-            // holds SongTimeMs, so nothing drains while paused.
-            if (stormGauge == null || !gameManager || !gameManager.GamePlay ||
+            // Some gauges (Storm) move with chart time between judgements.
+            // Paused playback holds SongTimeMs, so nothing moves while paused.
+            if (gauge == null || !gameManager || !gameManager.GamePlay ||
                 gameManager.PlaybackState != PlaybackState.Playing)
             {
                 return;
             }
 
-            if (stormGauge.Advance(gameManager.GamePlay.SongTimeMs))
+            if (gauge.Advance(gameManager.GamePlay.SongTimeMs))
             {
-                CurrentHealth = stormGauge.Value;
+                CurrentHealth = gauge.Value;
                 NotifyStateChanged();
             }
         }
@@ -174,7 +183,7 @@ namespace REmind.Gameplay
             totalNoteCount = 0;
             totalJudgementWeight = 0d;
             chartLengthMs = 0d;
-            stormGauge = null;
+            gauge = null;
             CurrentHealth = 0d;
             CurrentCombo = 0;
             CurrentScore = 0d;
@@ -292,13 +301,11 @@ namespace REmind.Gameplay
 
             bool completesChart = totalNoteCount > 0 &&
                 JudgedNoteCount + 1 >= totalNoteCount;
-            if (stormGauge != null)
-            {
-                // Drain up to the judgement's own chart time first, so the
-                // low-health Miss rule sees the gauge as it was at that moment.
-                stormGauge.Advance(judgementEvent.EvaluationTimeMs);
-                CurrentHealth = stormGauge.Value;
-            }
+            gauge ??= CreateGauge(0d, default);
+            // Apply time up to the judgement's own chart time first, so the
+            // judgement sees the gauge as it was at that moment.
+            if (gauge.Advance(judgementEvent.EvaluationTimeMs))
+                CurrentHealth = gauge.Value;
             RuleContext before = new RuleContext(
                 CurrentHealth,
                 CurrentCombo,
@@ -310,15 +317,8 @@ namespace REmind.Gameplay
 
             // A Long tick moves score and gauge by its share of a full note.
             double weight = judgementEvent.Weight;
-            double nextHealth = stormGauge != null
-                ? gameRule.ApplyStormJudgement(stormGauge,
-                    judgementEvent.Result, before, weight)
-                : gameRule.ApplyHealthDelta(
-                    CurrentHealth,
-                    judgementEvent.Result,
-                    before,
-                    WeightedNoteCount,
-                    weight);
+            double nextHealth = gauge.ApplyJudgement(
+                judgementEvent.Result, before, weight);
             double nextScore = gameRule.ClampScore(
                 CurrentScore + (totalJudgementWeight > 0d
                     ? gameRule.MaxScore / totalJudgementWeight * weight *
@@ -345,6 +345,8 @@ namespace REmind.Gameplay
                 false,
                 totalNoteCount > 0 && JudgedNoteCount >= totalNoteCount,
                 judgementEvent.EvaluationTimeMs);
+            gameRule.NotifyJudgementCommitted(new RuleJudgementCommit(
+                judgementEvent.Result, before, after, weight));
             bool failedNow = gameRule.ShouldFail(after);
             bool terminalFailure = failedNow && !gameRule.ContinueAfterFail;
             IsFailed = failedNow;
@@ -369,6 +371,19 @@ namespace REmind.Gameplay
             ResetForFreshSessionAt(songTimeMs);
         }
 
+        /// <summary>
+        /// Health a fresh start begins with instead of the rule's own start
+        /// value; a course sets it to carry its gauge over. Null uses the rule.
+        /// A Storm gauge ignores it.
+        /// </summary>
+        public double? StartHealthOverride { get; set; }
+
+        /// <summary>
+        /// Combo a fresh start begins with instead of 0; a takeover sets it so
+        /// the combo runs on into the next song. Null starts from 0.
+        /// </summary>
+        public int? StartComboOverride { get; set; }
+
         // Tests find this by name through reflection, so it has no overloads.
         private void ResetForFreshSession() => ResetForFreshSessionAt(0d);
 
@@ -385,18 +400,62 @@ namespace REmind.Gameplay
                 0d);
             // Created here (not at configure time) so it uses the rule
             // committed for this attempt. Resume never reaches this.
-            stormGauge = gameRule.CreateStormGauge(WeightedNoteCount,
-                chartLengthMs, startTimeMs, initial);
-            CurrentHealth = stormGauge != null
-                ? stormGauge.Value
-                : gameRule.GetInitialHealth(initial);
-            CurrentCombo = 0;
+            gauge = CreateGauge(startTimeMs, initial);
+            CurrentHealth = gauge.Value;
+            CurrentCombo = Math.Max(0, StartComboOverride ?? 0);
             CurrentScore = 0d;
             JudgedNoteCount = 0;
             IsFailed = false;
             IsCleared = false;
             NotifyStateChanged();
         }
+
+        /// <summary>
+        /// The player's one extra input for play rules, beyond the lanes: a
+        /// rule's HUD calls this (PlayRuleView.TriggerAction). The gauge and
+        /// the rules decide what it does; with none listening it does nothing.
+        /// Only works while playing. Returns true when the gauge changed.
+        /// </summary>
+        public bool TriggerRuleAction()
+        {
+            if (!HasPreparedChart || gauge == null || !gameManager ||
+                !gameManager.GamePlay ||
+                gameManager.PlaybackState != PlaybackState.Playing ||
+                (IsFailed && !gameRule.ContinueAfterFail))
+            {
+                return false;
+            }
+
+            return ApplyRuleAction(gameManager.GamePlay.SongTimeMs);
+        }
+
+        /// <summary>
+        /// Developer tool (editor and development builds): moves the gauge by
+        /// hand so a test does not depend on hitting notes. It does not judge
+        /// anything, so reaching 0 this way does not fail the attempt by itself.
+        /// </summary>
+        public bool DebugAddHealth(double delta)
+        {
+            if (!Debug.isDebugBuild || gauge == null || !gauge.DebugAdd(delta))
+                return false;
+            CurrentHealth = gauge.Value;
+            NotifyStateChanged();
+            return true;
+        }
+
+        private bool ApplyRuleAction(double chartTimeMs)
+        {
+            gauge.Advance(chartTimeMs);
+            bool changed = gauge.HandleAction(chartTimeMs);
+            gameRule.NotifyRuleAction(chartTimeMs);
+            CurrentHealth = gauge.Value;
+            NotifyStateChanged();
+            return changed;
+        }
+
+        private PlayGauge CreateGauge(double startTimeMs, RuleContext initial) =>
+            gameRule.CreateGauge(new GaugeStart(WeightedNoteCount,
+                chartLengthMs, startTimeMs, StartHealthOverride), initial);
 
         private void NotifyStateChanged()
         {

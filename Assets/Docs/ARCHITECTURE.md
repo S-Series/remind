@@ -281,6 +281,11 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
   뜻하는 조정 가능한 개발값이다. 네 번째 stat은 미정이며 스킬·성장·실제 지급은
   아직 연결하지 않았다. 기본 Normal은 시작 0/최대 100이고 `non`이 이 기본 에셋을 쓴다.
   `StormGameRuleConfig.asset`(시작 100)은 폭풍 캐릭터용으로 남겨 두었고 지금은 어떤 캐릭터도 쓰지 않는다.
+  플레이 규칙(2026-12-16): `GameRuleConfig.playRules`에 `PlayRuleDefinition`(추상 에셋)을 넣으면 그 config로 시작하는 판에 적용된다.
+  규칙 하나가 판정·체력 수정자와 판정 확정 통지(`PlayRuleSession`), 준비 단계 채보 변형(Shared의 `IChartTransform`),
+  연출·HUD 프리팹(`PlayRuleView`를 읽기만 함), 전용 게이지(`PlayGauge`), 액션 입력을 내놓을 수 있다.
+  에셋에는 상태를 두지 않고 판마다 세션과 게이지를 새로 만든다. 게이지는 `GameplaySessionState`가 `PlayGauge`로만 다루며
+  내장은 `LifeGauge`(Normal·Easy·Hard·Special Hard)와 `StormPlayGauge`다. 자세한 것은 `handoff/rule-structure.md`.
   Normal의 보정 기준은 200이며 분모는 틱 가중치를 반영한 노트 수다. [게이지 규칙](RhythmSystem.md#10-판정-결과와-게이지) 참조.
 - Home의 MUSIC 버튼은 하이어라키에 저장된 `MusicSelect` 곡 선택 화면을 연다.
   Play를 누르면 선택한 곡·난이도와 현재 장착한 캐릭터의 정의·게이지 규칙을

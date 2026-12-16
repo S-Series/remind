@@ -7,6 +7,13 @@ public abstract class GameRule : MonoBehaviour
     [SerializeField] private GameRuleConfig config;
 
     private readonly List<IRuleModifier> modifiers = new List<IRuleModifier>();
+    // Same order as modifiers.
+    private readonly List<int> modifierPriorities = new List<int>();
+    private static readonly PlayRuleSession[] NoRuleSessions = new PlayRuleSession[0];
+    private static readonly int[] NoRulePriorities = new int[0];
+    // Sessions of the active config's play rules; replaced with the config.
+    private PlayRuleSession[] ruleSessions = NoRuleSessions;
+    private int[] rulePriorities = NoRulePriorities;
     private GameRuleConfig sessionConfig;
     private SessionConfigChange pendingConfigChange;
 
@@ -69,10 +76,13 @@ public abstract class GameRule : MonoBehaviour
         selectedConfig.ValidateForSession();
 
         GameRuleConfig replacement = Instantiate(selectedConfig);
+        PlayRuleSession[] sessions;
+        int[] priorities;
         try
         {
             replacement.hideFlags = HideFlags.HideAndDontSave;
             replacement.ValidateForSession();
+            CreateRuleSessions(replacement, out sessions, out priorities);
         }
         catch
         {
@@ -80,7 +90,8 @@ public abstract class GameRule : MonoBehaviour
             throw;
         }
 
-        pendingConfigChange = new SessionConfigChange(this, replacement);
+        pendingConfigChange = new SessionConfigChange(this, replacement,
+            sessions, priorities);
         return pendingConfigChange;
     }
 
@@ -89,7 +100,35 @@ public abstract class GameRule : MonoBehaviour
         pendingConfigChange?.Rollback();
         GameRuleConfig previous = sessionConfig;
         sessionConfig = null;
+        ReplaceRuleSessions(NoRuleSessions, NoRulePriorities);
         DestroySessionCopy(previous);
+    }
+
+    // Every attempt gets new sessions, so rule state never leaks into a retry.
+    private static void CreateRuleSessions(GameRuleConfig source,
+        out PlayRuleSession[] sessions, out int[] priorities)
+    {
+        var created = new List<PlayRuleSession>();
+        var order = new List<int>();
+        foreach (PlayRuleDefinition definition in source.PlayRules)
+        {
+            PlayRuleSession session = definition.CreateSession();
+            if (session == null) continue;
+            created.Add(session);
+            order.Add(definition.Priority);
+        }
+        sessions = created.Count == 0 ? NoRuleSessions : created.ToArray();
+        priorities = created.Count == 0 ? NoRulePriorities : order.ToArray();
+    }
+
+    private void ReplaceRuleSessions(PlayRuleSession[] next, int[] priorities)
+    {
+        foreach (PlayRuleSession session in ruleSessions)
+            UnregisterModifier(session);
+        ruleSessions = next;
+        rulePriorities = priorities;
+        for (int i = 0; i < next.Length; i++)
+            RegisterModifier(next[i], priorities[i]);
     }
 
     private static void DestroySessionCopy(GameRuleConfig copy)
@@ -104,14 +143,21 @@ public abstract class GameRule : MonoBehaviour
         private GameRule owner;
         private GameRuleConfig replacement;
         private GameRuleConfig previous;
+        private PlayRuleSession[] sessions;
+        private int[] priorities;
+        private PlayRuleSession[] previousSessions;
+        private int[] previousPriorities;
         private bool committed;
         private bool finished;
 
         internal SessionConfigChange(GameRule owner,
-            GameRuleConfig replacement)
+            GameRuleConfig replacement, PlayRuleSession[] sessions,
+            int[] priorities)
         {
             this.owner = owner;
             this.replacement = replacement;
+            this.sessions = sessions;
+            this.priorities = priorities;
         }
 
         public void Commit()
@@ -120,7 +166,10 @@ public abstract class GameRule : MonoBehaviour
                 throw new InvalidOperationException(
                     "This session rule change cannot be committed.");
             previous = owner.sessionConfig;
+            previousSessions = owner.ruleSessions;
+            previousPriorities = owner.rulePriorities;
             owner.sessionConfig = replacement;
+            owner.ReplaceRuleSessions(sessions, priorities);
             committed = true;
         }
 
@@ -144,7 +193,10 @@ public abstract class GameRule : MonoBehaviour
             if (owner.pendingConfigChange == this)
                 owner.pendingConfigChange = null;
             if (committed)
+            {
                 owner.sessionConfig = previous;
+                owner.ReplaceRuleSessions(previousSessions, previousPriorities);
+            }
             GameRuleConfig abandonedCopy = replacement;
             replacement = null;
             previous = null;
@@ -156,22 +208,46 @@ public abstract class GameRule : MonoBehaviour
         public void Dispose() => Rollback();
     }
 
-    public void RegisterModifier(IRuleModifier modifier)
+    /// <summary>
+    /// Modifiers apply from the lowest priority to the highest; equal
+    /// priorities apply in the order they were registered.
+    /// </summary>
+    public void RegisterModifier(IRuleModifier modifier, int priority = 0)
     {
-        if (modifier != null && !modifiers.Contains(modifier))
-        {
-            modifiers.Add(modifier);
-        }
+        if (modifier == null || modifiers.Contains(modifier)) return;
+        int index = modifiers.Count;
+        while (index > 0 && modifierPriorities[index - 1] > priority) index--;
+        modifiers.Insert(index, modifier);
+        modifierPriorities.Insert(index, priority);
     }
 
     public bool UnregisterModifier(IRuleModifier modifier)
     {
-        return modifier != null && modifiers.Remove(modifier);
+        int index = modifier == null ? -1 : modifiers.IndexOf(modifier);
+        if (index < 0) return false;
+        modifiers.RemoveAt(index);
+        modifierPriorities.RemoveAt(index);
+        return true;
     }
 
     public void ClearModifiers()
     {
         modifiers.Clear();
+        modifierPriorities.Clear();
+    }
+
+    /// <summary>
+    /// Call once per final judgement, after its health, score and combo are
+    /// applied and before fail and clear are asked, so a rule that counts
+    /// results can decide the same judgement's outcome.
+    /// </summary>
+    public void NotifyJudgementCommitted(in RuleJudgementCommit commit)
+    {
+        for (int i = 0; i < modifiers.Count; i++)
+        {
+            if (modifiers[i] is IRuleJudgementListener listener)
+                listener.OnJudgementCommitted(commit);
+        }
     }
 
     public TimingSide GetTimingSide(double offsetMs)
@@ -290,6 +366,47 @@ public abstract class GameRule : MonoBehaviour
         double changedHealth = currentHealth + delta * weight;
         return Math.Max(0d, Math.Min(changedHealth, GetMaxHealth(context)));
     }
+
+    public void NotifyRuleAction(double chartTimeMs)
+    {
+        for (int i = 0; i < modifiers.Count; i++)
+        {
+            if (modifiers[i] is IRuleActionListener listener)
+                listener.OnRuleAction(chartTimeMs);
+        }
+    }
+
+    /// <summary>
+    /// The gauge for a new attempt: the one a committed play rule supplies,
+    /// otherwise Storm or the life gauge by the config's gauge type.
+    /// </summary>
+    public PlayGauge CreateGauge(in GaugeStart start, RuleContext context)
+    {
+        PlayGauge custom = null;
+        if (sessionConfig)
+        {
+            foreach (PlayRuleDefinition definition in sessionConfig.PlayRules)
+            {
+                PlayGauge created = definition.CreateGauge(this, start);
+                if (created == null) continue;
+                if (custom != null)
+                    throw new InvalidOperationException(
+                        "More than one play rule supplies a gauge.");
+                custom = created;
+            }
+        }
+        if (custom != null) return custom;
+        StormGauge storm = CreateStormGauge(start.NoteCount,
+            start.ChartLengthMs, start.StartTimeMs, context);
+        return storm != null
+            ? (PlayGauge)new StormPlayGauge(this, storm)
+            : new LifeGauge(this, start, context);
+    }
+
+    /// <summary>Runs a gauge's own judgement delta through the registered modifiers.</summary>
+    public double ModifyHealthDelta(double delta, JudgeResult result,
+        RuleContext context) =>
+        ModifyFractionalHealthDelta(delta, result, context);
 
     /// <summary>Null unless the active rule is a Storm gauge.</summary>
     public StormGauge CreateStormGauge(int noteCount, double chartLengthMs,

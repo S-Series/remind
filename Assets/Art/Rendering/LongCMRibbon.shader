@@ -31,6 +31,7 @@ Shader "REmind/Notes/Long CM Ribbon"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "NoteVisibility.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -59,6 +60,7 @@ Shader "REmind/Notes/Long CM Ribbon"
                 float2 uv : TEXCOORD0;
                 float worldWidth : TEXCOORD1;
                 float face : TEXCOORD2;
+                float3 positionWS : TEXCOORD3;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -68,6 +70,7 @@ Shader "REmind/Notes/Long CM Ribbon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.uv = input.uv;
                 output.face = input.face.x;
                 output.worldWidth = length(unity_ObjectToWorld._m00_m10_m20) * _RibbonWidth;
@@ -76,8 +79,9 @@ Shader "REmind/Notes/Long CM Ribbon"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                half visibility = NoteVisibility(input.positionWS);
                 if (input.face > 0.5)
-                    return _SideColor;
+                    return half4(_SideColor.rgb, _SideColor.a * visibility);
 
                 float edgeDistance = min(input.uv.x, 1.0 - input.uv.x) * input.worldWidth;
                 float antialias = max(fwidth(edgeDistance), 0.00001);
@@ -88,7 +92,7 @@ Shader "REmind/Notes/Long CM Ribbon"
                 half4 fill = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * _TopColor;
                 half3 color = fill.rgb + _EdgeColor.rgb * glow * glow * 0.35;
                 color = lerp(color, _EdgeColor.rgb * _EdgeIntensity, border);
-                return half4(color, lerp(fill.a, 1.0, border));
+                return half4(color, lerp(fill.a, 1.0, border) * visibility);
             }
             ENDHLSL
         }

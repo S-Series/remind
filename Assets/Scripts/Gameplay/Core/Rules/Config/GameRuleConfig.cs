@@ -37,6 +37,10 @@ public sealed class GameRuleConfig : ScriptableObject
     [Header("Long Note")]
     [SerializeField] private LongNoteJudgeMode longNoteJudgeMode = LongNoteJudgeMode.StartAndEnd;
 
+    [Header("Play Rules")]
+    [Tooltip("Extra rules for every play started with this config.")]
+    [SerializeField] private PlayRuleDefinition[] playRules = new PlayRuleDefinition[0];
+
     public JudgeWindows BaseJudgeWindows => baseJudgeWindows;
     public HealthGaugeType GaugeType => gaugeType;
     public int MaxHealth => maxHealth;
@@ -67,6 +71,25 @@ public sealed class GameRuleConfig : ScriptableObject
     public bool ContinueAfterFail =>
         gaugeType != HealthGaugeType.Hard && continueAfterFail;
     public LongNoteJudgeMode LongNoteJudgeMode => longNoteJudgeMode;
+    public System.Collections.Generic.IReadOnlyList<PlayRuleDefinition> PlayRules =>
+        playRules ?? Array.Empty<PlayRuleDefinition>();
+
+    /// <summary>Chart changes of the listed rules, lowest priority first; empty when there are none.</summary>
+    public System.Collections.Generic.List<REmind.Charting.IChartTransform> GetChartTransforms()
+    {
+        var transforms = new System.Collections.Generic.List<REmind.Charting.IChartTransform>();
+        var order = new System.Collections.Generic.List<int>();
+        foreach (PlayRuleDefinition rule in PlayRules)
+        {
+            REmind.Charting.IChartTransform transform = rule ? rule.ChartTransform : null;
+            if (transform == null) continue;
+            int index = transforms.Count;
+            while (index > 0 && order[index - 1] > rule.Priority) index--;
+            transforms.Insert(index, transform);
+            order.Insert(index, rule.Priority);
+        }
+        return transforms;
+    }
 
     /// <summary>Reject malformed authored data before it becomes a live session rule.</summary>
     public void ValidateForSession()
@@ -112,6 +135,13 @@ public sealed class GameRuleConfig : ScriptableObject
                 throw new InvalidOperationException(
                     "Storm gauge values require a positive max health.");
             stormGauge.Validate();
+        }
+        foreach (PlayRuleDefinition rule in PlayRules)
+        {
+            if (!rule)
+                throw new InvalidOperationException(
+                    "GameRuleConfig has an empty play rule slot.");
+            rule.ValidateForUse();
         }
     }
 

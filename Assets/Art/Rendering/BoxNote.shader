@@ -2,6 +2,9 @@ Shader "REmind/Notes/Box Note"
 {
     Properties
     {
+        // Unused. The editor's selection outline asks every material for
+        // _MainTex and logs an error on each repaint when it is missing.
+        [HideInInspector] _MainTex("Unused", 2D) = "white" {}
         [NoScaleOffset] _TopMap("Top (Top / Bottom)", 2D) = "white" {}
         [NoScaleOffset] _FrontMap("Front (Front / Back)", 2D) = "white" {}
         [NoScaleOffset] _SideMap("Side (Left / Right)", 2D) = "white" {}
@@ -41,6 +44,7 @@ Shader "REmind/Notes/Box Note"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "NoteVisibility.hlsl"
 
             TEXTURE2D(_TopMap);
             SAMPLER(sampler_TopMap);
@@ -80,6 +84,7 @@ Shader "REmind/Notes/Box Note"
                 half topFace : TEXCOORD2;
                 float2 faceUV : TEXCOORD3;
                 half faceKind : TEXCOORD4;
+                float3 positionWS : TEXCOORD5;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -89,6 +94,7 @@ Shader "REmind/Notes/Box Note"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
 
                 float3 axisX = unity_ObjectToWorld._m00_m10_m20;
                 float3 axisY = unity_ObjectToWorld._m01_m11_m21;
@@ -160,7 +166,8 @@ Shader "REmind/Notes/Box Note"
                 half strength = lerp(_SideEdgeStrength, 1.0, input.topFace);
                 half3 color = fill.rgb + _EdgeColor.rgb * glow * glow * strength * 0.35;
                 color = lerp(color, _EdgeColor.rgb * _EdgeIntensity * strength, border);
-                return half4(color, lerp(fill.a, 1.0, border));
+                return half4(color, lerp(fill.a, 1.0, border) *
+                    NoteVisibility(input.positionWS));
             }
             ENDHLSL
         }
