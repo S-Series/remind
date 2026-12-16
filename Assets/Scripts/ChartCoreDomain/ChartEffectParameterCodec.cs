@@ -87,6 +87,12 @@ public static class ChartEffectParameterCodec
                     Number(data, "attackMs", 0),
                     Number(data, "releaseMs", 0)), registry);
         }
+        if (typeId == SongTakeoverEffect.TypeId)
+        {
+            if (!string.IsNullOrWhiteSpace(commandId)) throw new FormatException("Song takeover effect has no command ID.");
+            if (!string.IsNullOrWhiteSpace(json)) Only(ReadObject(json));
+            return ValidateDecoded(typeId, commandId, gimmickId, null, registry);
+        }
         if (typeId == "music.call" && gimmickId == "sample")
         {
             if (commandId == "begin-section")

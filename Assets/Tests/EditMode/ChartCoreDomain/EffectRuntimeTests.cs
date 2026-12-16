@@ -174,6 +174,41 @@ namespace REmind.Charting.Tests
             Assert.That(stops, Is.EqualTo(1));
             Assert.That(gimmick.DisposeCount, Is.EqualTo(1));
         }
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SongTakeoverPoint_AsksTheAppAndDoesNothingWhenDeclined(bool appAllows)
+        {
+            var snapshot = Snapshot(new ChartEffectEvent(480, "takeover", SongTakeoverEffect.TypeId, "", 0));
+            Assert.That(ChartEffectParameterCodec.TryDecode(SongTakeoverEffect.TypeId, "", "", "",
+                out object parameters, out string error), Is.True, error);
+            Assert.That(parameters, Is.Null);
+            var prepared = EffectPreparation.Prepare(snapshot.EffectEvents, null, EffectRegistry.CreateDefault(), "");
+            Assert.That(prepared.Succeeded, Is.True);
+            var services = new TakeoverServices { Allow = appAllows };
+            using var runner = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
+                EffectExecutionMode.Gameplay, transitions: services));
+            runner.AdvanceTo(1000);
+            Assert.That(runner.TriggeredCount, Is.EqualTo(1));
+            Assert.That(runner.TransitionRequested, Is.EqualTo(appAllows));
+            Assert.That(services.Asked, Is.EqualTo("|hard"), "The chart names no target; the difficulty is the session's.");
+            Assert.That(services.Requested, Is.EqualTo(appAllows ? "|hard" : null));
+
+            // No app takeover at all (ChartMaker Preview): the point is a no-op.
+            using var preview = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
+                EffectExecutionMode.Preview));
+            preview.AdvanceTo(1000);
+            Assert.That(preview.TransitionRequested, Is.False);
+            Assert.That(preview.Failure, Is.Null);
+        }
+        private sealed class TakeoverServices : IEffectTransitionService
+        {
+            public bool Allow;
+            public string Asked;
+            public string Requested;
+            public bool CanTransitionTo(string music, string difficulty) { Asked = music + "|" + difficulty; return Allow; }
+            public bool RequestTransition(string music, string difficulty, EffectExecutionMode mode)
+            { Requested = music + "|" + difficulty; return true; }
+        }
         [TestCase(100, true)]
         [TestCase(10, false)]
         public void Gimmick_SharesStateAcrossCalls_ConditionalSkipKeepsConnection(double health, bool transitioned)

@@ -99,6 +99,31 @@ namespace REmind.Charting
             }, supportsSeek: true);
     }
 
+    /// <summary>
+    /// Marks the point in a chart where the song may be taken over by another
+    /// one. The chart only says "here"; the app decides whether a takeover is
+    /// allowed right now and which song it leads to. When the app declines,
+    /// or has no takeover (ChartMaker Preview), nothing happens.
+    /// </summary>
+    public sealed class SongTakeoverEffect : Effect
+    {
+        public const string TypeId = "song.takeover";
+        /// <summary>Transition target meaning "the song the app's takeover rule names".</summary>
+        public const string AppDefinedTarget = "";
+
+        protected override void OnStart(EffectExecutionContext context)
+        {
+            string difficulty = context.Session.DifficultyId;
+            if (context.Session.CanTransitionTo(AppDefinedTarget, difficulty))
+                context.Session.RequestTransition(AppDefinedTarget, difficulty);
+            Complete();
+        }
+
+        public static EffectRegistration Registration() => new EffectRegistration(
+            TypeId, "Song takeover point", null, false, null, null,
+            _ => new SongTakeoverEffect(), supportsSeek: true);
+    }
+
     public sealed class CallMusicGimmickEffect : Effect
     {
         public const string TypeId = "music.call";
