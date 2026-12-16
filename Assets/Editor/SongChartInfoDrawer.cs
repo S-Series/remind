@@ -9,8 +9,8 @@ using UnityEngine;
 [CustomPropertyDrawer(typeof(SongChartInfo))]
 public sealed class SongChartInfoDrawer : PropertyDrawer
 {
-    private static readonly string[] WholeLabels = BuildLabels(SongChartInfo.MaxLevelWhole, true);
-    private static readonly string[] DecimalLabels = BuildLabels(9, false);
+    internal static readonly string[] WholeLabels = BuildLabels(SongChartInfo.MaxLevelWhole, true);
+    internal static readonly string[] DecimalLabels = BuildLabels(9, false);
 
     private static string[] BuildLabels(int max, bool undecided)
     {
@@ -63,7 +63,7 @@ public sealed class SongChartInfoDrawer : PropertyDrawer
                 (bpmMin == bpmMax ? bpmMin.ToString("0.##") : bpmMin.ToString("0.##") + "-" + bpmMax.ToString("0.##")));
     }
 
-    private static void Popup(Rect rect, SerializedProperty value, string[] labels)
+    internal static void Popup(Rect rect, SerializedProperty value, string[] labels)
     {
         EditorGUI.showMixedValue = value.hasMultipleDifferentValues;
         EditorGUI.BeginChangeCheck();

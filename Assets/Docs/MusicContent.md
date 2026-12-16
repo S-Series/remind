@@ -145,7 +145,8 @@ Assets/Data/Music/i/
 - 곡 폴더나 파일을 가져오면 Editor의 `MusicCatalogBuilder`가 카탈로그를 다시
   만든다. 등록된 채보마다 채보 폴더의 `rmp/`에 `<확장자를 뺀 채보 파일명>.rmp.json` 실행 패키지를
   출력하고 카탈로그의 난이도 항목에 연결한다. 수동으로는
-  `REmind/Music/Rebuild Catalog` 메뉴를 쓴다. Game 빌드는 메뉴로 시작하든
+  `REmind/Music/Rebuild Catalog` 메뉴를 쓴다. 여러 곡의 레벨·가격·히든 같은 값은
+  `REmind/Music/Song Table` 창에서 표로 고치고 같은 창의 버튼으로 저장과 재생성을 한다. Game 빌드는 메뉴로 시작하든
   Build Profiles 창에서 시작하든 빌드 직전에 반드시 재생성하고
   (`MusicCatalogBuildPreprocessor`), 재생성이 실패하면 빌드를 멈춘다. ChartMaker
   빌드는 재생성하지 않는다. 잘못된 곡 식별자나 누락된 재킷·음악·채보는 오류로
