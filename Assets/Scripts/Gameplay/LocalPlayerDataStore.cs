@@ -41,8 +41,10 @@ namespace REmind.Gameplay
     public sealed class LocalPlayerDataStore
     {
         public const string MemoryFragmentItemId = "currency.memory_fragment";
+        /// <summary>File name inside Application.persistentDataPath.</summary>
+        public const string DefaultFileName = "player-progress-v1.json";
 
-        private const int CurrentVersion = 8;
+        private const int CurrentVersion = 9;
 
         [Serializable]
         private sealed class SaveDocument
@@ -76,6 +78,7 @@ namespace REmind.Gameplay
         private sealed class ChartProbe
         {
             [DataMember] public int? bestLamp;
+            [DataMember] public int? failCount;
         }
 
         [DataContract]
@@ -136,6 +139,8 @@ namespace REmind.Gameplay
             public ClearLamp bestLamp;
             public int playCount;
             public int maxCombo;
+            // Results in a row that were not a clear; a clear sets it back to 0.
+            public int failCount;
         }
 
         private readonly string path;
@@ -418,6 +423,14 @@ namespace REmind.Gameplay
             return record != null;
         }
 
+        /// <summary>
+        /// How many recorded results in a row on this chart were not a clear
+        /// (failed, or finished without clearing). A clear sets it back to 0.
+        /// Attempts that never reach a result (restart, quit) are not counted.
+        /// </summary>
+        public int GetFailCount(string musicId, string difficultyId) =>
+            FindRecord(musicId, difficultyId)?.failCount ?? 0;
+
         public long MemoryFragmentCount =>
             GetItemQuantity(MemoryFragmentItemId);
 
@@ -464,6 +477,8 @@ namespace REmind.Gameplay
             record.cleared |= result.IsCleared && !result.IsFailed;
             record.maxCombo = Math.Max(record.maxCombo, result.MaxCombo);
             if (record.playCount < int.MaxValue) record.playCount++;
+            if (result.IsCleared && !result.IsFailed) record.failCount = 0;
+            else if (record.failCount < int.MaxValue) record.failCount++;
             return newBest;
         }
 
@@ -620,7 +635,8 @@ namespace REmind.Gameplay
                 cleared = record.cleared,
                 bestLamp = record.bestLamp,
                 playCount = record.playCount,
-                maxCombo = record.maxCombo
+                maxCombo = record.maxCombo,
+                failCount = record.failCount
             }),
             favoriteMusicIds = new List<string>(document.favoriteMusicIds),
             ownedCharacterIds = new List<string>(document.ownedCharacterIds),
@@ -715,6 +731,10 @@ namespace REmind.Gameplay
                     if (chart == null || !chart.bestLamp.HasValue ||
                         chart.bestLamp.Value < 0 || chart.bestLamp.Value > (int)ClearLamp.PM)
                         throw new FormatException("Invalid or missing clear lamp.");
+            if (header.version >= 9)
+                foreach (ChartProbe chart in header.charts)
+                    if (!chart.failCount.HasValue || chart.failCount.Value < 0)
+                        throw new FormatException("Invalid or missing fail count.");
             if (header.version >= 4)
                 foreach (SongAccessProbe access in header.songAccess)
                     if (access == null || access.unlockedDifficultyIds == null)
@@ -754,6 +774,8 @@ namespace REmind.Gameplay
                     throw new FormatException("Invalid chart record.");
                 // Older saves record a clear but cannot identify its gauge or judgements.
                 if (document.version < 7) record.bestLamp = ClearLamp.None;
+                // Older saves never counted failures.
+                if (document.version < 9) record.failCount = 0;
                 if (!record.cleared && record.bestLamp != ClearLamp.None)
                     throw new FormatException("A lamp requires a cleared chart.");
             }

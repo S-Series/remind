@@ -46,7 +46,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(750000d, progress.BestScore);
             Assert.IsTrue(progress.Cleared);
             Assert.AreEqual(2, progress.PlayCount);
-            StringAssert.Contains("\"version\": 8", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
             Assert.AreEqual(1L, reloaded.MemoryFragmentCount);
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
@@ -70,7 +70,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
             Assert.AreEqual(0L, reloaded.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 8", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
         }
 
         [TestCase(true)]
@@ -98,7 +98,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(unlocked,
                 store.IsSongDifficultyUnlocked("designant", "extra"));
             Assert.AreEqual(0L, store.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 8", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
         }
 
         [Test]
@@ -459,6 +459,59 @@ namespace REmind.Gameplay.Tests
                 "\"musicId\":\"song\",\"difficultyId\":\"hard\",\"cleared\":true}]," +
                 "\"favoriteMusicIds\":[],\"ownedCharacterIds\":[],\"songAccess\":[]," +
                 "\"inventory\":[],\"settlements\":[]}");
+            Assert.Throws<InvalidDataException>(() => LocalPlayerDataStore.Load(path));
+        }
+
+        [Test]
+        public void FailCountCountsResultsInARowAndAClearResetsIt()
+        {
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(0, store.GetFailCount("song", "hard"));
+            store.RecordAndSaveResult(Result("hard", 100, RankGrade.D, false),
+                null, MemoryCatalog);
+            store.RecordAndSaveResult(Result("hard", 200, RankGrade.D, false),
+                null, MemoryCatalog);
+            store.RecordAndSaveResult(Result("extra", 100, RankGrade.D, false),
+                null, MemoryCatalog);
+
+            store = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(2, store.GetFailCount("song", "hard"));
+            Assert.AreEqual(1, store.GetFailCount("song", "extra"),
+                "Each chart counts on its own.");
+
+            store.RecordAndSaveResult(Result("hard", 900000, RankGrade.A),
+                null, MemoryCatalog);
+            store = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(0, store.GetFailCount("song", "hard"));
+            Assert.AreEqual(1, store.GetFailCount("song", "extra"));
+            store.RecordAndSaveResult(Result("hard", 100, RankGrade.D, false),
+                null, MemoryCatalog);
+            Assert.AreEqual(1, store.GetFailCount("song", "hard"));
+        }
+
+        [Test]
+        public void VersionEightLoadsWithNoFailuresAndSavesAsNine()
+        {
+            File.WriteAllText(path, "{\"version\":8,\"charts\":[{\"bestLamp\":0," +
+                "\"musicId\":\"song\",\"difficultyId\":\"hard\",\"playCount\":3}]," +
+                "\"favoriteMusicIds\":[],\"ownedCharacterIds\":[],\"songAccess\":[]," +
+                "\"inventory\":[],\"settlements\":[],\"readStoryIds\":[]}");
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(0, store.GetFailCount("song", "hard"));
+            store.Save();
+            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
+            Assert.AreEqual(0, LocalPlayerDataStore.Load(path)
+                .GetFailCount("song", "hard"));
+        }
+
+        [TestCase("")]
+        [TestCase("\"failCount\":-1,")]
+        public void VersionNineRejectsDamagedFailCounts(string field)
+        {
+            File.WriteAllText(path, "{\"version\":9,\"charts\":[{" + field +
+                "\"bestLamp\":0,\"musicId\":\"song\",\"difficultyId\":\"hard\"}]," +
+                "\"favoriteMusicIds\":[],\"ownedCharacterIds\":[],\"songAccess\":[]," +
+                "\"inventory\":[],\"settlements\":[],\"readStoryIds\":[]}");
             Assert.Throws<InvalidDataException>(() => LocalPlayerDataStore.Load(path));
         }
 

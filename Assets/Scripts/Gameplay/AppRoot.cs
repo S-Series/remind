@@ -679,6 +679,10 @@ namespace REmind.Gameplay
             return false;
         }
 
+        /// <summary>Results in a row on this chart that were not a clear; 0 after a clear.</summary>
+        public int GetFailCount(string musicId, string difficultyId) =>
+            playerData != null ? playerData.GetFailCount(musicId, difficultyId) : 0;
+
         public bool TryGetBestRecord(string musicId, string difficultyId,
             out double score, out RankGrade rank)
         {
@@ -735,7 +739,7 @@ namespace REmind.Gameplay
             {
                 playerData = LocalPlayerDataStore.Load(
                     System.IO.Path.Combine(Application.persistentDataPath,
-                        "player-progress-v1.json"));
+                        LocalPlayerDataStore.DefaultFileName));
                 if (!itemCatalog || !itemCatalog.TryGetEntry(
                     LocalPlayerDataStore.MemoryFragmentItemId, out _))
                     throw new InvalidOperationException(
