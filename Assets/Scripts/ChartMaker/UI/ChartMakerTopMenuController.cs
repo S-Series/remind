@@ -961,7 +961,9 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
 
         ChartEditHistory.Clear();
         ChartOpened?.Invoke();
-        SetStatus($"Opened: {Path.GetFileName(filePath)}", false);
+        bool loadingMusic = fileToChart.TryLoadRememberedAudio(filePath);
+        SetStatus($"Opened: {Path.GetFileName(filePath)}" +
+            (loadingMusic ? " (loading its last music)" : string.Empty), false);
         Debug.Log($"Chart opened: {Path.GetFullPath(filePath)}", this);
     }
 

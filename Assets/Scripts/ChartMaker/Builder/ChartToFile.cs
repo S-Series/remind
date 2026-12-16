@@ -200,6 +200,9 @@ public sealed class ChartToFile : MonoBehaviour
         savedChartText = chartText;
         recoveredStateRequiresSave = false;
         ChartMakerRecentFiles.RememberChartPath(currentFilePath);
+        // Save As gives the chart a new path; keep its music with it.
+        ChartMakerRecentFiles.RememberAudioForChart(
+            currentFilePath, chartCore.CurrentAudioFilePath);
         ChartSaved?.Invoke(currentFilePath);
     }
 

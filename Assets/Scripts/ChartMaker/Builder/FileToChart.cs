@@ -92,7 +92,12 @@ public sealed class FileToChart : MonoBehaviour
             yield break;
         }
 
-        string recentPath = ChartMakerRecentFiles.LastAudioPath;
+        // The music this chart was last edited with wins over the last music opened.
+        string chartAudioPath = ChartMakerRecentFiles.AudioPathForChart(
+            ChartMakerRecentFiles.LastChartPath);
+        string recentPath = chartAudioPath != null && File.Exists(chartAudioPath)
+            ? chartAudioPath
+            : ChartMakerRecentFiles.LastAudioPath;
 
         if (!string.IsNullOrWhiteSpace(recentPath) &&
             chartCore.LoadAudioFile(recentPath))
@@ -147,6 +152,27 @@ public sealed class FileToChart : MonoBehaviour
                 $"The selected music could not be loaded: {selectedPath}",
                 this);
         }
+    }
+
+    /// <summary>
+    /// Starts loading the music this chart was last edited with on this PC.
+    /// False, with the current music kept, when none is remembered, the file
+    /// is gone, or it is already loaded. Nothing beside the chart is searched.
+    /// </summary>
+    public bool TryLoadRememberedAudio(string chartPath)
+    {
+        ResolveChartCore();
+        string audioPath = ChartMakerRecentFiles.AudioPathForChart(chartPath);
+
+        if (!chartCore || audioPath == null || !File.Exists(audioPath) ||
+            ChartMakerRecentFiles.AreSamePath(
+                chartCore.CurrentAudioFilePath,
+                audioPath))
+        {
+            return false;
+        }
+
+        return chartCore.LoadAudioFile(audioPath);
     }
 
     /// <summary>텍스트를 검증하고 현재 ChartManager와 노트 뷰에 적용합니다.</summary>

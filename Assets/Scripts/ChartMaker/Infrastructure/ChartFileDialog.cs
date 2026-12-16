@@ -261,6 +261,36 @@ internal static class ChartMakerRecentFiles
     public static void RememberAudioPath(string filePath)
     {
         RememberPath(LastAudioPathKey, filePath);
+        RememberAudioForChart(LastChartPath, filePath);
+    }
+
+    // Which music each chart was last edited with. This lives only in this
+    // PC's ChartMaker preferences: the .rd file never stores a music path.
+    private const string ChartAudioKeyPrefix = "REmind.ChartMaker.ChartAudio.";
+
+    /// <summary>The music last used with this chart on this PC, or null.</summary>
+    public static string AudioPathForChart(string chartPath)
+    {
+        return string.IsNullOrWhiteSpace(chartPath)
+            ? null
+            : GetPath(ChartAudioKey(chartPath));
+    }
+
+    public static void RememberAudioForChart(string chartPath, string audioPath)
+    {
+        if (string.IsNullOrWhiteSpace(chartPath) ||
+            string.IsNullOrWhiteSpace(audioPath))
+        {
+            return;
+        }
+
+        RememberPath(ChartAudioKey(chartPath), audioPath);
+    }
+
+    private static string ChartAudioKey(string chartPath)
+    {
+        return ChartAudioKeyPrefix +
+            Path.GetFullPath(chartPath).ToLowerInvariant();
     }
 
     public static void ForgetChartPath()
