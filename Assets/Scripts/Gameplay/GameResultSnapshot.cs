@@ -83,7 +83,15 @@ namespace REmind.Gameplay
         /// <summary>True if Auto Play was enabled or used at any time in this attempt.</summary>
         public bool IsAutoPlay { get; }
         public GameAttemptStartSnapshot AttemptStart { get; }
+        /// <summary>Gauge value when the attempt ended. A course carries it into the next stage.</summary>
+        public double EndHealth { get; }
+        /// <summary>False when the attempt stopped before the song's end, such as a gauge failure.</summary>
+        public bool PlayedToEnd { get; }
+        /// <summary>Score earned in the songs a takeover ran on from. Shown, never saved.</summary>
+        public double CarriedScore { get; }
 
+        /// <summary>What the player sees: this song's score plus the carried one. Records keep Score.</summary>
+        public double DisplayScore => Score + CarriedScore;
         public double ScoreRatio => MaxScore > 0
             ? Math.Max(0d, Math.Min(1d, Score / MaxScore)) : 0d;
         public bool IsAllPerfect => TotalNoteCount > 0 &&
@@ -116,8 +124,14 @@ namespace REmind.Gameplay
             int perfectPlus, int perfect, int great, int miss,
             int maxCombo, int totalNoteCount, bool isCleared, bool isFailed,
             bool isAutoPlay = false,
-            GameAttemptStartSnapshot attemptStart = null)
+            GameAttemptStartSnapshot attemptStart = null,
+            double endHealth = 0d, bool playedToEnd = true,
+            double carriedScore = 0d)
         {
+            if (double.IsNaN(carriedScore) || double.IsInfinity(carriedScore) ||
+                carriedScore < 0d)
+                throw new ArgumentOutOfRangeException(nameof(carriedScore),
+                    "Carried score cannot be negative or non-finite.");
             if (string.IsNullOrWhiteSpace(musicId))
                 throw new ArgumentException("Result needs a music ID.", nameof(musicId));
             if (string.IsNullOrWhiteSpace(difficultyId))
@@ -150,6 +164,9 @@ namespace REmind.Gameplay
             IsFailed = isFailed;
             IsAutoPlay = isAutoPlay;
             AttemptStart = attemptStart;
+            EndHealth = endHealth;
+            PlayedToEnd = playedToEnd;
+            CarriedScore = carriedScore;
         }
     }
 }

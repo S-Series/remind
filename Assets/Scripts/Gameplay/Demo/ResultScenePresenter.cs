@@ -109,7 +109,7 @@ namespace REmind.Gameplay.Demo
             MusicDifficultyEntry difficulty = entry?.FindDifficulty(result.DifficultyId);
             Set(difficultyLevel, !string.IsNullOrEmpty(difficulty?.LevelText)
                 ? difficulty.LevelText : "—");
-            Set(scoreValue, Math.Round(result.Score).ToString("N0", CultureInfo.InvariantCulture));
+            Set(scoreValue, Math.Round(result.DisplayScore).ToString("N0", CultureInfo.InvariantCulture));
             Set(rankValue, result.Rank.ToLabel());
             if (rankImage)
             {

@@ -61,6 +61,23 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void Present_ShowsTheCarriedTakeoverScoreOnTopOfTheSongScore()
+        {
+            using (var fixture = new Fixture())
+            {
+                fixture.Bind();
+                var result = new GameResultSnapshot("song", "hard", 750000, 1000000,
+                    RankGrade.B, 1, 2, 3, 4, 7, 10, true, false,
+                    carriedScore: 400000);
+                fixture.Presenter.Present(result);
+                Assert.That(fixture.Text("scoreValue"), Is.EqualTo("1,150,000"));
+                // The record keeps this song's own score.
+                Assert.That(result.Score, Is.EqualTo(750000));
+                Assert.That(fixture.Text("accuracyValue"), Is.EqualTo("75.0%"));
+            }
+        }
+
+        [Test]
         public void MissingResult_ClearsTheClearTypeAndAllFourJudgementRows()
         {
             using (var fixture = new Fixture())

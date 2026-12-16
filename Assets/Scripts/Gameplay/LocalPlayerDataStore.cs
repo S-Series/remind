@@ -518,7 +518,17 @@ namespace REmind.Gameplay
 
         public bool RecordAndSaveResult(GameResultSnapshot result,
             string unlockTargetMusicId, ItemCatalog itemCatalog,
-            out bool applied)
+            out bool applied) =>
+            RecordAndSaveResult(result, unlockTargetMusicId, itemCatalog,
+                out applied, false);
+
+        /// <summary>
+        /// With <paramref name="unlockPlayedSong"/> the played song itself is
+        /// unlocked up to the played difficulty, cleared or not (a takeover).
+        /// </summary>
+        public bool RecordAndSaveResult(GameResultSnapshot result,
+            string unlockTargetMusicId, ItemCatalog itemCatalog,
+            out bool applied, bool unlockPlayedSong)
         {
             if (result == null) throw new ArgumentNullException(nameof(result));
             if (result.IsAutoPlay)
@@ -570,29 +580,10 @@ namespace REmind.Gameplay
                         RequireItem(itemCatalog, MemoryFragmentItemId), 1L);
                 if (result.IsCleared && !result.IsFailed &&
                     !string.IsNullOrEmpty(unlockTargetMusicId))
-                {
-                    int clearIndex = SongUnlockDifficultyOrder.IndexOf(
+                    UnlockThroughDifficulty(unlockTargetMusicId,
                         result.DifficultyId);
-                    if (clearIndex < 0)
-                        throw new InvalidOperationException(
-                            "The challenge difficulty has no defined unlock order.");
-                    SongAccessRecord access = FindSongAccess(unlockTargetMusicId);
-                    if (access == null)
-                    {
-                        access = new SongAccessRecord
-                        {
-                            musicId = unlockTargetMusicId
-                        };
-                        document.songAccess.Add(access);
-                    }
-                    if (!access.isUnlocked)
-                        for (int index = 0; index <= clearIndex; index++)
-                        {
-                            string difficultyId = SongChartFiles.GetDifficultyId(index);
-                            if (!access.unlockedDifficultyIds.Contains(difficultyId))
-                                access.unlockedDifficultyIds.Add(difficultyId);
-                        }
-                }
+                if (unlockPlayedSong)
+                    UnlockThroughDifficulty(result.MusicId, result.DifficultyId);
                 if (receipt != null) document.settlements.Add(receipt);
                 Persist(document);
                 applied = true;
@@ -602,6 +593,72 @@ namespace REmind.Gameplay
             {
                 document = previous;
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// A song a takeover cut short keeps its score so far and counts as a
+        /// play. It was not played to the end, so the clear state, lamp, max
+        /// combo and fail count stay as they were. Returns true on a new best.
+        /// </summary>
+        public bool RecordAndSaveCutShortResult(GameResultSnapshot result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            if (result.IsAutoPlay)
+                throw new ArgumentException("Auto Play results cannot be recorded.",
+                    nameof(result));
+
+            SaveDocument previous = document;
+            document = CloneDocument();
+            try
+            {
+                ChartRecord record = FindRecord(result.MusicId,
+                    result.DifficultyId);
+                bool newBest = record == null || result.Score > record.bestScore;
+                if (record == null)
+                {
+                    record = new ChartRecord
+                    {
+                        musicId = result.MusicId,
+                        difficultyId = result.DifficultyId
+                    };
+                    document.charts.Add(record);
+                }
+                if (newBest)
+                {
+                    record.bestScore = result.Score;
+                    record.rank = (int)result.Rank;
+                }
+                if (record.playCount < int.MaxValue) record.playCount++;
+                Persist(document);
+                return newBest;
+            }
+            catch
+            {
+                document = previous;
+                throw;
+            }
+        }
+
+        // Unlocks the given difficulty and every lower one.
+        private void UnlockThroughDifficulty(string musicId, string difficultyId)
+        {
+            int topIndex = SongUnlockDifficultyOrder.IndexOf(difficultyId);
+            if (topIndex < 0)
+                throw new InvalidOperationException(
+                    "The challenge difficulty has no defined unlock order.");
+            SongAccessRecord access = FindSongAccess(musicId);
+            if (access == null)
+            {
+                access = new SongAccessRecord { musicId = musicId };
+                document.songAccess.Add(access);
+            }
+            if (access.isUnlocked) return;
+            for (int index = 0; index <= topIndex; index++)
+            {
+                string id = SongChartFiles.GetDifficultyId(index);
+                if (!access.unlockedDifficultyIds.Contains(id))
+                    access.unlockedDifficultyIds.Add(id);
             }
         }
 

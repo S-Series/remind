@@ -102,6 +102,36 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void CutShortResultSavesScoreAndPlayButNoClearLampComboOrFailCount()
+        {
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            // Not cleared, so one fail is already counted.
+            store.RecordAndSaveResult(new GameResultSnapshot(
+                "song", "hard", 1000d, 1_000_000, RankGrade.D,
+                1, 0, 0, 0, 3, 10, false, false), null, MemoryCatalog);
+
+            // Cut short by a takeover while the gauge said "cleared".
+            Assert.IsTrue(store.RecordAndSaveCutShortResult(new GameResultSnapshot(
+                "song", "hard", 400000d, 1_000_000, RankGrade.C,
+                5, 0, 0, 0, 5, 10, true, false, playedToEnd: false)));
+            Assert.IsFalse(store.RecordAndSaveCutShortResult(new GameResultSnapshot(
+                "song", "hard", 200000d, 1_000_000, RankGrade.D,
+                2, 0, 0, 0, 9, 10, true, false, playedToEnd: false)));
+
+            store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.TryGetProgress("song", "hard",
+                out ChartProgressSnapshot progress));
+            Assert.AreEqual(400000d, progress.BestScore);
+            Assert.AreEqual(RankGrade.C, progress.BestRank);
+            Assert.AreEqual(3, progress.PlayCount);
+            Assert.IsFalse(progress.Cleared);
+            Assert.AreEqual(ClearLamp.None, progress.BestLamp);
+            Assert.AreEqual(3, progress.MaxCombo);
+            Assert.AreEqual(1, store.GetFailCount("song", "hard"));
+            Assert.AreEqual(0L, store.GetItemQuantity("currency.memory_fragment"));
+        }
+
+        [Test]
         public void OwnershipChangesPreservePartialDifficultyUnlocks()
         {
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);

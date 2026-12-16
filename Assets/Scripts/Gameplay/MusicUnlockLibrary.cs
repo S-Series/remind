@@ -11,9 +11,13 @@ namespace REmind.Gameplay
     {
         [SerializeField] private SongUnlockChallengeDefinition[] entries =
             Array.Empty<SongUnlockChallengeDefinition>();
+        [SerializeField] private SongTakeoverDefinition[] takeovers =
+            Array.Empty<SongTakeoverDefinition>();
 
         public IReadOnlyList<SongUnlockChallengeDefinition> Entries =>
             Array.AsReadOnly(entries ?? Array.Empty<SongUnlockChallengeDefinition>());
+        public IReadOnlyList<SongTakeoverDefinition> Takeovers =>
+            Array.AsReadOnly(takeovers ?? Array.Empty<SongTakeoverDefinition>());
 
         public void ValidateForUse()
         {
@@ -31,6 +35,32 @@ namespace REmind.Gameplay
                         "Music unlock library contains a duplicate definition.");
                 entry.ValidateForUse();
             }
+            if (takeovers == null)
+                throw new InvalidOperationException(
+                    "Music unlock library has a missing takeover list.");
+            // One takeover per source song, so the outcome never depends on order.
+            var sources = new HashSet<string>(StringComparer.Ordinal);
+            foreach (SongTakeoverDefinition takeover in takeovers)
+            {
+                if (!takeover)
+                    throw new InvalidOperationException(
+                        "Music unlock library contains a missing takeover.");
+                takeover.ValidateForUse();
+                if (!sources.Add(takeover.SourceMusicId))
+                    throw new InvalidOperationException(
+                        "Music unlock library has two takeovers for one source song.");
+            }
+        }
+
+        /// <summary>The takeover that starts from this song, or null.</summary>
+        public SongTakeoverDefinition FindTakeover(string sourceMusicId)
+        {
+            ValidateForUse();
+            foreach (SongTakeoverDefinition takeover in takeovers)
+                if (string.Equals(takeover.SourceMusicId, sourceMusicId,
+                    StringComparison.Ordinal))
+                    return takeover;
+            return null;
         }
 
         public bool TrySelectChallenge(string musicId, string difficultyId,
@@ -42,6 +72,15 @@ namespace REmind.Gameplay
                 throw new ArgumentNullException(nameof(isDifficultyUnlocked));
             selected = null;
             error = null;
+            // A takeover target stays closed to direct play until it is unlocked.
+            foreach (SongTakeoverDefinition takeover in takeovers)
+                if (string.Equals(musicId, takeover.TargetMusicId,
+                        StringComparison.Ordinal) &&
+                    !isDifficultyUnlocked(musicId, difficultyId))
+                {
+                    error = "아직 해금되지 않은 난이도입니다.";
+                    return false;
+                }
             foreach (SongUnlockChallengeDefinition entry in entries)
             {
                 if (string.Equals(musicId, entry.TargetMusicId,

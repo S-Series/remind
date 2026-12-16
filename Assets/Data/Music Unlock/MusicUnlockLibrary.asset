@@ -12,5 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c0ef949b45d467ca9972524e623d1ca, type: 3}
   m_Name: MusicUnlockLibrary
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.MusicUnlockLibrary
-  entries:
-  - {fileID: 11400000, guid: 700ca6aa92804ad1a780f588c62bb243, type: 2}
+  entries: []
+  takeovers:
+  - {fileID: 11400000, guid: 86184c773aff43f8b86407392bd0769e, type: 2}
