@@ -57,6 +57,7 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private TMP_Text selectedArtist;
         [SerializeField] private TMP_Text selectedBestScore;
         [SerializeField] private TMP_Text sortFilterLabel;
+        [SerializeField] private CourseLibrary courseLibrary;
         [SerializeField] private Image selectedRank;
         [SerializeField] private Sprite[] rankSprites = new Sprite[5];
         // Frame drawn behind the rank letters; same RankGrade index as rankSprites.
@@ -578,20 +579,80 @@ namespace REmind.Gameplay.Demo
                 ShowPlayError(error);
                 return;
             }
-            MusicDifficultyEntry chart = track.FindDifficulty(track.DifficultyId);
-            var intro = new SongIntroInfo
+            if (!AppRoot.Current.TryStartSelectedGame(IntroFor(track, track.DifficultyId)))
+                ShowPlayError("게임 시작 전환을 준비할 수 없습니다.");
+        }
+
+        private static SongIntroInfo IntroFor(MusicTrackRow track, string difficultyId)
+        {
+            MusicDifficultyEntry chart = track.FindDifficulty(difficultyId);
+            return new SongIntroInfo
             {
                 Title = track.Title,
                 Artist = track.Artist,
                 Jacket = track.Artwork,
-                DifficultyId = track.DifficultyId,
+                DifficultyId = difficultyId,
                 DifficultyName = chart?.DisplayName,
                 Level = chart?.LevelText,
                 Charter = chart?.Author,
                 BpmMin = chart?.BpmMin ?? 0d,
                 BpmMax = chart?.BpmMax ?? 0d
             };
-            if (!AppRoot.Current.TryStartSelectedGame(intro))
+        }
+
+        /// <summary>
+        /// Temporary entry for the course mode: starts the first course in the
+        /// library. A course list screen replaces this once it is designed.
+        /// </summary>
+        public void StartFirstCourse()
+        {
+            if (NoticeBlocksInput || !navigation ||
+                navigation.ActiveScope != selectScope) return;
+            if (!courseLibrary || courseLibrary.Courses.Count == 0 ||
+                !courseLibrary.Courses[0])
+            {
+                ShowNotice("준비된 코스가 없습니다.", "연속 도전");
+                return;
+            }
+            if (!AppRoot.Current)
+            {
+                ShowPlayError("게임을 초기화하지 못했습니다. 게임을 다시 실행해주세요.");
+                return;
+            }
+            if (AppRoot.Current.IsTransitioning) return;
+
+            CourseDefinition course = courseLibrary.Courses[0];
+            MusicTrackRow first = null;
+            string firstDifficultyId = null;
+            foreach (CourseStage stage in course.Stages)
+            {
+                MusicTrackRow row = null;
+                foreach (MusicTrackRow candidate in tracks)
+                    if (candidate && candidate.MusicId == stage.musicId) row = candidate;
+                if (row) row.RefreshAccess();
+                if (!row || row.HasSongError || !row.TryGetLevel(stage.difficultyId, out _))
+                {
+                    ShowNotice("코스에 포함된 곡을 찾을 수 없습니다.", "연속 도전");
+                    return;
+                }
+                if (!row.GetDifficultyAccess(stage.difficultyId).CanPlay)
+                {
+                    ShowNotice("코스에 아직 플레이할 수 없는 곡이 있습니다.", "연속 도전");
+                    return;
+                }
+                if (!first)
+                {
+                    first = row;
+                    firstDifficultyId = stage.difficultyId;
+                }
+            }
+            StopPreview();
+            if (!AppRoot.Current.TryStartCourse(course, out string error) || !first)
+            {
+                ShowPlayError(error);
+                return;
+            }
+            if (!AppRoot.Current.TryStartSelectedGame(IntroFor(first, firstDifficultyId)))
                 ShowPlayError("게임 시작 전환을 준비할 수 없습니다.");
         }
         private void ShowPlayError(string error)

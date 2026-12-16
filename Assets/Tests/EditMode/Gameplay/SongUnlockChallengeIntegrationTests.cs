@@ -23,7 +23,7 @@ namespace REmind.Gameplay.Tests
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
         [Test]
-        public void AuthoredChallengeAndBootstrapReferenceUseSpecialHard()
+        public void AuthoredTakeoverReplacesTheSpecialHardChallengeInTheLibrary()
         {
             GameRuleConfig rule = AssetDatabase.LoadAssetAtPath<GameRuleConfig>(
                 "Assets/Data/Music Unlock/designant/Rule.asset");
@@ -36,7 +36,25 @@ namespace REmind.Gameplay.Tests
             Assert.IsNotNull(challenge);
             Assert.IsNotNull(library);
             library.ValidateForUse();
-            CollectionAssert.AreEqual(new[] { challenge }, library.Entries);
+            // designant is now reached by a takeover from lament_rain (master,
+            // 2026-12-16). The Special Hard challenge asset stays but is no
+            // longer listed; listing it would force the Hard gauge on
+            // lament_rain and the Normal-gauge takeover could never happen.
+            CollectionAssert.IsEmpty(library.Entries);
+            Assert.AreEqual(1, library.Takeovers.Count);
+            SongTakeoverDefinition takeover = library.Takeovers[0];
+            Assert.AreSame(takeover, library.FindTakeover("lament_rain"));
+            Assert.IsNull(library.FindTakeover("designant"));
+            Assert.AreEqual("designant", takeover.TargetMusicId);
+            Assert.IsNull(takeover.TargetGaugeRule);
+            Assert.IsTrue(takeover.ShouldTakeOver(new SongTakeoverContext(
+                "lament_rain", "extra", HealthGaugeType.Normal, 70d, 100d)));
+            Assert.IsFalse(takeover.ShouldTakeOver(new SongTakeoverContext(
+                "lament_rain", "extra", HealthGaugeType.Normal, 69.9d, 100d)));
+            Assert.IsFalse(takeover.ShouldTakeOver(new SongTakeoverContext(
+                "lament_rain", "extra", HealthGaugeType.Hard, 100d, 100d)));
+            Assert.IsFalse(takeover.ShouldTakeOver(new SongTakeoverContext(
+                "designant", "extra", HealthGaugeType.Normal, 100d, 100d)));
             Assert.AreSame(rule, challenge.SpecialHardRule);
             Assert.AreEqual(HealthGaugeType.Hard, rule.GaugeType);
             Assert.AreEqual(100, rule.MaxHealth);
@@ -68,7 +86,7 @@ namespace REmind.Gameplay.Tests
                 Assert.IsTrue(library.TrySelectChallenge("lament_rain", difficulty,
                     (_, __) => false, out SongUnlockChallengeDefinition selected,
                     out string error), error);
-                Assert.AreSame(challenge, selected, difficulty);
+                Assert.IsNull(selected, difficulty);
             }
 
             const string scenePath = "Assets/Scenes/Bootstrap.unity";
@@ -681,6 +699,136 @@ namespace REmind.Gameplay.Tests
             }
         }
 
+        [Test]
+        public void TakeoverUnlocksPlayedAndLowerDifficultiesOnlyWhenPlayedToEnd()
+        {
+            using (var fixture = new Fixture())
+            {
+                GaugeSongTakeoverDefinition takeover = fixture.UseTakeoverOnly();
+                try
+                {
+                    Assert.IsTrue(fixture.App.TryFindTakeover("lament_rain",
+                        "hard", out SongTakeoverDefinition found));
+                    Assert.AreSame(takeover, found);
+                    Assert.IsFalse(fixture.App.TryFindTakeover("designant",
+                        "hard", out _));
+                    Assert.IsFalse(fixture.App.TrySelectSongWithEquippedCharacter(
+                        "designant", "hard", out string lockedError));
+                    Assert.AreEqual("아직 해금되지 않은 난이도입니다.", lockedError);
+                    Assert.IsTrue(fixture.App.TrySelectSongWithEquippedCharacter(
+                        "lament_rain", "hard", out string sourceError), sourceError);
+                    fixture.App.TryGetSelectedPlayConditions(out _,
+                        out GameRuleConfig sourceRule, out string sourceTarget);
+                    Assert.AreSame(fixture.NormalRule, sourceRule,
+                        "The source song keeps the equipped character's gauge.");
+                    Assert.IsNull(sourceTarget);
+
+                    // Stopped before the end: nothing unlocks, no retry.
+                    fixture.App.SelectTakeoverSong(takeover, "hard", null,
+                        fixture.NormalRule, 80d);
+                    Assert.IsTrue(fixture.App.IsTakeoverPlay);
+                    Assert.AreEqual(80d, fixture.App.SelectedStartHealth);
+                    Assert.IsFalse(fixture.App.TryFindTakeover("lament_rain",
+                        "hard", out _), "A takeover cannot chain into another.");
+                    GameAttemptStartSnapshot attempt = fixture.Start(false);
+                    fixture.App.ActivateAttempt(attempt);
+                    fixture.App.PublishResult(TakeoverResult(attempt, false, false));
+                    Assert.IsFalse(fixture.App.IsTakeoverPlay);
+                    Assert.IsTrue(fixture.App.LastResultLeftSongLocked);
+                    Assert.IsFalse(LocalPlayerDataStore.Load(fixture.SavePath)
+                        .HasAnyUnlockedDifficulty("designant"));
+
+                    // Played to the end without a clear: still unlocks.
+                    fixture.App.SelectTakeoverSong(takeover, "hard", null,
+                        fixture.NormalRule, 80d);
+                    attempt = fixture.Start(false);
+                    fixture.App.ActivateAttempt(attempt);
+                    fixture.App.PublishResult(TakeoverResult(attempt, true, false));
+                    Assert.IsFalse(fixture.App.IsTakeoverPlay);
+                    Assert.IsFalse(fixture.App.LastResultLeftSongLocked);
+                    LocalPlayerDataStore saved =
+                        LocalPlayerDataStore.Load(fixture.SavePath);
+                    foreach (string difficulty in new[] { "easy", "normal", "hard" })
+                        Assert.IsTrue(saved.IsSongDifficultyUnlocked(
+                            "designant", difficulty), difficulty);
+                    foreach (string difficulty in new[] { "chaos", "extra" })
+                        Assert.IsFalse(saved.IsSongDifficultyUnlocked(
+                            "designant", difficulty), difficulty);
+
+                    // Only still-locked difficulties can be taken over again.
+                    Assert.IsFalse(fixture.App.TryFindTakeover("lament_rain",
+                        "hard", out _));
+                    Assert.IsTrue(fixture.App.TryFindTakeover("lament_rain",
+                        "extra", out _));
+                }
+                finally { UnityEngine.Object.DestroyImmediate(takeover); }
+            }
+        }
+
+        [Test]
+        public void AutoPlayTakeoverResultDoesNotUnlock()
+        {
+            using (var fixture = new Fixture())
+            {
+                GaugeSongTakeoverDefinition takeover = fixture.UseTakeoverOnly();
+                try
+                {
+                    fixture.App.SelectTakeoverSong(takeover, "extra", null,
+                        fixture.NormalRule, 100d);
+                    GameAttemptStartSnapshot attempt = fixture.Start(false);
+                    fixture.App.ActivateAttempt(attempt);
+                    fixture.App.PublishResult(TakeoverResult(attempt, true, true));
+                    Assert.IsFalse(fixture.App.IsTakeoverPlay);
+                    Assert.IsTrue(fixture.App.LastResultLeftSongLocked);
+                    Assert.IsFalse(LocalPlayerDataStore.Load(fixture.SavePath)
+                        .HasAnyUnlockedDifficulty("designant"));
+                }
+                finally { UnityEngine.Object.DestroyImmediate(takeover); }
+            }
+        }
+
+        [Test]
+        public void TwoTakeoversFromOneSourceMakeTheLibraryInvalid()
+        {
+            using (var fixture = new Fixture())
+            {
+                GaugeSongTakeoverDefinition first = fixture.UseTakeoverOnly();
+                var second = ScriptableObject.CreateInstance<GaugeSongTakeoverDefinition>();
+                try
+                {
+                    SetTakeoverSongs(second, "lament_rain", "second_target");
+                    SetField(fixture.Library, "takeovers",
+                        new SongTakeoverDefinition[] { first, second });
+                    Assert.Throws<InvalidOperationException>(
+                        () => fixture.Library.ValidateForUse());
+                    LogAssert.Expect(LogType.Error,
+                        new Regex("Music unlock library is invalid"));
+                    Assert.IsFalse(fixture.App.TryFindTakeover("lament_rain",
+                        "hard", out _));
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(second);
+                    UnityEngine.Object.DestroyImmediate(first);
+                }
+            }
+        }
+
+        private static GameResultSnapshot TakeoverResult(
+            GameAttemptStartSnapshot attempt, bool playedToEnd, bool auto) =>
+            new GameResultSnapshot(attempt.MusicId, attempt.DifficultyId,
+                1000d, 1_000_000, RankGrade.D, 1, 0, 0, 0, 1, 1,
+                false, false, auto, attempt, 0d, playedToEnd);
+
+        private static void SetTakeoverSongs(SongTakeoverDefinition takeover,
+            string source, string target)
+        {
+            typeof(SongTakeoverDefinition).GetField("sourceMusicId", Private)
+                .SetValue(takeover, source);
+            typeof(SongTakeoverDefinition).GetField("targetMusicId", Private)
+                .SetValue(takeover, target);
+        }
+
         private static GameResultSnapshot Result(GameAttemptStartSnapshot attempt,
             bool cleared, bool failed, bool auto) =>
             new GameResultSnapshot(attempt.MusicId, attempt.DifficultyId,
@@ -799,6 +947,20 @@ namespace REmind.Gameplay.Tests
                 SetField(App, "musicUnlockLibrary", Library);
                 typeof(AppRoot).GetProperty(nameof(AppRoot.Current))
                     .SetValue(null, App);
+            }
+
+            /// <summary>Replaces the challenge list with one lament_rain to designant takeover. The caller destroys it.</summary>
+            public GaugeSongTakeoverDefinition UseTakeoverOnly()
+            {
+                var takeover =
+                    ScriptableObject.CreateInstance<GaugeSongTakeoverDefinition>();
+                SetTakeoverSongs(takeover, "lament_rain", "designant");
+                SetField(takeover, "minimumGaugePercent", 70f);
+                SetField(Library, "entries",
+                    new SongUnlockChallengeDefinition[0]);
+                SetField(Library, "takeovers",
+                    new SongTakeoverDefinition[] { takeover });
+                return takeover;
             }
 
             public GameAttemptStartSnapshot Start(bool auto)

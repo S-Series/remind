@@ -2,7 +2,7 @@
 owner: claude
 status: review
 branch: main
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # 곡 선택·결과 화면을 메뉴 통합 시스템에 올리기
@@ -41,6 +41,14 @@ updated: 2026-12-14
 - 검색창 위치는 임시다(정렬·필터 라벨 바로 아래). 배치가 정해지면 옮긴다.
 - 옵션 패널(오른쪽 Shift)은 아직 없다.
 - `ScreenFlow.md`와 `ui-flow-decisions.md`의 키 표기(Shift 난이도 등)는 고치지 않았다.
+
+## 12-16 재확인
+
+- 후보 목록에 이 작업이 다시 올라와 현재 상태를 확인했다. 이미 `93193ba`로 커밋돼 있고 씬에 연결돼 있다
+  (MusicSelect: 범위 3·노드 7, Result: 범위 1·노드 4. Result의 네 번째 노드는 스토리 알림 버튼).
+- 클릭 직후 Enter: 곡 선택은 `KeepFocusOnPlay`가 막는다. 결과는 Enter 경로가 EventSystem 하나뿐이고 씬 전환이 재진입을 막는다(코드로 확인, 실플레이 아님).
+- `ResultSceneLayoutBuilder`가 NEXT 버튼을 만든 직후 끄게 했다(다시 돌려도 켜지지 않는다). 빌더를 다시 돌려 보지는 않았다(미검증). 씬은 안 건드렸다.
+- 검증(batch, 12-16 12:36): ChartCore 158/158, 컴파일 오류 없음.
 
 ## Blockers
 

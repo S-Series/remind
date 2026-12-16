@@ -160,6 +160,9 @@ public static class ResultSceneLayoutBuilder
         ResultMenuActions actions = actionsGroup.gameObject.AddComponent<ResultMenuActions>();
         Button retry = ActionButton(actionsGroup, "RETRY_Button", "RETRY", "다시하기", 533, 931, 243, 77, false);
         Button next = ActionButton(actionsGroup, "NEXT_Button", "NEXT", "다음 곡", 818, 931, 271, 77, true);
+        // NEXT does the same as MUSIC SELECT for now, so it stays hidden; the
+        // navigation grid skips it. Remove this line once it gets its own action.
+        next.gameObject.SetActive(false);
         Button select = ActionButton(actionsGroup, "MUSIC_SELECT_Button", "MUSIC SELECT", "곡 선택", 1131, 931, 245, 77, false);
         UnityEventTools.AddPersistentListener(retry.onClick, actions.Retry);
         UnityEventTools.AddPersistentListener(next.onClick, actions.Next);

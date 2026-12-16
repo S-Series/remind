@@ -21,6 +21,11 @@ public sealed class GamePlay : MonoBehaviour
     private DspSongClock songClock;
     private bool startInProgress;
     private float baseSongVolume = 1f;
+    // The previous song, still sounding while it fades out under the next one.
+    private AudioSource tailSource;
+    private float tailStartVolume;
+    private double tailFadeStartDsp;
+    private double tailFadeSeconds;
     private bool startCancellationRequested;
     private int stateNotificationDepth;
 
@@ -131,8 +136,65 @@ public sealed class GamePlay : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Lets the song that is playing keep sounding and fade out over the
+    /// given time, while this player becomes free for the next song. The
+    /// caller stops playback right after. Does nothing when not playing or
+    /// when the time is not above zero.
+    /// </summary>
+    public void ReleaseSongAsFadingTail(float fadeSeconds)
+    {
+        if (!audioSource || State != PlaybackState.Playing ||
+            !audioSource.isPlaying || !(fadeSeconds > 0f))
+            return;
+        AudioSource playing = audioSource;
+        AudioSource free = tailSource;
+        if (free)
+        {
+            free.Stop();
+        }
+        else
+        {
+            free = playing.gameObject.AddComponent<AudioSource>();
+            free.outputAudioMixerGroup = playing.outputAudioMixerGroup;
+            free.priority = playing.priority;
+            free.bypassEffects = playing.bypassEffects;
+            free.bypassListenerEffects = playing.bypassListenerEffects;
+            free.bypassReverbZones = playing.bypassReverbZones;
+            free.playOnAwake = false;
+            free.loop = false;
+            free.spatialBlend = 0f;
+        }
+        free.clip = null;
+        tailSource = playing;
+        tailStartVolume = playing.volume;
+        tailFadeStartDsp = AudioSettings.dspTime;
+        tailFadeSeconds = fadeSeconds;
+        audioSource = free;
+    }
+
+    private void UpdateTail()
+    {
+        if (!tailSource || !tailSource.isPlaying) return;
+        double elapsed = AudioSettings.dspTime - tailFadeStartDsp;
+        if (elapsed >= tailFadeSeconds)
+        {
+            tailSource.Stop();
+            tailSource.clip = null;
+            return;
+        }
+        tailSource.volume = tailStartVolume *
+            (float)(1d - elapsed / tailFadeSeconds);
+    }
+
+    private void OnDisable()
+    {
+        if (tailSource) tailSource.Stop();
+    }
+
     private void Update()
     {
+        UpdateTail();
         if (!audioSource)
         {
             if (State != PlaybackState.Empty) Stop();

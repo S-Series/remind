@@ -168,6 +168,53 @@ namespace REmind.Gameplay.Demo
             }
         }
 
+        /// <summary>
+        /// Replaces the prepared chart, song and note views in this scene.
+        /// Playback must be stopped or finished. On failure the scene may be
+        /// left without a prepared chart.
+        /// </summary>
+        /// <param name="rule">Rule the switched play will start with.</param>
+        public bool TrySwitchChart(string musicId, string difficultyId,
+            bool ignoreUnlock, GameRuleConfig rule)
+        {
+            if (!IsReady || !musicCatalog) return false;
+            if (!chartSession.TryPrepareSelectedChart(musicCatalog, musicId,
+                    difficultyId, ignoreUnlock, rule))
+            {
+                preparedChart = null;
+                LastError = chartSession.LastError;
+                return false;
+            }
+            preparedChart = chartSession.CurrentChart;
+            if (BuildPreparedChartViews()) return true;
+            LastError = "Could not build the prepared chart views.";
+            return false;
+        }
+
+        /// <summary>World direction notes come from; the camera travels along it.</summary>
+        public Vector3 IncomingDirection => Vector3.forward;
+
+        /// <summary>
+        /// A point on the judgement line this frame, world space: where floor
+        /// position 0 sat at the start, carried along with the camera.
+        /// </summary>
+        public Vector3 JudgementLinePosition => noteField.position +
+            IncomingDirection * (cameraTransform.position.z - initialCameraPosition.z);
+
+        /// <summary>Chart time of what is drawn this frame.</summary>
+        public double ChartTimeMs => preparedChart == null ? 0d
+            : gameManager.CorePlayMs - preparedChart.ChartOffsetMs;
+
+        /// <summary>Starts loading a song's audio early so a later switch does not wait for it.</summary>
+        public void PreloadSong(string musicId)
+        {
+            MusicCatalogEntry entry = musicCatalog
+                ? musicCatalog.FindSong(musicId) : null;
+            if (entry != null && entry.AudioClip &&
+                entry.AudioClip.loadState == AudioDataLoadState.Unloaded)
+                entry.AudioClip.LoadAudioData();
+        }
+
         public void ResetView()
         {
             if (cameraTransform)

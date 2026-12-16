@@ -22,6 +22,8 @@ public static class MenuNavigationSceneBinder
     private const string MusicSelectPath = "Assets/Scenes/MusicSelect.unity";
     private const string ResultPath = "Assets/Scenes/Result.unity";
     private const string SearchFieldName = "Search Field";
+    private const string CourseButtonName = "Course Button";
+    private const string CourseLibraryPath = "Assets/Data/Courses/CourseLibrary.asset";
 
     [MenuItem("REmind/Bind Menu Navigation (Music Select, Result)")]
     public static void Bind()
@@ -54,6 +56,12 @@ public static class MenuNavigationSceneBinder
             nodes.Add(node);
             if (column == names.Length - 1) initial = node;
         }
+        var actionData = new SerializedObject(actions);
+        actionData.FindProperty("retryButton").objectReferenceValue =
+            root.Find(names[0]).GetComponent<Button>();
+        actionData.FindProperty("nextButton").objectReferenceValue =
+            root.Find(names[1]).GetComponent<Button>();
+        actionData.ApplyModifiedPropertiesWithoutUndo();
         // Optional row above MUSIC SELECT; hidden unless the result opened a story.
         Button story = root.Find("NEW_STORY_Button")?.GetComponent<Button>();
         if (story) nodes.Add(Node(story, 0, names.Length - 1));
@@ -104,7 +112,12 @@ public static class MenuNavigationSceneBinder
         selectData.FindProperty("categoryScope").objectReferenceValue = categoryScope;
         selectData.FindProperty("searchScope").objectReferenceValue = searchScope;
         selectData.FindProperty("searchField").objectReferenceValue = search;
+        var courses = AssetDatabase.LoadAssetAtPath<REmind.Gameplay.CourseLibrary>(CourseLibraryPath);
+        if (!courses)
+            throw new InvalidOperationException("Course library is missing: " + CourseLibraryPath);
+        selectData.FindProperty("courseLibrary").objectReferenceValue = courses;
         selectData.ApplyModifiedPropertiesWithoutUndo();
+        CourseButton(select, search);
 
         var notice = (GameNoticePopupController)selectData
             .FindProperty("noticePopup").objectReferenceValue;
@@ -162,6 +175,35 @@ public static class MenuNavigationSceneBinder
         field.text = string.Empty;
         EditorUtility.SetDirty(field);
         return field;
+    }
+
+    // Temporary mouse-only entry under the search field until a course screen exists.
+    private static void CourseButton(MusicSelectController select, TMP_InputField search)
+    {
+        Transform parent = search.transform.parent;
+        if (parent.Find(CourseButtonName)) return;
+        GameObject created = TMP_DefaultControls.CreateButton(
+            new TMP_DefaultControls.Resources());
+        created.name = CourseButtonName;
+        foreach (Transform child in created.GetComponentsInChildren<Transform>(true))
+            child.gameObject.layer = search.gameObject.layer;
+        created.transform.SetParent(parent, false);
+        var rect = (RectTransform)created.transform;
+        var searchRect = (RectTransform)search.transform;
+        rect.anchorMin = searchRect.anchorMin;
+        rect.anchorMax = searchRect.anchorMax;
+        rect.pivot = searchRect.pivot;
+        rect.sizeDelta = searchRect.sizeDelta;
+        rect.anchoredPosition = searchRect.anchoredPosition +
+            Vector2.down * (searchRect.sizeDelta.y + 8f);
+        created.GetComponent<Image>().color = new Color(0.05f, 0.08f, 0.17f, 0.78f);
+        TMP_Text label = created.GetComponentInChildren<TMP_Text>(true);
+        label.font = search.textComponent.font;
+        label.fontSize = search.textComponent.fontSize;
+        label.color = Color.white;
+        label.text = "연속 도전 (임시)";
+        UnityEventTools.AddPersistentListener(
+            created.GetComponent<Button>().onClick, select.StartFirstCourse);
     }
 
     private static NavigationNode Node(Selectable selectable, int row, int column)

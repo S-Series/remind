@@ -40,6 +40,8 @@ namespace REmind.Gameplay.Effects
         // The scene flow owner supplies prepared target lookup and performs the requested transition.
         public Func<string, string, bool> CanTransitionTo { get; set; }
         public event Action<string, string> TransitionRequested;
+        /// <summary>Raised just before playback is stopped for an accepted transition.</summary>
+        public event Action TransitionStopping;
         public event Action<string> PlaybackFailed;
         public bool IsPrepared => plan != null && LastError == null &&
             bound && acceptingStarts && !lifecycleStopping;
@@ -334,6 +336,8 @@ namespace REmind.Gameplay.Effects
                     string music = current.Mailbox.TargetMusicId;
                     string difficulty = current.Mailbox.TargetDifficultyId;
                     Exception cleanupFailure = StopSession();
+                    try { TransitionStopping?.Invoke(); }
+                    catch (Exception exception) { Debug.LogException(exception, this); }
                     gameManager.StopGame();
                     if (cleanupFailure != null)
                     {

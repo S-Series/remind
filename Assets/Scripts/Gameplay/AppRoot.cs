@@ -37,6 +37,12 @@ namespace REmind.Gameplay
         private CharacterAbilityDefinition selectedAbility;
         private GameRuleConfig selectedGaugeRule;
         private string selectedUnlockTargetMusicId;
+        // The course being played, if any. Selecting a song any other way drops it.
+        private CourseRun courseRun;
+        private GameRuleConfig courseRule;
+        // Set while the selected song is being played as a takeover.
+        private SongTakeoverDefinition activeTakeover;
+        private double takeoverStartHealth;
         private GameAttemptStartSnapshot activeAttempt;
         private GameResultSnapshot pendingResult;
         private LocalPlayerDataStore playerData;
@@ -63,6 +69,8 @@ namespace REmind.Gameplay
 
         public bool LastResultIsNewRecord { get; private set; }
         public bool LastResultWasFirstClear { get; private set; }
+        /// <summary>The last result was a takeover that did not unlock its song, so it cannot be retried.</summary>
+        public bool LastResultLeftSongLocked { get; private set; }
         /// <summary>Story entries the last saved result opened, in reading order.</summary>
         public IReadOnlyList<string> LastResultNewStoryIds { get; private set; } =
             Array.Empty<string>();
@@ -498,6 +506,10 @@ namespace REmind.Gameplay
             selectedAbility = ability;
             selectedGaugeRule = selectedRule;
             selectedUnlockTargetMusicId = null;
+            courseRun = null;
+            courseRule = null;
+            activeTakeover = null;
+            LastResultLeftSongLocked = false;
             pendingResult = null;
             LastResultIsNewRecord = false;
             LastResultWasFirstClear = false;
@@ -511,6 +523,128 @@ namespace REmind.Gameplay
             ability = selectedAbility;
             selectedRule = selectedGaugeRule;
             return hasSelection;
+        }
+
+        /// <summary>The course in progress or just finished; null outside a course.</summary>
+        public CourseRun ActiveCourse => courseRun;
+
+        /// <summary>Health the selected course stage starts with; null outside a course and on its first stage.</summary>
+        public double? CourseStartHealth =>
+            courseRun != null && courseRun.State == CourseRunState.InProgress
+                ? courseRun.CarriedHealth : null;
+
+        /// <summary>True while the selected song is being played as a takeover.</summary>
+        public bool IsTakeoverPlay => activeTakeover;
+
+        /// <summary>Health the next start begins with; null means the gauge's own start value.</summary>
+        public double? SelectedStartHealth =>
+            activeTakeover ? takeoverStartHealth : CourseStartHealth;
+
+        /// <summary>
+        /// The takeover that could follow this song for the current player:
+        /// one is defined, and its target is still locked on this difficulty.
+        /// The caller checks the takeover's own condition.
+        /// </summary>
+        /// <summary>Developer log text: each thing TryFindTakeover checks, for this song.</summary>
+        public string DescribeTakeoverSearch(string musicId, string difficultyId)
+        {
+            SongTakeoverDefinition found = null;
+            string error = null;
+            try
+            {
+                if (musicUnlockLibrary) found = musicUnlockLibrary.FindTakeover(musicId);
+            }
+            catch (Exception exception) { error = exception.Message; }
+            return "library=" + (musicUnlockLibrary ? "ok" : "MISSING") +
+                ", playerData=" + (playerData != null &&
+                    string.IsNullOrEmpty(playerDataError) ? "ok" : "ERROR") +
+                ", inCourse=" + (courseRun != null) +
+                ", alreadyInTakeover=" + (bool)activeTakeover +
+                ", takeoverDefinedForSong=" + (error ?? ((bool)found).ToString()) +
+                (found ? ", target=" + found.TargetMusicId + ", targetAlreadyUnlocked=" +
+                    (playerData != null && playerData.IsSongDifficultyUnlocked(
+                        found.TargetMusicId, difficultyId)) : string.Empty);
+        }
+
+        public bool TryFindTakeover(string musicId, string difficultyId,
+            out SongTakeoverDefinition takeover)
+        {
+            takeover = null;
+            if (!musicUnlockLibrary || playerData == null ||
+                !string.IsNullOrEmpty(playerDataError) || courseRun != null ||
+                activeTakeover)
+                return false;
+            SongTakeoverDefinition found;
+            try { found = musicUnlockLibrary.FindTakeover(musicId); }
+            catch (Exception exception)
+            {
+                Debug.LogError("Music unlock library is invalid: " + exception, this);
+                return false;
+            }
+            if (!found || playerData.IsSongDifficultyUnlocked(
+                    found.TargetMusicId, difficultyId))
+                return false;
+            takeover = found;
+            return true;
+        }
+
+        /// <summary>
+        /// Selects the takeover's target on the given difficulty. The Game
+        /// scene has already switched its chart; it starts the play.
+        /// </summary>
+        public void SelectTakeoverSong(SongTakeoverDefinition takeover,
+            string difficultyId, CharacterAbilityDefinition ability,
+            GameRuleConfig selectedRule, double startHealth)
+        {
+            if (!takeover) throw new ArgumentNullException(nameof(takeover));
+            // SelectSong drops any takeover, so it is attached afterwards.
+            SelectSong(takeover.TargetMusicId, difficultyId, ability, selectedRule);
+            activeTakeover = takeover;
+            takeoverStartHealth = startHealth;
+        }
+
+        /// <summary>
+        /// Selects the first stage of a course. The course's gauge replaces the
+        /// equipped character for every stage. The caller starts the Game.
+        /// </summary>
+        public bool TryStartCourse(CourseDefinition course, out string error)
+        {
+            CourseRun run;
+            try
+            {
+                course.ValidateForUse();
+                run = course.CreateRun();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("Course is invalid: " + exception, this);
+                error = "코스 데이터를 확인할 수 없습니다.";
+                return false;
+            }
+            SelectCourseStage(run, course.GaugeRule);
+            error = null;
+            return true;
+        }
+
+        /// <summary>After a cleared stage: selects the next one and loads the Game.</summary>
+        public bool TryStartNextCourseStage()
+        {
+            if (courseRun == null || !courseRun.AwaitingNextStage || IsTransitioning)
+                return false;
+            CourseRun run = courseRun;
+            GameRuleConfig rule = courseRule;
+            run.AdvanceToNextStage();
+            SelectCourseStage(run, rule);
+            return NavigateToScene("Game");
+        }
+
+        private void SelectCourseStage(CourseRun run, GameRuleConfig rule)
+        {
+            // SelectSong drops any course, so the run is attached afterwards.
+            SelectSong(run.CurrentStage.musicId, run.CurrentStage.difficultyId,
+                null, rule);
+            courseRun = run;
+            courseRule = rule;
         }
 
         public bool TryGetSelectedPlayConditions(
@@ -535,6 +669,26 @@ namespace REmind.Gameplay
                 activeAttempt = null;
         }
 
+        /// <summary>
+        /// Ends the attempt of a song a takeover cut short, saving its score so
+        /// far and the play (no clear, lamp or fail count). A course stage and
+        /// Auto Play save nothing, as with a full result.
+        /// </summary>
+        public void EndAttemptCutShort(GameResultSnapshot result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            if (activeAttempt == null ||
+                !ReferenceEquals(activeAttempt, result.AttemptStart))
+                throw new InvalidOperationException(
+                    "The cut-short result does not belong to the active attempt.");
+            activeAttempt = null;
+            if (courseRun != null || result.IsAutoPlay) return;
+            if (playerData == null || !string.IsNullOrEmpty(playerDataError))
+                throw new InvalidOperationException(
+                    "Player data is unavailable; a result cannot be saved.");
+            playerData.RecordAndSaveCutShortResult(result);
+        }
+
         public void PublishResult(GameResultSnapshot result)
         {
             if (result == null) throw new ArgumentNullException(nameof(result));
@@ -555,6 +709,24 @@ namespace REmind.Gameplay
                     StringComparison.Ordinal);
             if (!matchesAttempt && !matchesLegacySelection)
                 throw new InvalidOperationException("Result IDs do not match the selected song.");
+            // Temporary rule: a course stage is shown on Result but saves nothing
+            // (no play count, record, lamp or reward) until the policy is decided.
+            if (courseRun != null)
+            {
+                if (courseRun.ExpectsStageResult)
+                    courseRun.RecordStageResult(result.IsCleared, result.IsFailed,
+                        result.EndHealth);
+                activeAttempt = null;
+                pendingResult = result;
+                LastResultIsNewRecord = false;
+                LastResultWasFirstClear = false;
+                LastResultNewStoryIds = Array.Empty<string>();
+                return;
+            }
+            // A takeover unlocks its song only when the song ran to its end.
+            bool takeoverResult = activeTakeover && string.Equals(
+                activeTakeover.TargetMusicId, result.MusicId,
+                StringComparison.Ordinal);
             if (result.IsAutoPlay)
             {
                 activeAttempt = null;
@@ -562,6 +734,7 @@ namespace REmind.Gameplay
                 LastResultIsNewRecord = false;
                 LastResultWasFirstClear = false;
                 LastResultNewStoryIds = Array.Empty<string>();
+                EndTakeover(takeoverResult, result);
                 return;
             }
             List<string> storiesBefore = OpenStoryIds();
@@ -570,7 +743,8 @@ namespace REmind.Gameplay
                 previous.Cleared;
             bool newRecord = playerData.RecordAndSaveResult(result,
                 result.AttemptStart?.UnlockTargetMusicId, itemCatalog,
-                out bool applied);
+                out bool applied, takeoverResult && result.PlayedToEnd);
+            EndTakeover(takeoverResult, result);
             activeAttempt = null;
             pendingResult = result;
             LastResultWasFirstClear = applied && result.IsCleared && !result.IsFailed &&
@@ -578,6 +752,15 @@ namespace REmind.Gameplay
             LastResultIsNewRecord = newRecord;
             LastResultNewStoryIds = StoryList.NewlyOpened(storiesBefore,
                 OpenStoryIds());
+        }
+
+        // After the result is settled, so a failed save can be retried as a takeover.
+        private void EndTakeover(bool takeoverResult, GameResultSnapshot result)
+        {
+            activeTakeover = null;
+            LastResultLeftSongLocked = takeoverResult &&
+                !playerData.IsSongDifficultyUnlocked(result.MusicId,
+                    result.DifficultyId);
         }
 
         /// <summary>Open entries nobody has read yet. 0 when story data is unavailable.</summary>

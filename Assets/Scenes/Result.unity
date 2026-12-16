@@ -2977,6 +2977,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74b1a001b115a184981ef29779056299, type: 3}
   m_Name: 
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Demo.ResultMenuActions
+  retryButton: {fileID: 1386879812}
+  nextButton: {fileID: 1396544965}
 --- !u!114 &591921814
 MonoBehaviour:
   m_ObjectHideFlags: 0
