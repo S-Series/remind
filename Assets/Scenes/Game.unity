@@ -2252,6 +2252,7 @@ GameObject:
   - component: {fileID: 2200000004}
   - component: {fileID: 2200000005}
   - component: {fileID: 2200000003}
+  - component: {fileID: 2200000006}
   m_Layer: 0
   m_Name: Core System
   m_TagString: Untagged
@@ -3521,6 +3522,28 @@ MonoBehaviour:
   effectController: {fileID: 2200000005}
   sessionState: {fileID: 2200000004}
   laneHitEffectPlayer: {fileID: 0}
+--- !u!114 &2200000006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1721417048}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e1b9c4a7d2f4f3c9a5e8b0d1c2f3a47, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::REmind.Gameplay.Presentation.LaneHoldEffect
+  playController: {fileID: 2200000002}
+  inputRouter: {fileID: 1721417055}
+  beamSprite: {fileID: 0}
+  color: {r: 1, g: 1, b: 1, a: 0.35}
+  widthRatio: 0.9
+  length: 40
+  height: 0.05
+  fadeInSeconds: 0.03
+  fadeOutSeconds: 0.12
+  sortingOrder: 0
 --- !u!114 &2200000004
 MonoBehaviour:
   m_ObjectHideFlags: 0

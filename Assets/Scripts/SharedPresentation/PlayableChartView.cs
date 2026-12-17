@@ -194,6 +194,9 @@ namespace REmind.Presentation
             return new ScratchMotionPath(effects);
         }
 
+        /// <summary>Sideways shift of the lanes at a chart time, note field units.</summary>
+        public float LineOffsetAt(double timeMs) => LineOffset(timeMs);
+
         private float LineOffset(double timeMs) => chart.KnobPaths.Count == 0 ? 0f :
             (float)ChartPathPresentation.LineX(chart, timeMs, NoteFieldLayout.HalfWidth);
 

@@ -203,6 +203,13 @@ namespace REmind.Gameplay.Demo
         public Vector3 JudgementLinePosition => noteField.position +
             IncomingDirection * (cameraTransform.position.z - initialCameraPosition.z);
 
+        public Transform NoteField => noteField;
+
+        /// <summary>Sideways shift of the lanes on the judgement line this frame, note field units.</summary>
+        public float JudgementLineOffset => chartView == null || preparedChart == null ? 0f
+            : chartView.LineOffsetAt(ChartTimeMs - (AppRoot.Current && AppRoot.Current.Settings != null
+                ? AppRoot.Current.Settings.VisualOffsetMs : 0d));
+
         /// <summary>Chart time of what is drawn this frame.</summary>
         public double ChartTimeMs => preparedChart == null ? 0d
             : gameManager.CorePlayMs - preparedChart.ChartOffsetMs;
