@@ -136,6 +136,11 @@ public sealed class ManualTestPlayScene : MonoBehaviour
             foreach (GameObject view in noteViews.Values) view.SetActive(true);
             judgement = new PlayableJudgementSession(chart, EvaluateGrade,
                 GetMissWindow, HandleResolution);
+            // No song script runs here, so a group that starts hidden never appears.
+            foreach (PlayableExtraNoteGroup group in chart.ExtraNoteGroups)
+                foreach (PlayableNoteSnapshot note in group.Notes)
+                    if (noteViews.TryGetValue(note.Id, out GameObject extraView))
+                        extraView.SetActive(judgement.IsExtraNoteInPlay(note.Id));
 
             effectCamera = new EffectCameraMixer((x, y, roll) =>
             {

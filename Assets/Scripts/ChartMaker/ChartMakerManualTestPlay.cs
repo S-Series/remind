@@ -30,11 +30,21 @@ public sealed class ChartMakerManualTestPlay : MonoBehaviour
 
         try
         {
+            // Extra note groups are played as the Game plays them: apart from
+            // the chart's own notes, and a group that starts hidden stays out.
+            ChartExtraGroupState.Split(ChartManager.ChartHolders,
+                out ChartHolder[] chartRows, out ChartFileExtraGroup[] groups);
             ChartHolderDocumentBuildResult document = ChartHolderDocumentAdapter.Build(
-                ChartManager.ChartHolders, core.Bpm, inGamePreview.BeatsPerMeasure);
-            if (!document.Succeeded)
+                chartRows, core.Bpm, inGamePreview.BeatsPerMeasure);
+            var groupIssues = new System.Collections.Generic.List<CompileIssue>();
+            if (document.Succeeded)
+                ChartHolderDocumentAdapter.AddExtraGroups(document.Document, groups,
+                    inGamePreview.BeatsPerMeasure, groupIssues);
+            CompileIssue failure = document.Issues.Concat(groupIssues)
+                .FirstOrDefault(issue => issue.Severity == CompileIssueSeverity.Error);
+            if (failure != null)
             {
-                error = document.Issues.First(issue => issue.Severity == CompileIssueSeverity.Error).Message;
+                error = failure.Message;
                 return false;
             }
             ChartCompileResult compiled = ChartCompiler.Compile(document.Document,
