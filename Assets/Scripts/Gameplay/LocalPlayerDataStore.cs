@@ -991,7 +991,7 @@ namespace REmind.Gameplay
                     record.bestScore < 0d ||
                     record.playCount < 0 || record.maxCombo < 0 ||
                     record.rank < (int)RankGrade.D ||
-                    record.rank > (int)RankGrade.SSPlus)
+                    record.rank > (int)RankGrade.SSSPlus)
                     throw new FormatException("Invalid chart record.");
                 // Older saves record a clear but cannot identify its gauge or judgements.
                 if (document.version < 7) record.bestLamp = ClearLamp.None;

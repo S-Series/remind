@@ -59,6 +59,8 @@ MonoBehaviour:
     great: 0.5
     miss: 0
   rankThresholds:
+    rankSSSPlus: 1
+    rankSSS: 0.9975
     rankSSPlus: 0.995
     rankSS: 0.99
     rankSPlus: 0.985

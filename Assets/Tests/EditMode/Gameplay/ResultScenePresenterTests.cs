@@ -101,6 +101,8 @@ namespace REmind.Gameplay.Tests
             }
         }
 
+        [TestCase(RankGrade.SSSPlus, "SSS+")]
+        [TestCase(RankGrade.SSS, "SSS")]
         [TestCase(RankGrade.SSPlus, "SS+")]
         [TestCase(RankGrade.SPlus, "S+")]
         [TestCase(RankGrade.AAPlus, "AA+")]

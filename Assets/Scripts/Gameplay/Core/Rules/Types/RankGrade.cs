@@ -12,6 +12,8 @@ public enum RankGrade
     SPlus = 8,
     SS = 9,
     SSPlus = 10,
+    SSS = 11,
+    SSSPlus = 12,
 }
 
 public static class RankGradeExtensions

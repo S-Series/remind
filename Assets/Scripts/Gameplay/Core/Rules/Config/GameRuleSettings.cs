@@ -142,6 +142,8 @@ public sealed class JudgeComboBehaviorSettings
 [Serializable]
 public sealed class RankThresholdSettings
 {
+    [SerializeField] private double rankSSSPlus = 1d;
+    [SerializeField] private double rankSSS = 0.9975d;
     [SerializeField] private double rankSSPlus = 0.995d;
     [SerializeField] private double rankSS = 0.99d;
     [SerializeField] private double rankSPlus = 0.985d;
@@ -157,6 +159,8 @@ public sealed class RankThresholdSettings
     {
         // Allow for accumulated double rounding at exact grade boundaries.
         scoreRatio += 1e-12d;
+        if (scoreRatio >= rankSSSPlus) return RankGrade.SSSPlus;
+        if (scoreRatio >= rankSSS) return RankGrade.SSS;
         if (scoreRatio >= rankSSPlus) return RankGrade.SSPlus;
         if (scoreRatio >= rankSS) return RankGrade.SS;
         if (scoreRatio >= rankSPlus) return RankGrade.SPlus;
@@ -172,7 +176,9 @@ public sealed class RankThresholdSettings
 
     internal void Normalize()
     {
-        rankSSPlus = Math.Clamp(rankSSPlus, 0d, 1d);
+        rankSSSPlus = Math.Clamp(rankSSSPlus, 0d, 1d);
+        rankSSS = Math.Clamp(rankSSS, 0d, rankSSSPlus);
+        rankSSPlus = Math.Clamp(rankSSPlus, 0d, rankSSS);
         rankSS = Math.Clamp(rankSS, 0d, rankSSPlus);
         rankSPlus = Math.Clamp(rankSPlus, 0d, rankSS);
         rankS = Math.Clamp(rankS, 0d, rankSPlus);

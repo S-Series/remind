@@ -23,9 +23,10 @@ namespace REmind.Gameplay.Tests
                     $"Assets/Settings/Gameplay/Rules/{preset}GameRuleConfig.asset").RankThresholds;
             var grades = new[] { RankGrade.D, RankGrade.C, RankGrade.B, RankGrade.A,
                 RankGrade.APlus, RankGrade.AA, RankGrade.AAPlus, RankGrade.S,
-                RankGrade.SPlus, RankGrade.SS, RankGrade.SSPlus };
+                RankGrade.SPlus, RankGrade.SS, RankGrade.SSPlus,
+                RankGrade.SSS, RankGrade.SSSPlus };
             int[] minimums = { 0, 700000, 800000, 950000, 960000, 970000, 975000,
-                980000, 985000, 990000, 995000 };
+                980000, 985000, 990000, 995000, 997500, 1000000 };
             for (int i = 1; i < grades.Length; i++)
             {
                 Assert.AreEqual(grades[i], thresholds.Evaluate(minimums[i] / 1000000d));
@@ -34,7 +35,10 @@ namespace REmind.Gameplay.Tests
             double allPerfect = 0d;
             for (int i = 0; i < 3001; i++) allPerfect += 1000000d / 3001 * 0.99d;
             Assert.AreEqual(RankGrade.SS, thresholds.Evaluate(allPerfect / 1000000d));
-            Assert.AreEqual(RankGrade.SSPlus, thresholds.Evaluate(1d));
+            double allPerfectPlus = 0d;
+            for (int i = 0; i < 3001; i++) allPerfectPlus += 1000000d / 3001;
+            Assert.AreEqual(RankGrade.SSSPlus, thresholds.Evaluate(allPerfectPlus / 1000000d));
+            Assert.AreEqual(RankGrade.SSSPlus, thresholds.Evaluate(1d));
         }
 
         [Test]
