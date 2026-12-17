@@ -464,6 +464,28 @@ namespace REmind.Gameplay
             return !ownsStarter || !equippedAvailable;
         }
 
+        /// <summary>Grants the characters not owned yet in one write. Returns false when all were owned.</summary>
+        public bool GrantCharacters(IReadOnlyList<string> characterIds)
+        {
+            if (characterIds == null)
+                throw new ArgumentNullException(nameof(characterIds));
+            SaveDocument candidate = null;
+            foreach (string characterId in characterIds)
+            {
+                if (string.IsNullOrWhiteSpace(characterId))
+                    throw new ArgumentException("A character ID is required.",
+                        nameof(characterIds));
+                if ((candidate ?? document).ownedCharacterIds.Contains(characterId))
+                    continue;
+                candidate ??= CloneDocument();
+                candidate.ownedCharacterIds.Add(characterId);
+            }
+            if (candidate == null) return false;
+            Persist(candidate);
+            document = candidate;
+            return true;
+        }
+
         /// <summary>Commits equipment only after the replacement file succeeds.</summary>
         public void EquipCharacter(string characterId)
         {

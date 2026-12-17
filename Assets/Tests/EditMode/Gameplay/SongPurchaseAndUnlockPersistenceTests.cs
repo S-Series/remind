@@ -160,6 +160,22 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
+        public void GrantCharactersAddsOnlyTheMissingOnesInOneWrite()
+        {
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.GrantCharacters(new[] { "storm", "other" }));
+            string saved = File.ReadAllText(path);
+            Assert.IsFalse(store.GrantCharacters(new[] { "storm" }));
+            Assert.AreEqual(saved, File.ReadAllText(path));
+
+            LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(reloaded.OwnsCharacter("storm"));
+            Assert.IsTrue(reloaded.OwnsCharacter("other"));
+            Assert.IsTrue(reloaded.GrantCharacters(new[] { "storm", "third" }));
+            Assert.AreEqual(3, reloaded.OwnedCharacterIds.Count);
+        }
+
+        [Test]
         public void ExactBalancePurchaseRemovesTheEmptyItemRecord()
         {
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);

@@ -22,6 +22,8 @@ namespace REmind.Gameplay.Characters
         [SerializeField] private int hiddenUnlock;
         [Tooltip("Price to unlock this character. All = every cost together, Any = one of them. No costs = cannot be bought.")]
         [SerializeField] private ProductPrice price = new ProductPrice();
+        [Tooltip("Every save owns this character without buying it. The catalog's default character is always owned.")]
+        [SerializeField] private bool ownedFromStart;
 
         public string CharacterId => characterId;
         public int DefinitionVersion => definitionVersion;
@@ -35,6 +37,7 @@ namespace REmind.Gameplay.Characters
         public int RegularCurrency => regularCurrency;
         public int HiddenUnlock => hiddenUnlock;
         public ProductPrice Price => price;
+        public bool OwnedFromStart => ownedFromStart;
 
         public void ValidateForUse()
         {

@@ -1138,6 +1138,10 @@ namespace REmind.Gameplay
                 starter.FreezeForStart(starterRule);
                 playerData.EnsureStarterCharacter(starterId,
                     id => characterCatalog.TryResolve(id, out _, out _));
+                var ownedFromStart = new List<string>();
+                foreach (CharacterDefinitionAsset entry in characterCatalog.Entries)
+                    if (entry.OwnedFromStart) ownedFromStart.Add(entry.CharacterId);
+                playerData.GrantCharacters(ownedFromStart);
             }
             catch (Exception exception)
             {

@@ -242,6 +242,8 @@ namespace REmind.Gameplay.Demo
             if (portrait)
             {
                 portrait.texture = selected.PortraitTexture;
+                // A character without a portrait shows nothing, not a white box.
+                portrait.enabled = selected.PortraitTexture;
                 portrait.uvRect = selected.PortraitUv;
             }
             if (gaugeLabel)
