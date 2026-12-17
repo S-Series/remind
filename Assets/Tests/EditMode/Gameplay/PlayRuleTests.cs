@@ -309,6 +309,8 @@ namespace REmind.Gameplay.Tests
             using (var fixture = new Fixture())
             {
                 fixture.StartAttempt();
+                // The gauge starts full; make room so a raise is visible.
+                Assert.IsTrue(fixture.State.DebugAddHealth(-50d));
                 double start = fixture.State.CurrentHealth;
                 Assert.IsTrue(fixture.State.DebugAddHealth(30d));
                 Assert.AreEqual(Math.Min(100d, start + 30d), fixture.State.CurrentHealth);
