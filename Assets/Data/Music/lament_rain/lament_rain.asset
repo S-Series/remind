@@ -27,6 +27,8 @@ MonoBehaviour:
   unlockHint: 
   requiresPurchase: 0
   purchasePrice: 5
+  presentationPrefab: {fileID: 8315274300341633820, guid: 729e30787453d0644bfe9992f5e226d9, type: 3}
+  extraNoteLooks: []
   date: 2026-10-07 15:27:07
   charts:
   - difficultyId: easy
