@@ -5,6 +5,15 @@ using UnityEngine;
 
 namespace REmind.Gameplay.Demo
 {
+    /// <summary>How one extra note group of a song looks in the Game.</summary>
+    [Serializable]
+    public struct ExtraNoteLook
+    {
+        [Tooltip("Group name as written in the chart, such as red.")]
+        public string group;
+        public Color color;
+    }
+
     /// <summary>
     /// One song's metadata, edited in the Inspector. This asset is the source
     /// of truth for the Game; several can be selected and edited together.
@@ -47,6 +56,8 @@ namespace REmind.Gameplay.Demo
         [Header("Song Script")]
         [Tooltip("This song's own background, VFX or HUD. Created hidden in the Game scene; the song's script (the .cs beside the charts) shows it.")]
         [SerializeField] private GameObject presentationPrefab;
+        [Tooltip("Colour of each extra note group of this song's charts, by group name (\"red\"). A group not listed looks like an ordinary note.")]
+        [SerializeField] private List<ExtraNoteLook> extraNoteLooks = new List<ExtraNoteLook>();
 
         [Header("Record")]
         [Tooltip("When the song was added, yyyy-MM-dd HH:mm:ss. Not used by the game.")]
@@ -81,6 +92,15 @@ namespace REmind.Gameplay.Demo
         public AudioClip AudioClip => audioClip;
         public Sprite Jacket => jacket;
         public GameObject PresentationPrefab => presentationPrefab;
+
+        /// <summary>The colour this song gives an extra note group, when it sets one.</summary>
+        public bool TryGetExtraNoteColor(string group, out Color color)
+        {
+            foreach (ExtraNoteLook look in extraNoteLooks)
+                if (look.group == group) { color = look.color; return true; }
+            color = default;
+            return false;
+        }
         public string Date => date;
 
         public SongContentDraft ToDraft() => new SongContentDraft

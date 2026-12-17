@@ -162,6 +162,49 @@ public sealed class NoteLength : MonoBehaviour
     }
 
     /// <summary>생성 리본의 색을 원래 색 대비 배율로 어둡게 하거나 되돌립니다.</summary>
+    /// <summary>The renderer of the ribbon body, once it has been built.</summary>
+    public Renderer RibbonRenderer => ribbonMeshRenderer;
+
+    /// <summary>
+    /// Recolours the ribbon body. Each of its colours keeps its own
+    /// brightness and alpha and takes the hue of the tint.
+    /// </summary>
+    public void SetRibbonTint(Color tint)
+    {
+        if (!ribbonMaterial)
+        {
+            return;
+        }
+
+        CaptureRibbonBaseTints();
+
+        for (int i = 0; i < ribbonBaseTints.Length; i++)
+        {
+            ribbonBaseTints[i] = NoteTint.Recolor(ribbonBaseTints[i], tint);
+        }
+
+        SetRibbonBrightness(1f);
+    }
+
+    private void CaptureRibbonBaseTints()
+    {
+        if (ribbonBaseTints != null)
+        {
+            return;
+        }
+
+        ribbonBaseTints = new Color[TintProperties.Length];
+
+        for (int i = 0; i < TintProperties.Length; i++)
+        {
+            if (ribbonMaterial.HasProperty(TintProperties[i]))
+            {
+                ribbonBaseTints[i] =
+                    ribbonMaterial.GetColor(TintProperties[i]);
+            }
+        }
+    }
+
     public void SetRibbonBrightness(float brightness)
     {
         if (!ribbonMaterial)
@@ -169,19 +212,7 @@ public sealed class NoteLength : MonoBehaviour
             return;
         }
 
-        if (ribbonBaseTints == null)
-        {
-            ribbonBaseTints = new Color[TintProperties.Length];
-
-            for (int i = 0; i < TintProperties.Length; i++)
-            {
-                if (ribbonMaterial.HasProperty(TintProperties[i]))
-                {
-                    ribbonBaseTints[i] =
-                        ribbonMaterial.GetColor(TintProperties[i]);
-                }
-            }
-        }
+        CaptureRibbonBaseTints();
 
         for (int i = 0; i < TintProperties.Length; i++)
         {
