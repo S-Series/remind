@@ -1,5 +1,3 @@
-# CLAUDE.md
-
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
@@ -80,3 +78,15 @@ Claude, Codex and Gemini work in the same repository. Work is recorded in `hando
 - In parallel work, each worktree appends only its own rows, and a merge keeps the history of both sides.
 - Do not touch the files or branch of a task another agent holds as `in-progress`. Ask the master if you need to.
 - When you stop, fill in Done / Next / Blockers. Mark anything you did not verify as unverified.
+
+## 6. Grill Before Work
+
+Before starting a task that still has open decisions that change its goal or design, interview the master until you both share the same understanding.
+
+- Skip it when nothing is left to decide. Small choices are the agent's own.
+- Only the orchestrator conversation asks the master. A worker conversation sends its open decisions to the orchestrator.
+- Ask one question at a time, in dependency order: ask only what can be decided now, and let each answer unlock the next.
+- Give every question your recommended answer, worded so that "yes" accepts it.
+- Look up facts in the repository yourself. Never ask the master for what you can find.
+- When the master says "go with your recommendations up to <boundary>", settle the remaining questions up to that boundary with your recommendations, start the work, and list those choices in your report.
+- Do not start the task until the master confirms.
