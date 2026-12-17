@@ -65,6 +65,35 @@ namespace REmind.Charting
                 }
                 result.Notes.Add(copy);
             }
+            var groupNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var group in source.ExtraNoteGroups)
+            {
+                if (group == null || !ChartExtraNoteGroup.IsValidName(group.Name) || !groupNames.Add(group.Name))
+                {
+                    issues.Add(new CompileIssue("EXTRA_GROUP_NAME", $"Extra note group '{group?.Name}' needs a unique name of letters, digits, '_' or '-' (at most {ChartExtraNoteGroup.MaximumNameLength})."));
+                    continue;
+                }
+                var groupCopy = new ChartExtraNoteGroup(group.Name, group.StartsHidden);
+                for (int index = 0; index < group.Notes.Count; index++)
+                {
+                    var note = group.Notes[index];
+                    // Note IDs are unique across the chart and every group.
+                    if (!ChartCompiler.ValidateNote(note, index, ids, issues)) continue;
+                    if (note.Lane == (int)ChartLane.Center || note.Kind == ChartNoteKind.Knob ||
+                        note.Kind == ChartNoteKind.CenterTap || note.Kind == ChartNoteKind.CenterHold)
+                    {
+                        issues.Add(new CompileIssue("EXTRA_GROUP_CENTER_NOTE", $"Extra note group '{group.Name}' cannot hold the central note '{note.Id}'."));
+                        continue;
+                    }
+                    var copy = new ChartDocumentNote(note.Id, note.Kind, note.Lane, note.StartPosition, note.EndPosition);
+                    copy.AirValue = note.AirValue;
+                    copy.Points.Clear();
+                    foreach (var point in note.Points)
+                        copy.Points.Add(new ChartNotePoint(point.Position, point.Kind, point.Motion, point.MoveAmount));
+                    groupCopy.Notes.Add(copy);
+                }
+                result.ExtraNoteGroups.Add(groupCopy);
+            }
             // Two holds cannot share the left lane after central Floor migration.
             for (int i = 0; i < source.Notes.Count; i++)
             {

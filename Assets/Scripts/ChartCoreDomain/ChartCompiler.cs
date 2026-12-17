@@ -160,6 +160,8 @@ namespace REmind.Charting
                 out List<JudgementSegment> judgementSegments);
 
             List<PlayableEffectEvent> effects = CompileEffects(document, timingMap, issues);
+            List<PlayableExtraNoteGroup> extraGroups = CompileExtraNoteGroups(
+                document, timingMap, scrollMap, playableNotes, issues);
 
             if (HasErrors(issues))
             {
@@ -178,8 +180,43 @@ namespace REmind.Charting
                 playableNotes.ToArray(),
                 judgementTargets.ToArray(),
                 judgementSegments.ToArray(),
-                effects.ToArray(), knobPaths.ToArray());
+                effects.ToArray(), knobPaths.ToArray(), extraGroups.ToArray());
             return new ChartCompileResult(snapshot, issues.ToArray());
+        }
+
+        // Each group is compiled like the chart's own notes, on the same timing,
+        // but kept out of the chart's note list so the score never counts it.
+        private static List<PlayableExtraNoteGroup> CompileExtraNoteGroups(
+            ChartDocument document, TimingMap timingMap, ScrollMap scrollMap,
+            List<PlayableNoteSnapshot> chartNotes, List<CompileIssue> issues)
+        {
+            var result = new List<PlayableExtraNoteGroup>(document.ExtraNoteGroups.Count);
+            // One press cannot answer two notes, so no start may share a lane and time.
+            var occupiedStarts = new HashSet<(double TimeMs, int Lane)>();
+            foreach (PlayableNoteSnapshot note in chartNotes)
+                occupiedStarts.Add((note.StartTimeMs, note.Lane));
+            foreach (ChartExtraNoteGroup group in document.ExtraNoteGroups)
+            {
+                var groupDocument = new ChartDocument(document.PositionUnitsPerMeasure,
+                    document.BeatsPerMeasure, document.BaseBpm);
+                foreach (ChartDocumentNote note in group.Notes)
+                    groupDocument.Notes.Add(note);
+                CompileNotes(groupDocument, timingMap, scrollMap, issues,
+                    out List<PlayableNoteSnapshot> notes,
+                    out List<JudgementTarget> targets,
+                    out List<JudgementSegment> segments);
+                foreach (PlayableNoteSnapshot note in notes)
+                    if (!occupiedStarts.Add((note.StartTimeMs, note.Lane)))
+                        issues.Add(new CompileIssue("EXTRA_NOTE_LANE_TIME_COLLISION",
+                            $"Extra note '{note.Id}' in group '{group.Name}' starts in lane " +
+                            $"{note.Lane + 1} at {note.StartTimeMs:R} ms, where another note starts."));
+                notes.Sort(CompareNotes);
+                targets.Sort(CompareTargets);
+                segments.Sort(CompareSegments);
+                result.Add(new PlayableExtraNoteGroup(group.Name, group.StartsHidden,
+                    notes.ToArray(), targets.ToArray(), segments.ToArray()));
+            }
+            return result;
         }
 
         private static List<PlayableKnobPath> CompileKnobPaths(ChartDocument document,

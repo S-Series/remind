@@ -45,8 +45,13 @@ namespace REmind.Presentation
             this.chart = chart;
         }
 
+        /// <param name="styleExtraNote">
+        /// Called with the group name and the finished view of every extra
+        /// note, so the caller can give the group its own look.
+        /// </param>
         public bool Build(Func<ChartNoteKind, GameObject> prefabFor,
-            Func<string, GameObject, bool> registerNoteView)
+            Func<string, GameObject, bool> registerNoteView,
+            Action<string, GameObject> styleExtraNote = null)
         {
             for (int index = noteField.childCount - 1; index >= 0; index--)
             {
@@ -56,7 +61,15 @@ namespace REmind.Presentation
             BuildKnobFieldLines();
             longBodies.Clear();
 
-            IReadOnlyList<PlayableNoteSnapshot> notes = chart.Notes;
+            // Extra notes get views like the chart's own; who shows them is the caller's call.
+            var notes = new List<PlayableNoteSnapshot>(chart.Notes);
+            var groupNames = new List<string>(new string[notes.Count]);
+            foreach (PlayableExtraNoteGroup group in chart.ExtraNoteGroups)
+                foreach (PlayableNoteSnapshot extra in group.Notes)
+                {
+                    notes.Add(extra);
+                    groupNames.Add(group.Name);
+                }
             for (int noteIndex = 0; noteIndex < notes.Count; noteIndex++)
             {
                 PlayableNoteSnapshot note = notes[noteIndex];
@@ -136,6 +149,9 @@ namespace REmind.Presentation
                         }
                     }
                 }
+
+                if (groupNames[noteIndex] != null)
+                    styleExtraNote?.Invoke(groupNames[noteIndex], noteObject);
 
                 if (!registerNoteView(
                         note.Id,

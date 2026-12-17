@@ -22,6 +22,11 @@ namespace REmind.Gameplay.Input.Judgement
         public JudgementTargetKind? TargetKind { get; }
         /// <summary>A Long note hold check between two of its points.</summary>
         public bool IsTick { get; }
+        /// <summary>
+        /// Group of an extra note; null for a note of the chart. An extra note
+        /// moves the gauge only, never the score, the combo or the note count.
+        /// </summary>
+        public string ExtraGroup { get; }
         /// <summary>Share of score and gauge this result carries; 1 for a full note.</summary>
         public double Weight => LongNoteTickRule.Weight(IsTick);
 
@@ -29,7 +34,8 @@ namespace REmind.Gameplay.Input.Judgement
             JudgeResult result, TimingSide timingSide, double offsetMs,
             double effectiveHitTimeMs, double evaluationTimeMs,
             bool isAutomaticMiss, bool? isNoteComplete = null,
-            JudgementTargetKind? targetKind = null, bool isTick = false)
+            JudgementTargetKind? targetKind = null, bool isTick = false,
+            string extraGroup = null)
         {
             ChartNote = note;
             SegmentIndex = segmentIndex;
@@ -43,6 +49,7 @@ namespace REmind.Gameplay.Input.Judgement
                 (note != null && segmentIndex == note.Points.Count - 2));
             TargetKind = targetKind;
             IsTick = isTick;
+            ExtraGroup = extraGroup;
         }
     }
 }

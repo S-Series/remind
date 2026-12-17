@@ -35,6 +35,7 @@ namespace REmind.Gameplay.Input.Judgement
         private double judgementTimeMs;
 
         public event Action<NoteJudgementEvent> NoteJudged;
+        private ExtraNoteTally extraNoteTally;
         public event Action<EffectRunner> EffectFrameCompleted;
         public event Action<string> PlaybackFailed;
         public Func<PlayableNoteSnapshot, RuleContext> RuleContextFactory
@@ -136,8 +137,13 @@ namespace REmind.Gameplay.Input.Judgement
             if (inputRouter) inputRouter.RefreshSpaceTap();
             chartOffsetMs = noteChartOffsetMs;
             session = CreateSession(snapshot);
+            extraNoteTally = new ExtraNoteTally(snapshot);
             return true;
         }
+
+        /// <summary>How an extra note group has gone so far in this attempt.</summary>
+        public ExtraNoteCount GetExtraNoteCount(string group) =>
+            extraNoteTally?.Of(group) ?? default;
 
         public void AttachEffectRunner(EffectRunner runner)
         {
@@ -265,9 +271,37 @@ namespace REmind.Gameplay.Input.Judgement
             LastTimelineError = null;
             DiscardedLateInputCount = 0;
             session?.Reset();
+            extraNoteTally?.Reset();
             if (!reactivateRegisteredViews) return;
             foreach (GameObject view in noteViews.Values)
                 if (view) view.SetActive(true);
+            RefreshExtraNoteViews(null);
+        }
+
+        /// <summary>
+        /// Shows or hides an extra note group from the current chart time on.
+        /// Returns false when the chart has no such group.
+        /// </summary>
+        public bool SetExtraGroupShown(string group, bool shown)
+        {
+            if (session == null ||
+                !session.SetExtraGroupShown(group, shown, judgementTimeMs))
+                return false;
+            RefreshExtraNoteViews(group);
+            return true;
+        }
+
+        // A view is visible only while its extra note is in play. Null covers every group.
+        private void RefreshExtraNoteViews(string onlyGroup)
+        {
+            if (chart == null || session == null) return;
+            foreach (PlayableExtraNoteGroup group in chart.ExtraNoteGroups)
+            {
+                if (onlyGroup != null && group.Name != onlyGroup) continue;
+                foreach (PlayableNoteSnapshot note in group.Notes)
+                    if (noteViews.TryGetValue(note.Id, out GameObject view) && view)
+                        view.SetActive(session.IsExtraNoteInPlay(note.Id));
+            }
         }
 
         public void SetUserOffsetMs(double value)
@@ -304,6 +338,10 @@ namespace REmind.Gameplay.Input.Judgement
             if (noteViews.TryGetValue(noteId, out GameObject current))
                 return current == noteView;
             noteViews.Add(noteId, noteView);
+            // A view built for a hidden extra note starts hidden too.
+            if (session != null && session.IsExtraNote(noteId) &&
+                !session.IsExtraNoteInPlay(noteId))
+                noteView.SetActive(false);
             return true;
         }
 
@@ -348,6 +386,7 @@ namespace REmind.Gameplay.Input.Judgement
             UsedAutoPlayInCurrentAttempt = false;
             chart = null;
             session = null;
+            extraNoteTally = null;
             chartOffsetMs = 0d;
         }
 
@@ -433,6 +472,8 @@ namespace REmind.Gameplay.Input.Judgement
             bool final = resolution.IsNoteComplete;
             if (final && noteViews.TryGetValue(note.Id, out GameObject view) &&
                 view) view.SetActive(false);
+            extraNoteTally?.Add(resolution.ExtraGroup, note.Id,
+                resolution.Grade == ChartJudgementGrade.Miss, final);
             NoteJudged?.Invoke(new NoteJudgementEvent(note,
                 resolution.SegmentIndex, (JudgeResult)resolution.Grade,
                 gameRule.GetTimingSide(resolution.OffsetMs),
@@ -440,7 +481,7 @@ namespace REmind.Gameplay.Input.Judgement
                 resolution.TargetTimeMs + chartOffsetMs,
                 resolution.EvaluationTimeMs,
                 resolution.IsAutomaticMiss, resolution.IsNoteComplete,
-                resolution.TargetKind, resolution.IsTick));
+                resolution.TargetKind, resolution.IsTick, resolution.ExtraGroup));
         }
 
         private void NotifyEffectFrameCompleted(EffectRunner runner)

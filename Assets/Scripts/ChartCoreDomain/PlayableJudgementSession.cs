@@ -14,7 +14,8 @@ namespace REmind.Charting
             ChartJudgementGrade grade, double offsetMs, double targetTimeMs,
             double evaluationTimeMs, bool automaticMiss,
             bool? isNoteComplete = null,
-            JudgementTargetKind? targetKind = null, bool isTick = false)
+            JudgementTargetKind? targetKind = null, bool isTick = false,
+            string extraGroup = null)
         {
             Note = note;
             SegmentIndex = segmentIndex;
@@ -27,6 +28,7 @@ namespace REmind.Charting
                 (note != null && segmentIndex == note.Points.Count - 2));
             TargetKind = targetKind;
             IsTick = isTick;
+            ExtraGroup = extraGroup;
         }
 
         public PlayableNoteSnapshot Note { get; }
@@ -40,6 +42,8 @@ namespace REmind.Charting
         public JudgementTargetKind? TargetKind { get; }
         /// <summary>A hold check between two points, not a point of the note.</summary>
         public bool IsTick { get; }
+        /// <summary>Group of an extra note, which is never scored; null for a note of the chart.</summary>
+        public string ExtraGroup { get; }
         /// <summary>Share of score and gauge this result carries; 1 for a full note.</summary>
         public double Weight => LongNoteTickRule.Weight(IsTick);
     }
@@ -63,6 +67,10 @@ namespace REmind.Charting
         private sealed class Entry
         {
             public PlayableNoteSnapshot Note;
+            // Extra notes only. A hidden note takes no input and cannot be missed.
+            public string Group;
+            public bool StartsHidden;
+            public bool Hidden;
             // Long notes only. Points[i] is the note point of checkpoint i,
             // or -1 for a tick; Segments[i] is the note interval it closes.
             public double[] Times;
@@ -82,6 +90,8 @@ namespace REmind.Charting
 
         private readonly List<Entry> entries = new List<Entry>();
         private readonly Dictionary<string, Entry> longEntries =
+            new Dictionary<string, Entry>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Entry> extraEntries =
             new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Func<PlayableNoteSnapshot, int, double,
             ChartJudgementGrade> judge;
@@ -115,7 +125,75 @@ namespace REmind.Charting
                 longEntries[note.Id] = entry;
                 BuildCheckpoints(entry, chart.TimingMap);
             }
+            AddExtraGroups(chart);
         }
+
+        // Extra notes join the chart's notes in time order, so one press is
+        // answered by whichever note is due first.
+        private void AddExtraGroups(PlayableChartSnapshot chart)
+        {
+            var extras = new List<Entry>();
+            foreach (PlayableExtraNoteGroup group in chart.ExtraNoteGroups)
+                foreach (PlayableNoteSnapshot note in group.Notes)
+                {
+                    var entry = new Entry { Note = note, Group = group.Name,
+                        StartsHidden = group.StartsHidden, Hidden = group.StartsHidden };
+                    extras.Add(entry);
+                    extraEntries[note.Id] = entry;
+                    if (note.Points.Count <= 1) continue;
+                    longEntries[note.Id] = entry;
+                    BuildCheckpoints(entry, chart.TimingMap);
+                }
+            if (extras.Count == 0) return;
+            // List.Sort is not stable; an index keeps equal start times in order.
+            var order = new Dictionary<Entry, int>();
+            foreach (Entry entry in entries) order.Add(entry, order.Count);
+            foreach (Entry entry in extras) order.Add(entry, order.Count);
+            entries.AddRange(extras);
+            entries.Sort((left, right) =>
+            {
+                int byTime = left.Note.StartTimeMs.CompareTo(right.Note.StartTimeMs);
+                return byTime != 0 ? byTime : order[left].CompareTo(order[right]);
+            });
+        }
+
+        private static bool OutOfPlay(Entry entry) => entry.Complete || entry.Hidden;
+
+        /// <summary>
+        /// Shows or hides every note of an extra group. A note that had already
+        /// started when its group is shown is skipped without a result.
+        /// Returns false when the chart has no such group.
+        /// </summary>
+        public bool SetExtraGroupShown(string group, bool shown, double chartTimeMs)
+        {
+            bool found = false;
+            foreach (Entry entry in entries)
+            {
+                if (entry.Group == null || entry.Group != group) continue;
+                found = true;
+                if (entry.Hidden == !shown) continue;
+                entry.Hidden = !shown;
+                if (shown)
+                {
+                    if (entry.Note.StartTimeMs + userOffsetMs < chartTimeMs)
+                        entry.Complete = true;
+                    continue;
+                }
+                entry.Held = false;
+                entry.Joined = false;
+                entry.PendingMidJoin = false;
+                entry.Recovered = false;
+            }
+            return found;
+        }
+
+        public bool IsExtraNote(string noteId) =>
+            noteId != null && extraEntries.ContainsKey(noteId);
+
+        /// <summary>Whether an extra note is in play now: its group is shown and it is not finished or skipped.</summary>
+        public bool IsExtraNoteInPlay(string noteId) =>
+            noteId != null && extraEntries.TryGetValue(noteId, out Entry entry) &&
+            !OutOfPlay(entry);
 
         /// <summary>
         /// Display state of a Long note. Waiting covers the time before the
@@ -170,7 +248,7 @@ namespace REmind.Charting
             get
             {
                 int count = 0;
-                foreach (Entry entry in entries) if (!entry.Complete) count++;
+                foreach (Entry entry in entries) if (!OutOfPlay(entry)) count++;
                 return count;
             }
         }
@@ -197,6 +275,7 @@ namespace REmind.Charting
             foreach (Entry entry in entries)
             {
                 entry.SegmentIndex = 0;
+                entry.Hidden = entry.StartsHidden;
                 entry.Complete = false;
                 entry.Joined = false;
                 entry.PendingMidJoin = false;
@@ -216,7 +295,7 @@ namespace REmind.Charting
             for (int i = 0; i < centralHeld.Length; i++) centralHeld[i] = isPressed((int)ChartLane.GroundLeft + i);
             UpdateCenterHolds(chartTimeMs ?? 0d);
             foreach (Entry entry in entries)
-                if (!entry.Complete && entry.Held &&
+                if (!OutOfPlay(entry) && entry.Held &&
                     !(entry.Note.Kind == ChartNoteKind.CenterHold
                         ? IsCentralInputHeld : isPressed(entry.Note.Lane)))
                 {
@@ -242,7 +321,7 @@ namespace REmind.Charting
             {
                 bool centralTap = entry.Note.Kind == ChartNoteKind.CenterTap;
                 bool centralHold = entry.Note.Kind == ChartNoteKind.CenterHold;
-                if (entry.Complete || (centralTap || centralHold
+                if (OutOfPlay(entry) || (centralTap || centralHold
                     ? lane < (int)ChartLane.GroundLeft || lane > (int)ChartLane.Center ||
                         !freshPress
                     : entry.Note.Lane != lane)) continue;
@@ -361,7 +440,7 @@ namespace REmind.Charting
             if (halted) return double.PositiveInfinity;
             double next = double.PositiveInfinity;
             foreach (Entry entry in entries)
-                if (!entry.Complete)
+                if (!OutOfPlay(entry))
                     next = Math.Min(next, Deadline(entry, autoPlay));
             return next;
         }
@@ -403,7 +482,7 @@ namespace REmind.Charting
             bool closedInputWindow = false;
             foreach (Entry entry in entries)
             {
-                if (entry.Complete || timeMs < Deadline(entry, autoPlay)) continue;
+                if (OutOfPlay(entry) || timeMs < Deadline(entry, autoPlay)) continue;
                 // A tick closes a window only when it waited for an unused one.
                 closedInputWindow |= entry.Times == null ||
                     entry.Points[entry.SegmentIndex + 1] >= 0 ||
@@ -481,7 +560,7 @@ namespace REmind.Charting
                 checkpoint < 0 || checkpoint == entry.Times.Length - 1,
                 entry.Note.Kind == ChartNoteKind.CenterHold
                     ? JudgementTargetKind.HoldEnd : (JudgementTargetKind?)null,
-                checkpoint >= 0 && entry.Points[checkpoint] < 0));
+                checkpoint >= 0 && entry.Points[checkpoint] < 0, entry.Group));
         }
 
         private void UpdateCenterHolds(double timeMs)

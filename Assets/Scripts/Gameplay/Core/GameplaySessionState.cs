@@ -319,20 +319,26 @@ namespace REmind.Gameplay
             double weight = judgementEvent.Weight;
             double nextHealth = gauge.ApplyJudgement(
                 judgementEvent.Result, before, weight);
-            double nextScore = gameRule.ClampScore(
-                CurrentScore + (totalJudgementWeight > 0d
-                    ? gameRule.MaxScore / totalJudgementWeight * weight *
-                        gameRule.GetScoreWeight(judgementEvent.Result, before)
-                    : 0d));
-            int nextCombo = gameRule.ApplyComboBehavior(
-                CurrentCombo,
-                judgementEvent.Result,
-                before);
+            // An extra note is outside the chart's total: it moves the gauge only.
+            bool scored = judgementEvent.ExtraGroup == null;
+            double nextScore = scored
+                ? gameRule.ClampScore(
+                    CurrentScore + (totalJudgementWeight > 0d
+                        ? gameRule.MaxScore / totalJudgementWeight * weight *
+                            gameRule.GetScoreWeight(judgementEvent.Result, before)
+                        : 0d))
+                : CurrentScore;
+            int nextCombo = scored
+                ? gameRule.ApplyComboBehavior(
+                    CurrentCombo,
+                    judgementEvent.Result,
+                    before)
+                : CurrentCombo;
 
             CurrentHealth = nextHealth;
             CurrentScore = nextScore;
             CurrentCombo = nextCombo;
-            if (JudgedNoteCount < totalNoteCount)
+            if (scored && JudgedNoteCount < totalNoteCount)
             {
                 JudgedNoteCount++;
             }

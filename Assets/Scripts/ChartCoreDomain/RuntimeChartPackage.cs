@@ -48,6 +48,9 @@ namespace REmind.Charting
     public static class RuntimeChartPackageCodec
     {
         private const int CurrentVersion = 3;
+        // Written only when a chart has extra note groups, so an older reader
+        // refuses the package instead of playing it without them.
+        private const int ExtraNotesVersion = 4;
 
         public static string Export(ChartDocument document, string musicId,
             string difficultyId, string gimmickId, string revision,
@@ -107,25 +110,19 @@ namespace REmind.Charting
                     Id = item.EffectId, Type = item.EffectTypeId,
                     Command = item.CommandId, Order = item.Order });
             foreach (ChartDocumentNote item in document.Notes)
+                dto.Notes.Add(ToDto(item));
+            foreach (ChartExtraNoteGroup group in document.ExtraNoteGroups)
             {
-                var note = new NoteDto { Id = item.Id,
-                    Kind = (int)item.Kind, Lane = item.Lane,
-                    Start = item.StartPosition, End = item.EndPosition,
-                    AirValue = item.Kind == ChartNoteKind.Air ? (int?)item.AirValue : null };
-                foreach (ChartNotePoint point in item.Points)
-                    note.Points.Add(new PointDto { Position = point.Position,
-                        Kind = (int)point.Kind, Motion = (int)point.Motion,
-                        Move = point.MoveAmount,
-                        KnobX = item.Kind == ChartNoteKind.Knob ? point.KnobX : (double?)null,
-                        KnobDirection = item.Kind == ChartNoteKind.Knob
-                            ? (int)point.KnobDirection : (int?)null,
-                        KnobInterpolation = item.Kind == ChartNoteKind.Knob &&
-                            point.KnobInterpolation != ChartKnobInterpolation.Linear
-                                ? (int?)point.KnobInterpolation : null });
-                dto.Notes.Add(note);
+                dto.Version = ExtraNotesVersion;
+                dto.ExtraGroups ??= new List<ExtraGroupDto>();
+                var value = new ExtraGroupDto { Name = group.Name,
+                    StartsHidden = group.StartsHidden };
+                foreach (ChartDocumentNote item in group.Notes)
+                    value.Notes.Add(ToDto(item));
+                dto.ExtraGroups.Add(value);
             }
 
-            if (dto.Version == CurrentVersion) dto.KnobPaths ??= new List<KnobPathDto>();
+            if (dto.Version >= CurrentVersion) dto.KnobPaths ??= new List<KnobPathDto>();
             else foreach (var item in dto.Camera) item.IsLegacyReference = null;
 
             var required = new HashSet<string>(StringComparer.Ordinal);
@@ -173,14 +170,14 @@ namespace REmind.Charting
                 throw new FormatException("Invalid runtime chart package.",
                     exception);
             }
-            if (dto == null || dto.Version < 1 || dto.Version > CurrentVersion)
+            if (dto == null || dto.Version < 1 || dto.Version > ExtraNotesVersion)
                 throw new FormatException("Unsupported runtime chart package version.");
             ValidateMetadata(dto.MusicId, dto.DifficultyId,
                 dto.ChartOffsetMs);
             if (dto.Timing == null || dto.Speed == null ||
                 dto.Camera == null || dto.Tilt == null ||
                 dto.Effects == null || dto.Notes == null ||
-                dto.Parameters == null || (dto.Version == CurrentVersion && dto.KnobPaths == null))
+                dto.Parameters == null || (dto.Version >= CurrentVersion && dto.KnobPaths == null))
                 throw new FormatException("Runtime chart package is incomplete.");
 
             var document = new ChartDocument(dto.UnitsPerMeasure,
@@ -221,33 +218,17 @@ namespace REmind.Charting
                 document.EffectEvents.Add(new ChartEffectEvent(item.Position,
                     item.Id, item.Type, item.Command, item.Order));
             foreach (NoteDto item in dto.Notes)
-            {
-                if (item == null || item.Points == null)
-                    throw new FormatException("Runtime note points are missing.");
-                if (dto.Version == 1 && (item.Lane >= 10 || item.Kind > 4))
-                    throw new FormatException("Version 1 cannot contain central notes.");
-                var note = new ChartDocumentNote(item.Id,
-                    (ChartNoteKind)item.Kind, item.Lane, item.Start, item.End);
-                note.AirValue = item.AirValue ?? 1;
-                note.Points.Clear();
-                foreach (PointDto point in item.Points)
+                document.Notes.Add(FromDto(item, dto.Version));
+            if (dto.ExtraGroups != null)
+                foreach (ExtraGroupDto item in dto.ExtraGroups)
                 {
-                    if (point == null || (dto.Version == 1 &&
-                        (point.KnobX.HasValue || point.KnobDirection.HasValue || point.KnobInterpolation.HasValue)) ||
-                        (item.Kind == (int)ChartNoteKind.Knob &&
-                         (!point.KnobX.HasValue || !point.KnobDirection.HasValue)))
-                        throw new FormatException("Runtime knob point data is invalid or missing.");
-                    note.Points.Add(new ChartNotePoint(point.Position,
-                        (ChartNotePointKind)point.Kind,
-                        (ChartScratchMotionKind)point.Motion, point.Move)
-                    {
-                        KnobX = point.KnobX ?? 0d,
-                        KnobDirection = (ChartKnobDirection)(point.KnobDirection ?? 0),
-                        KnobInterpolation = (ChartKnobInterpolation)(point.KnobInterpolation ?? 0)
-                    });
+                    if (dto.Version < ExtraNotesVersion || item == null || item.Notes == null)
+                        throw new FormatException("Invalid extra note group for this package version.");
+                    var group = new ChartExtraNoteGroup(item.Name, item.StartsHidden);
+                    foreach (NoteDto note in item.Notes)
+                        group.Notes.Add(FromDto(note, dto.Version));
+                    document.ExtraNoteGroups.Add(group);
                 }
-                document.Notes.Add(note);
-            }
             if (transforms != null)
                 foreach (IChartTransform transform in transforms)
                     transform.Apply(document);
@@ -275,6 +256,54 @@ namespace REmind.Charting
                 dto.DifficultyId, dto.GimmickId ?? string.Empty,
                 dto.Revision ?? string.Empty, dto.BaseBpm,
                 dto.ChartOffsetMs, parameters);
+        }
+
+        private static NoteDto ToDto(ChartDocumentNote item)
+        {
+            var note = new NoteDto { Id = item.Id,
+                Kind = (int)item.Kind, Lane = item.Lane,
+                Start = item.StartPosition, End = item.EndPosition,
+                AirValue = item.Kind == ChartNoteKind.Air ? (int?)item.AirValue : null };
+            foreach (ChartNotePoint point in item.Points)
+                note.Points.Add(new PointDto { Position = point.Position,
+                    Kind = (int)point.Kind, Motion = (int)point.Motion,
+                    Move = point.MoveAmount,
+                    KnobX = item.Kind == ChartNoteKind.Knob ? point.KnobX : (double?)null,
+                    KnobDirection = item.Kind == ChartNoteKind.Knob
+                        ? (int)point.KnobDirection : (int?)null,
+                    KnobInterpolation = item.Kind == ChartNoteKind.Knob &&
+                        point.KnobInterpolation != ChartKnobInterpolation.Linear
+                            ? (int?)point.KnobInterpolation : null });
+            return note;
+        }
+
+        private static ChartDocumentNote FromDto(NoteDto item, int version)
+        {
+            if (item == null || item.Points == null)
+                throw new FormatException("Runtime note points are missing.");
+            if (version == 1 && (item.Lane >= 10 || item.Kind > 4))
+                throw new FormatException("Version 1 cannot contain central notes.");
+            var note = new ChartDocumentNote(item.Id,
+                (ChartNoteKind)item.Kind, item.Lane, item.Start, item.End);
+            note.AirValue = item.AirValue ?? 1;
+            note.Points.Clear();
+            foreach (PointDto point in item.Points)
+            {
+                if (point == null || (version == 1 &&
+                    (point.KnobX.HasValue || point.KnobDirection.HasValue || point.KnobInterpolation.HasValue)) ||
+                    (item.Kind == (int)ChartNoteKind.Knob &&
+                     (!point.KnobX.HasValue || !point.KnobDirection.HasValue)))
+                    throw new FormatException("Runtime knob point data is invalid or missing.");
+                note.Points.Add(new ChartNotePoint(point.Position,
+                    (ChartNotePointKind)point.Kind,
+                    (ChartScratchMotionKind)point.Motion, point.Move)
+                {
+                    KnobX = point.KnobX ?? 0d,
+                    KnobDirection = (ChartKnobDirection)(point.KnobDirection ?? 0),
+                    KnobInterpolation = (ChartKnobInterpolation)(point.KnobInterpolation ?? 0)
+                });
+            }
+            return note;
         }
 
         private static DataContractJsonSerializer Serializer =>
@@ -318,6 +347,14 @@ namespace REmind.Charting
             [DataMember] public List<NoteDto> Notes = new List<NoteDto>();
             [DataMember] public List<ParameterDto> Parameters = new List<ParameterDto>();
             [DataMember(EmitDefaultValue = false)] public List<KnobPathDto> KnobPaths;
+            [DataMember(EmitDefaultValue = false)] public List<ExtraGroupDto> ExtraGroups;
+        }
+
+        [DataContract] private sealed class ExtraGroupDto
+        {
+            [DataMember] public string Name;
+            [DataMember] public bool StartsHidden;
+            [DataMember] public List<NoteDto> Notes = new List<NoteDto>();
         }
 
         [DataContract] private sealed class NumberEventDto

@@ -159,7 +159,8 @@ namespace REmind.Charting
             JudgementTarget[] judgementTargets,
             JudgementSegment[] judgementSegments,
             PlayableEffectEvent[] effectEvents = null,
-            PlayableKnobPath[] knobPaths = null)
+            PlayableKnobPath[] knobPaths = null,
+            PlayableExtraNoteGroup[] extraNoteGroups = null)
         {
             TimingMap = timingMap ??
                 throw new ArgumentNullException(nameof(timingMap));
@@ -186,6 +187,9 @@ namespace REmind.Charting
                 ? (PlayableEffectEvent[])effectEvents.Clone()
                 : Array.Empty<PlayableEffectEvent>());
             KnobPathMap = new KnobPathMap(knobPaths ?? Array.Empty<PlayableKnobPath>(), TimingMap);
+            ExtraNoteGroups = Array.AsReadOnly(extraNoteGroups != null
+                ? (PlayableExtraNoteGroup[])extraNoteGroups.Clone()
+                : Array.Empty<PlayableExtraNoteGroup>());
             foreach (PlayableNoteSnapshot note in Notes)
             {
                 int points = note.Kind == ChartNoteKind.Knob
@@ -207,12 +211,35 @@ namespace REmind.Charting
         public IReadOnlyList<JudgementTarget> JudgementTargets { get; }
         public IReadOnlyList<JudgementSegment> JudgementSegments { get; }
         public IReadOnlyList<PlayableEffectEvent> EffectEvents { get; }
+        /// <summary>Unscored notes by group. Notes and the two totals below leave them out.</summary>
+        public IReadOnlyList<PlayableExtraNoteGroup> ExtraNoteGroups { get; }
         /// <summary>How many results a full play produces, Long ticks included.</summary>
         public int JudgementUnitCount { get; }
         /// <summary>Sum of the weights of those results; what a full score is divided by.</summary>
         public double JudgementWeightTotal { get; }
         public KnobPathMap KnobPathMap { get; }
         public IReadOnlyList<PlayableKnobPath> KnobPaths => KnobPathMap.Paths;
+    }
+
+    /// <summary>One compiled group of unscored notes, on the chart's own timing.</summary>
+    public sealed class PlayableExtraNoteGroup
+    {
+        internal PlayableExtraNoteGroup(string name, bool startsHidden,
+            PlayableNoteSnapshot[] notes, JudgementTarget[] judgementTargets,
+            JudgementSegment[] judgementSegments)
+        {
+            Name = name;
+            StartsHidden = startsHidden;
+            Notes = Array.AsReadOnly(notes);
+            JudgementTargets = Array.AsReadOnly(judgementTargets);
+            JudgementSegments = Array.AsReadOnly(judgementSegments);
+        }
+
+        public string Name { get; }
+        public bool StartsHidden { get; }
+        public IReadOnlyList<PlayableNoteSnapshot> Notes { get; }
+        public IReadOnlyList<JudgementTarget> JudgementTargets { get; }
+        public IReadOnlyList<JudgementSegment> JudgementSegments { get; }
     }
 
     public sealed class PlayableEffectEvent

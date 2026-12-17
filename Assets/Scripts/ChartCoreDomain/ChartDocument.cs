@@ -114,6 +114,8 @@ namespace REmind.Charting
         private readonly List<ChartScratchCameraTiltEvent>
             scratchCameraTiltEvents =
                 new List<ChartScratchCameraTiltEvent>();
+        private readonly List<ChartExtraNoteGroup> extraNoteGroups =
+            new List<ChartExtraNoteGroup>();
 
         public ChartDocument(
             int positionUnitsPerMeasure,
@@ -136,6 +138,37 @@ namespace REmind.Charting
             scratchCameraTiltEvents;
         public IList<ChartDocumentNote> Notes => notes;
         public IList<ChartKnobPath> KnobPaths => knobPaths;
+        /// <summary>Notes outside the scored chart, kept apart from Notes.</summary>
+        public IList<ChartExtraNoteGroup> ExtraNoteGroups => extraNoteGroups;
+    }
+
+    /// <summary>
+    /// Named notes that are judged but never scored. A hidden group stays out of
+    /// play until the song shows it.
+    /// </summary>
+    public sealed class ChartExtraNoteGroup
+    {
+        public const int MaximumNameLength = 32;
+        private readonly List<ChartDocumentNote> notes = new List<ChartDocumentNote>();
+
+        public ChartExtraNoteGroup(string name, bool startsHidden = false)
+        {
+            Name = name;
+            StartsHidden = startsHidden;
+        }
+
+        public string Name { get; set; }
+        public bool StartsHidden { get; set; }
+        public IList<ChartDocumentNote> Notes => notes;
+
+        /// <summary>Letters, digits, '_' and '-' only, so a name is safe in a file and in code.</summary>
+        public static bool IsValidName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length > MaximumNameLength) return false;
+            foreach (char c in name)
+                if (!char.IsLetterOrDigit(c) && c != '_' && c != '-') return false;
+            return true;
+        }
     }
 
     /// <summary>Passive editing data only. Runtime configuration lives outside ChartDocument.</summary>
