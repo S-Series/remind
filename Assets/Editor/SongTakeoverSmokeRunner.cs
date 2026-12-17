@@ -29,7 +29,7 @@ public static class SongTakeoverSmokeRunner
     private static int bootstrapReadyFrames;
     private static bool bootstrapContinued;
     private static double carriedHealth;
-    private static SongTakeoverDefinition patchedTakeover;
+    private static SongDataAsset patchedSong;
 
     static SongTakeoverSmokeRunner()
     {
@@ -102,16 +102,16 @@ public static class SongTakeoverSmokeRunner
             id => characters.TryResolve(id, out _, out _));
         typeof(AppRoot).GetField("playerData", Private)
             .SetValue(AppRoot.Current, player);
-        // The authored takeover has no Anomaly prefab yet, so one is lent to
-        // it in memory for this run. Nothing is saved.
+        // designant has no presentation prefab yet, so one is lent to its
+        // SongData in memory for this run. Nothing is saved.
         var anomaly = new GameObject("Smoke Anomaly");
         UnityEngine.Object.DontDestroyOnLoad(anomaly);
-        patchedTakeover = AssetDatabase.LoadAssetAtPath<SongTakeoverDefinition>(
-            "Assets/Data/Music Unlock/designant/Takeover.asset");
-        if (patchedTakeover.AnomalyPrefab)
+        patchedSong = AssetDatabase.LoadAssetAtPath<SongDataAsset>(
+            "Assets/Data/Music/designant/designant.asset");
+        if (patchedSong.PresentationPrefab)
             throw new InvalidOperationException(
-                "The takeover now has its own Anomaly prefab; update this smoke.");
-        AnomalyField.SetValue(patchedTakeover, anomaly);
+                "designant now has its own presentation prefab; update this smoke.");
+        AnomalyField.SetValue(patchedSong, anomaly);
         if (!AppRoot.Current.TrySelectSongWithEquippedCharacter(
                 "lament_rain", "hard", out string error))
             throw new InvalidOperationException("Select failed: " + error);
@@ -194,8 +194,8 @@ public static class SongTakeoverSmokeRunner
         stage = 3;
     }
 
-    private static FieldInfo AnomalyField => typeof(SongTakeoverDefinition)
-        .GetField("anomalyPrefab", Private);
+    private static FieldInfo AnomalyField => typeof(SongDataAsset)
+        .GetField("presentationPrefab", Private);
 
     private static GameObject AnomalyClone()
     {
@@ -238,7 +238,7 @@ public static class SongTakeoverSmokeRunner
     private static void Finish(int code)
     {
         EditorApplication.update -= Tick;
-        if (patchedTakeover) AnomalyField.SetValue(patchedTakeover, null);
+        if (patchedSong) AnomalyField.SetValue(patchedSong, null);
         SessionState.SetBool(ActiveKey, false);
         string path = SessionState.GetString(DataPathKey, string.Empty);
         SessionState.EraseString(DataPathKey);

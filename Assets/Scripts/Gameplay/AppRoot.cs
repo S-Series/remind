@@ -40,8 +40,9 @@ namespace REmind.Gameplay
         // The course being played, if any. Selecting a song any other way drops it.
         private CourseRun courseRun;
         private GameRuleConfig courseRule;
-        // Set while the selected song is being played as a takeover.
-        private SongTakeoverDefinition activeTakeover;
+        // Set while the selected song is being played as a takeover: the
+        // song a song script ran on into.
+        private string activeTakeoverMusicId;
         private double takeoverStartHealth;
         private GameAttemptStartSnapshot activeAttempt;
         private GameResultSnapshot pendingResult;
@@ -293,6 +294,22 @@ namespace REmind.Gameplay
         public bool TrySelectSongWithEquippedCharacter(string musicId,
             string difficultyId, out string error)
         {
+            // A song that is only reached from another song stays closed to
+            // direct play until it is unlocked.
+            bool reachedFromAnotherSong;
+            try { reachedFromAnotherSong = SongScripts.IsNextOfAnySong(musicId); }
+            catch (Exception exception)
+            {
+                Debug.LogError("Song scripts are invalid: " + exception, this);
+                error = "곡 규칙을 확인할 수 없습니다.";
+                return false;
+            }
+            if (reachedFromAnotherSong && playerData != null &&
+                !playerData.IsSongDifficultyUnlocked(musicId, difficultyId))
+            {
+                error = "아직 해금되지 않은 난이도입니다.";
+                return false;
+            }
             if (musicUnlockLibrary)
             {
                 if (playerData == null || !string.IsNullOrEmpty(playerDataError))
@@ -322,6 +339,13 @@ namespace REmind.Gameplay
                     error = null;
                     return true;
                 }
+            }
+            if (SongScripts.ReplacesCharacterRule(musicId))
+            {
+                // The song's own rules stand in for the character.
+                SelectSong(musicId, difficultyId, null, null);
+                error = null;
+                return true;
             }
             if (!TryGetEquippedCharacter(out CharacterAbilityDefinition ability,
                 out GameRuleConfig gaugeRule, out error)) return false;
@@ -508,7 +532,7 @@ namespace REmind.Gameplay
             selectedUnlockTargetMusicId = null;
             courseRun = null;
             courseRule = null;
-            activeTakeover = null;
+            activeTakeoverMusicId = null;
             LastResultLeftSongLocked = false;
             pendingResult = null;
             LastResultIsNewRecord = false;
@@ -534,72 +558,66 @@ namespace REmind.Gameplay
                 ? courseRun.CarriedHealth : null;
 
         /// <summary>True while the selected song is being played as a takeover.</summary>
-        public bool IsTakeoverPlay => activeTakeover;
+        public bool IsTakeoverPlay => activeTakeoverMusicId != null;
 
         /// <summary>Health the next start begins with; null means the gauge's own start value.</summary>
         public double? SelectedStartHealth =>
-            activeTakeover ? takeoverStartHealth : CourseStartHealth;
+            IsTakeoverPlay ? takeoverStartHealth : CourseStartHealth;
 
-        /// <summary>
-        /// The takeover that could follow this song for the current player:
-        /// one is defined, and its target is still locked on this difficulty.
-        /// The caller checks the takeover's own condition.
-        /// </summary>
         /// <summary>Developer log text: each thing TryFindTakeover checks, for this song.</summary>
         public string DescribeTakeoverSearch(string musicId, string difficultyId)
         {
-            SongTakeoverDefinition found = null;
+            string target = null;
             string error = null;
-            try
-            {
-                if (musicUnlockLibrary) found = musicUnlockLibrary.FindTakeover(musicId);
-            }
+            try { target = SongScripts.NextOf(musicId); }
             catch (Exception exception) { error = exception.Message; }
-            return "library=" + (musicUnlockLibrary ? "ok" : "MISSING") +
-                ", playerData=" + (playerData != null &&
+            return "playerData=" + (playerData != null &&
                     string.IsNullOrEmpty(playerDataError) ? "ok" : "ERROR") +
                 ", inCourse=" + (courseRun != null) +
-                ", alreadyInTakeover=" + (bool)activeTakeover +
-                ", takeoverDefinedForSong=" + (error ?? ((bool)found).ToString()) +
-                (found ? ", target=" + found.TargetMusicId + ", targetAlreadyUnlocked=" +
+                ", alreadyInTakeover=" + IsTakeoverPlay +
+                ", songScriptNamesNextSong=" + (error ?? (target != null).ToString()) +
+                (target != null ? ", target=" + target + ", targetAlreadyUnlocked=" +
                     (playerData != null && playerData.IsSongDifficultyUnlocked(
-                        found.TargetMusicId, difficultyId)) : string.Empty);
+                        target, difficultyId)) : string.Empty);
         }
 
+        /// <summary>
+        /// The song this one could run on into for the current player: its
+        /// song script names one, and that song is still locked on this
+        /// difficulty. The caller asks the script's own condition.
+        /// </summary>
         public bool TryFindTakeover(string musicId, string difficultyId,
-            out SongTakeoverDefinition takeover)
+            out string targetMusicId)
         {
-            takeover = null;
-            if (!musicUnlockLibrary || playerData == null ||
-                !string.IsNullOrEmpty(playerDataError) || courseRun != null ||
-                activeTakeover)
+            targetMusicId = null;
+            if (playerData == null || !string.IsNullOrEmpty(playerDataError) ||
+                courseRun != null || IsTakeoverPlay)
                 return false;
-            SongTakeoverDefinition found;
-            try { found = musicUnlockLibrary.FindTakeover(musicId); }
+            string found;
+            try { found = SongScripts.NextOf(musicId); }
             catch (Exception exception)
             {
-                Debug.LogError("Music unlock library is invalid: " + exception, this);
+                Debug.LogError("Song scripts are invalid: " + exception, this);
                 return false;
             }
-            if (!found || playerData.IsSongDifficultyUnlocked(
-                    found.TargetMusicId, difficultyId))
+            if (found == null ||
+                playerData.IsSongDifficultyUnlocked(found, difficultyId))
                 return false;
-            takeover = found;
+            targetMusicId = found;
             return true;
         }
 
         /// <summary>
-        /// Selects the takeover's target on the given difficulty. The Game
-        /// scene has already switched its chart; it starts the play.
+        /// Selects the song a takeover runs on into, on the given difficulty.
+        /// The Game scene has already switched its chart; it starts the play.
         /// </summary>
-        public void SelectTakeoverSong(SongTakeoverDefinition takeover,
+        public void SelectTakeoverSong(string targetMusicId,
             string difficultyId, CharacterAbilityDefinition ability,
             GameRuleConfig selectedRule, double startHealth)
         {
-            if (!takeover) throw new ArgumentNullException(nameof(takeover));
             // SelectSong drops any takeover, so it is attached afterwards.
-            SelectSong(takeover.TargetMusicId, difficultyId, ability, selectedRule);
-            activeTakeover = takeover;
+            SelectSong(targetMusicId, difficultyId, ability, selectedRule);
+            activeTakeoverMusicId = targetMusicId;
             takeoverStartHealth = startHealth;
         }
 
@@ -724,9 +742,8 @@ namespace REmind.Gameplay
                 return;
             }
             // A takeover unlocks its song only when the song ran to its end.
-            bool takeoverResult = activeTakeover && string.Equals(
-                activeTakeover.TargetMusicId, result.MusicId,
-                StringComparison.Ordinal);
+            bool takeoverResult = string.Equals(activeTakeoverMusicId,
+                result.MusicId, StringComparison.Ordinal);
             if (result.IsAutoPlay)
             {
                 activeAttempt = null;
@@ -757,7 +774,7 @@ namespace REmind.Gameplay
         // After the result is settled, so a failed save can be retried as a takeover.
         private void EndTakeover(bool takeoverResult, GameResultSnapshot result)
         {
-            activeTakeover = null;
+            activeTakeoverMusicId = null;
             LastResultLeftSongLocked = takeoverResult &&
                 !playerData.IsSongDifficultyUnlocked(result.MusicId,
                     result.DifficultyId);

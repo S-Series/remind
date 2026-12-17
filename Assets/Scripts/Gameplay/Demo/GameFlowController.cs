@@ -75,10 +75,20 @@ namespace REmind.Gameplay.Demo
         private GameRule.SessionConfigChange pendingRuleChange;
         // The chart was switched for a takeover; waiting to start its song.
         private bool takeoverStartPending;
-        // Inactive parent of the takeover's Anomaly prefab, built ahead of time
+        // The active attempt's song script; null when the song has none.
+        // Made at every fresh start and dropped when the attempt is over.
+        private SongScript songScript;
+        private SongPlay songPlay;
+        private PlayRuleSession songRuleSession;
+        private bool songScriptStarted;
+        // Hidden holder of the song's presentation prefab; the script shows it.
+        private GameObject songPresentation;
+        // The same for the song this one may run on into, built ahead of time
         // so nothing is instantiated at the moment of the switch.
-        private GameObject anomalyHolder;
-        private SongTakeoverDefinition anomalySource;
+        private GameObject nextPresentation;
+        private string nextPresentationMusicId;
+        // Song a takeover ran on from, until the song that follows has started.
+        private string enteredFromMusicId;
         // What the player had when a takeover began. The song that follows
         // starts from zero as a system, but the screen keeps counting on.
         private double carriedScore;
@@ -167,9 +177,9 @@ namespace REmind.Gameplay.Demo
             ClearPreparedStart();
             takeoverStartPending = false;
             chartPointTakeoverPending = false;
-            if (anomalyHolder) Destroy(anomalyHolder);
-            anomalyHolder = null;
-            anomalySource = null;
+            EndSongScript();
+            DropNextPresentation();
+            enteredFromMusicId = null;
             if (rulePresentation) Destroy(rulePresentation);
             rulePresentation = null;
             resultDispatched = true;
@@ -523,6 +533,13 @@ namespace REmind.Gameplay.Demo
                 case JudgeResult.Great: great++; break;
                 case JudgeResult.Miss: miss++; break;
             }
+            if (!songScriptStarted) return;
+            // Written out (no RunSongScript) so a note does not allocate.
+            try { songScript.OnJudgement(RefreshSongPlay(), judgement.Result); }
+            catch (Exception exception)
+            {
+                Debug.LogError("Song script failed: " + exception, this);
+            }
         }
 
         private void OnSessionStateChanged()
@@ -571,13 +588,121 @@ namespace REmind.Gameplay.Demo
                 activeAttempt, sessionState.CurrentHealth, playedToEnd,
                 carriedScore);
 
-        private SongTakeoverContext TakeoverContextNow() => new SongTakeoverContext(
-            activeAttempt.MusicId, activeAttempt.DifficultyId,
-            gameManager.GameRule.GaugeType, sessionState.CurrentHealth,
-            gameManager.GameRule.BaseMaxHealth);
+        // Song scripts are song content: a mistake in one is logged and must
+        // not stop the play.
+        private void RunSongScript(Action call)
+        {
+            try { call(); }
+            catch (Exception exception)
+            {
+                Debug.LogError("Song script failed: " + exception, this);
+            }
+        }
+
+        private SongPlay RefreshSongPlay()
+        {
+            songPlay.MusicId = activeAttempt.MusicId;
+            songPlay.DifficultyId = activeAttempt.DifficultyId;
+            songPlay.GaugeType = gameManager.GameRule.GaugeType;
+            songPlay.MaxHealth = gameManager.GameRule.BaseMaxHealth;
+            if (sessionState)
+            {
+                songPlay.Health = sessionState.CurrentHealth;
+                songPlay.Score = sessionState.CurrentScore;
+                songPlay.Combo = sessionState.CurrentCombo;
+            }
+            songPlay.Presentation = songPresentation;
+            return songPlay;
+        }
+
+        // The script's own condition for running on into its next song.
+        private bool SongScriptContinuesIntoNext()
+        {
+            if (!songScriptStarted) return false;
+            bool continues = false;
+            RunSongScript(() => continues =
+                songScript.ShouldContinueIntoNext(RefreshSongPlay()));
+            return continues;
+        }
+
+        // Called once the rule of the new attempt is in place, so the song's
+        // rule session joins it. It is registered last, so the song wins
+        // wherever it and the character change the same thing.
+        private void PrepareSongScript(string musicId)
+        {
+            EndSongScript();
+            songScript = SongScripts.Create(musicId);
+            if (songScript == null) return;
+            songPlay = new SongPlay { EnteredFromMusicId = enteredFromMusicId };
+            songRuleSession = songScript.CreateRuleSession();
+            if (songRuleSession != null)
+                gameManager.GameRule.RegisterModifier(songRuleSession, int.MaxValue);
+        }
+
+        private void StartSongScript()
+        {
+            enteredFromMusicId = null;
+            if (songScript == null) return;
+            songPresentation = TakePresentation(activeAttempt.MusicId);
+            songScriptStarted = true;
+            RunSongScript(() => songScript.OnSongStarted(RefreshSongPlay()));
+        }
+
+        private void EndSongScript()
+        {
+            if (songScriptStarted && activeAttempt != null &&
+                gameManager && gameManager.GameRule)
+                RunSongScript(() => songScript.OnSongEnded(RefreshSongPlay()));
+            if (songRuleSession != null && gameManager && gameManager.GameRule)
+                gameManager.GameRule.UnregisterModifier(songRuleSession);
+            if (songPresentation) Destroy(songPresentation);
+            songPresentation = null;
+            songRuleSession = null;
+            songScript = null;
+            songPlay = null;
+            songScriptStarted = false;
+        }
+
+        // The holder is inactive, so the prefab inside wakes up only when
+        // the song's script shows it.
+        private GameObject TakePresentation(string musicId)
+        {
+            if (nextPresentation && string.Equals(nextPresentationMusicId,
+                    musicId, StringComparison.Ordinal))
+            {
+                GameObject prepared = nextPresentation;
+                nextPresentation = null;
+                nextPresentationMusicId = null;
+                return prepared;
+            }
+            GameObject prefab = notePresenter
+                ? notePresenter.FindSongPresentationPrefab(musicId) : null;
+            if (!prefab) return null;
+            var holder = new GameObject("Song Presentation (" + musicId + ")");
+            holder.SetActive(false);
+            Instantiate(prefab, holder.transform);
+            return holder;
+        }
+
+        private void PrepareNextPresentation(string musicId)
+        {
+            if (nextPresentation && string.Equals(nextPresentationMusicId,
+                    musicId, StringComparison.Ordinal))
+                return;
+            DropNextPresentation();
+            nextPresentation = TakePresentation(musicId);
+            nextPresentationMusicId = nextPresentation ? musicId : null;
+        }
+
+        private void DropNextPresentation()
+        {
+            if (nextPresentation) Destroy(nextPresentation);
+            nextPresentation = null;
+            nextPresentationMusicId = null;
+        }
 
         // The chart's "Song takeover point" asks this at its own chart time.
-        // The target is whatever the takeover rule names, on the same difficulty.
+        // The target is whatever the song's script names, on the same difficulty.
         private bool CanTakeOverAtChartPoint(string musicId, string difficultyId)
         {
             if (musicId != REmind.Charting.SongTakeoverEffect.AppDefinedTarget ||
@@ -588,9 +713,8 @@ namespace REmind.Gameplay.Demo
                     StringComparison.Ordinal))
                 return false;
             takeoverPointReached = true;
-            bool found = AppRoot.Current.TryFindTakeover(activeAttempt.MusicId,
-                activeAttempt.DifficultyId, out SongTakeoverDefinition candidate);
-            bool allowed = found && candidate.ShouldTakeOver(TakeoverContextNow());
+            bool allowed = AppRoot.Current.TryFindTakeover(activeAttempt.MusicId,
+                activeAttempt.DifficultyId, out _) && SongScriptContinuesIntoNext();
             if (Debug.isDebugBuild)
                 Debug.Log("[Takeover] chart point: " + (allowed ? "STARTS" : "does not start") +
                     ". gauge=" + sessionState.CurrentHealth.ToString("0.##") + "/" +
@@ -601,14 +725,14 @@ namespace REmind.Gameplay.Demo
         }
 
         // Before playback stops for a chart-point takeover: keep the old song
-        // sounding under the new one if the takeover asks for it.
+        // sounding under the new one if the song's script asks for it.
         private void HandleTakeoverStopping()
         {
-            if (CanBuildResult && gameManager.GamePlay &&
+            if (CanBuildResult && gameManager.GamePlay && songScriptStarted &&
                 AppRoot.Current.TryFindTakeover(activeAttempt.MusicId,
-                    activeAttempt.DifficultyId, out SongTakeoverDefinition takeover))
+                    activeAttempt.DifficultyId, out _))
                 gameManager.GamePlay.ReleaseSongAsFadingTail(
-                    takeover.SourceFadeOutSeconds);
+                    Mathf.Max(0f, songScript.NextFadeOutSeconds));
         }
 
         // Playback has already been stopped by the effect controller.
@@ -629,7 +753,7 @@ namespace REmind.Gameplay.Demo
             }
             GameResultSnapshot cut = BuildResult(false);
             if (!AppRoot.Current.TryFindTakeover(cut.MusicId, cut.DifficultyId,
-                    out SongTakeoverDefinition takeover))
+                    out string takeover))
             {
                 PublishAndContinue(cut, null);
                 return;
@@ -657,21 +781,17 @@ namespace REmind.Gameplay.Demo
                 GameResultSnapshot result = BuildResult(
                     gameManager.PlaybackState == PlaybackState.Finished);
                 // Decided before the result is published, which ends the attempt.
-                SongTakeoverDefinition takeover = null;
+                string takeover = null;
                 if (result.PlayedToEnd && !result.IsAutoPlay &&
                     !takeoverPointReached &&
                     AppRoot.Current.TryFindTakeover(result.MusicId,
-                        result.DifficultyId,
-                        out SongTakeoverDefinition candidate) &&
-                    candidate.ShouldTakeOver(new SongTakeoverContext(
-                        result.MusicId, result.DifficultyId,
-                        gameManager.GameRule.GaugeType, result.EndHealth,
-                        gameManager.GameRule.BaseMaxHealth)))
+                        result.DifficultyId, out string candidate) &&
+                    SongScriptContinuesIntoNext())
                     takeover = candidate;
                 if (Debug.isDebugBuild)
                 {
                     double max = gameManager.GameRule.BaseMaxHealth;
-                    Debug.Log("[Takeover] " + (takeover ? "STARTS" : "does not start") +
+                    Debug.Log("[Takeover] " + (takeover != null ? "STARTS" : "does not start") +
                         ". song=" + result.MusicId + "/" + result.DifficultyId +
                         ", playedToEnd=" + result.PlayedToEnd +
                         " (playback=" + gameManager.PlaybackState + ")" +
@@ -693,7 +813,7 @@ namespace REmind.Gameplay.Demo
         // Saves the finished song's result, then either runs on into the
         // takeover song or goes to the result screen.
         private void PublishAndContinue(GameResultSnapshot result,
-            SongTakeoverDefinition takeover)
+            string takeover)
         {
             try { AppRoot.Current.PublishResult(result); }
             catch (Exception exception)
@@ -705,29 +825,30 @@ namespace REmind.Gameplay.Demo
                 Show(Screen.Error);
                 return;
             }
-            if (takeover && TryBeginTakeover(takeover, result)) return;
+            if (takeover != null && TryBeginTakeover(takeover, result)) return;
+            EndSongScript();
             AppRoot.NavigateToScene("Result");
         }
 
         // The finished song's result is already saved. On failure the caller
         // shows that result as usual.
-        private bool TryBeginTakeover(SongTakeoverDefinition takeover,
+        private bool TryBeginTakeover(string targetMusicId,
             GameResultSnapshot finished)
         {
-            // The takeover's own gauge, if it has one, replaces the character.
-            GameRuleConfig rule = takeover.TargetGaugeRule
-                ? takeover.TargetGaugeRule : activeRuleSource;
-            CharacterAbilityDefinition ability = takeover.TargetGaugeRule
-                ? null : activeAbilitySource;
+            // A song that replaces the character starts without one.
+            bool withoutCharacter = SongScripts.ReplacesCharacterRule(targetMusicId);
+            GameRuleConfig rule = withoutCharacter ? null : activeRuleSource;
+            CharacterAbilityDefinition ability =
+                withoutCharacter ? null : activeAbilitySource;
             if (!notePresenter || !notePresenter.TrySwitchChart(
-                    takeover.TargetMusicId, finished.DifficultyId, true, rule))
+                    targetMusicId, finished.DifficultyId, true, rule))
             {
                 Debug.LogWarning("Song takeover could not start: " +
                     (notePresenter ? notePresenter.LastError : "no presenter"),
                     this);
                 return false;
             }
-            AppRoot.Current.SelectTakeoverSong(takeover, finished.DifficultyId,
+            AppRoot.Current.SelectTakeoverSong(targetMusicId, finished.DifficultyId,
                 ability, rule, finished.EndHealth);
             carriedScore += finished.Score;
             carriedPerfectPlus += perfectPlus;
@@ -737,21 +858,13 @@ namespace REmind.Gameplay.Demo
             carriedCombo = sessionState ? sessionState.CurrentCombo : 0;
             if (!string.IsNullOrEmpty(chartSession.CurrentSongTitle))
                 songTitle = chartSession.CurrentSongTitle;
-            PrepareAnomaly(takeover);
-            if (anomalyHolder) anomalyHolder.SetActive(true);
+            // The source song is over; the next song's script will know
+            // where the play came from.
+            EndSongScript();
+            enteredFromMusicId = finished.MusicId;
             takeoverStartPending = true;
             StartTakeoverSongWhenLoaded();
             return true;
-        }
-
-        private void PrepareAnomaly(SongTakeoverDefinition takeover)
-        {
-            if (anomalySource == takeover || !takeover.AnomalyPrefab) return;
-            if (anomalyHolder) Destroy(anomalyHolder);
-            anomalySource = takeover;
-            anomalyHolder = new GameObject("Anomaly");
-            anomalyHolder.SetActive(false);
-            Instantiate(takeover.AnomalyPrefab, anomalyHolder.transform);
         }
 
         private void StartTakeoverSongWhenLoaded()
@@ -885,6 +998,7 @@ namespace REmind.Gameplay.Demo
                 preparedAttempt = new GameAttemptStartSnapshot(
                     Guid.NewGuid(), preparedMusicId, preparedDifficultyId,
                     autoPlay, gauge, character, preparedUnlockTargetMusicId);
+                PrepareSongScript(preparedMusicId);
                 return true;
             }
             catch (Exception exception)
@@ -892,6 +1006,7 @@ namespace REmind.Gameplay.Demo
                 pendingRuleChange?.Rollback();
                 pendingRuleChange = null;
                 preparedAttempt = null;
+                EndSongScript();
                 Debug.LogError("Game start commit failed: " + exception,
                     this);
                 return RejectStart("게임 시작 중 문제가 발생했습니다. 곡 선택으로 돌아가 다시 시도해주세요.");
@@ -915,12 +1030,13 @@ namespace REmind.Gameplay.Demo
             if (!autoPlay && AppRoot.Current && notePresenter &&
                 activeAttempt != null && AppRoot.Current.TryFindTakeover(
                     activeAttempt.MusicId, activeAttempt.DifficultyId,
-                    out SongTakeoverDefinition possible))
+                    out string possible))
             {
-                notePresenter.PreloadSong(possible.TargetMusicId);
-                PrepareAnomaly(possible);
+                notePresenter.PreloadSong(possible);
+                PrepareNextPresentation(possible);
             }
             ShowRulePresentation();
+            StartSongScript();
             resultDispatched = false;
             takeoverPointReached = false;
             if (!IsTakeoverPlay)
@@ -952,6 +1068,7 @@ namespace REmind.Gameplay.Demo
         {
             pendingRuleChange?.Rollback();
             pendingRuleChange = null;
+            EndSongScript();
             ClearPreparedStart();
         }
 
@@ -983,6 +1100,8 @@ namespace REmind.Gameplay.Demo
             pendingRuleChange?.Rollback();
             pendingRuleChange = null;
             ClearPreparedStart();
+            EndSongScript();
+            enteredFromMusicId = null;
             gameManager?.StopGame();
             if (activeAttempt != null && AppRoot.Current)
                 AppRoot.Current.EndAttempt(activeAttempt.AttemptId);

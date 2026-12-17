@@ -44,6 +44,10 @@ namespace REmind.Gameplay.Demo
         [Min(1)] [SerializeField] private int purchasePrice =
             SongContentCodec.DefaultPurchasePrice;
 
+        [Header("Song Script")]
+        [Tooltip("This song's own background, VFX or HUD. Created hidden in the Game scene; the song's script (the .cs beside the charts) shows it.")]
+        [SerializeField] private GameObject presentationPrefab;
+
         [Header("Record")]
         [Tooltip("When the song was added, yyyy-MM-dd HH:mm:ss. Not used by the game.")]
         [SerializeField] private string date;
@@ -76,6 +80,7 @@ namespace REmind.Gameplay.Demo
 
         public AudioClip AudioClip => audioClip;
         public Sprite Jacket => jacket;
+        public GameObject PresentationPrefab => presentationPrefab;
         public string Date => date;
 
         public SongContentDraft ToDraft() => new SongContentDraft

@@ -215,6 +215,15 @@ namespace REmind.Gameplay.Demo
                 entry.AudioClip.LoadAudioData();
         }
 
+        /// <summary>The song's own presentation prefab, or null when it has none.</summary>
+        public GameObject FindSongPresentationPrefab(string musicId)
+        {
+            MusicCatalogEntry entry = musicCatalog
+                ? musicCatalog.FindSong(musicId) : null;
+            return entry != null && entry.SongData
+                ? entry.SongData.PresentationPrefab : null;
+        }
+
         public void ResetView()
         {
             if (cameraTransform)
