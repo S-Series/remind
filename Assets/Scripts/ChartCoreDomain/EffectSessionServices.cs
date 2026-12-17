@@ -208,14 +208,14 @@ namespace REmind.Charting
     /// <summary>Hands each named chart moment to the application as it is reached.</summary>
     public sealed class EffectSongEventRelay : IEffectSongEventService
     {
-        private readonly Action<string> raised;
+        private readonly Action<SongScriptCall, string> raised;
 
-        public EffectSongEventRelay(Action<string> raised)
+        public EffectSongEventRelay(Action<SongScriptCall, string> raised)
         {
             this.raised = raised ?? throw new ArgumentNullException(nameof(raised));
         }
 
-        public void Raise(string name) => raised(name);
+        public void Raise(SongScriptCall call, string name) => raised(call, name);
     }
 
     /// <summary>

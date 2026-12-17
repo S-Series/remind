@@ -47,14 +47,32 @@ namespace REmind.Gameplay.Tests
             Assert.IsFalse(SongScripts.IsNextOfAnySong("lament_rain"));
             Assert.IsFalse(SongScripts.ReplacesCharacterRule("designant"));
             SongScript lamentRain = SongScripts.Create("lament_rain");
-            Assert.IsTrue(lamentRain.ShouldContinueIntoNext(
-                GaugeAt(HealthGaugeType.Normal, 70d)));
-            Assert.IsFalse(lamentRain.ShouldContinueIntoNext(
-                GaugeAt(HealthGaugeType.Normal, 69.9d)));
-            Assert.IsFalse(lamentRain.ShouldContinueIntoNext(
-                GaugeAt(HealthGaugeType.Hard, 100d)));
-            Assert.IsFalse(SongScripts.Create("designant").ShouldContinueIntoNext(
-                GaugeAt(HealthGaugeType.Normal, 100d)));
+            const string key = "to-designant";
+            Assert.IsTrue(lamentRain.Check(GaugeAt(HealthGaugeType.Normal, 70d), key));
+            Assert.IsFalse(lamentRain.Check(GaugeAt(HealthGaugeType.Normal, 69.9d), key));
+            Assert.IsFalse(lamentRain.Check(GaugeAt(HealthGaugeType.Hard, 100d), key));
+            Assert.IsFalse(lamentRain.Check(GaugeAt(HealthGaugeType.Normal, 100d), "other"));
+            Assert.IsFalse(SongScripts.Create("designant").Check(
+                GaugeAt(HealthGaugeType.Normal, 100d), key));
+            // The go point asks for designant, there and then; another key asks for nothing.
+            var asked = new System.Collections.Generic.List<string>();
+            SongPlay going = GaugeAt(HealthGaugeType.Normal, 70d);
+            going.SongRequest = (music, transition, atSongEnd) =>
+                asked.Add(music + (atSongEnd ? " at end" : " now") + ", " + transition);
+            // The anomaly step only shows the song's own look; it asks for no song yet.
+            var look = new GameObject("anomaly look");
+            try
+            {
+                look.SetActive(false);
+                going.Presentation = look;
+                lamentRain.Go(going, "other");
+                lamentRain.Go(going, key + "/anomaly");
+                Assert.IsTrue(look.activeSelf);
+                CollectionAssert.IsEmpty(asked);
+                lamentRain.Go(going, key);
+                CollectionAssert.AreEqual(new[] { "designant now, Immediate" }, asked);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(look); }
             Assert.AreSame(rule, challenge.SpecialHardRule);
             Assert.AreEqual(HealthGaugeType.Hard, rule.GaugeType);
             Assert.AreEqual(100, rule.MaxHealth);

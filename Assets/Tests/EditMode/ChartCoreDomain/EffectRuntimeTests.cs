@@ -194,7 +194,8 @@ namespace REmind.Charting.Tests
             Assert.That(prepared.Succeeded, Is.True);
             var heard = new List<string>();
             using var runner = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
-                EffectExecutionMode.Gameplay, songEvents: new EffectSongEventRelay(heard.Add)));
+                EffectExecutionMode.Gameplay, songEvents: new EffectSongEventRelay(
+                    (call, name) => heard.Add(call == SongScriptCall.Event ? name : call + ":" + name))));
             runner.AdvanceTo(100);
             Assert.That(heard, Is.Empty, "Not before its chart time.");
             runner.AdvanceTo(1000);
@@ -208,26 +209,64 @@ namespace REmind.Charting.Tests
             Assert.That(preview.Failure, Is.Null);
         }
 
+        [Test]
+        public void SongScriptCheckAndGo_ReachTheAppAsTheirOwnKindOfCall()
+        {
+            var snapshot = Snapshot(
+                new ChartEffectEvent(480, "check", SongEventEffect.CheckTypeId, "", 0),
+                new ChartEffectEvent(960, "go", SongEventEffect.GoTypeId, "", 0));
+            var parameters = new Dictionary<string, object>();
+            foreach (string typeId in new[] { SongEventEffect.CheckTypeId, SongEventEffect.GoTypeId })
+            {
+                Assert.That(ChartEffectParameterCodec.TryDecode(typeId, "", "",
+                    "{\"name\":\"red-done\"}", out object decoded, out string error), Is.True, error);
+                Assert.That(ChartEffectParameterCodec.TryDecode(typeId, "", "",
+                    ChartEffectParameterCodec.GetDefaultJson(typeId, "", ""), out _, out error), Is.True, error);
+                Assert.That(ChartEffectParameterCodec.TryDecode(typeId, "", "", "{}", out _, out _), Is.False);
+                parameters[typeId == SongEventEffect.CheckTypeId ? "check" : "go"] = decoded;
+            }
+            var prepared = EffectPreparation.Prepare(snapshot.EffectEvents, parameters,
+                EffectRegistry.CreateDefault(), "");
+            Assert.That(prepared.Succeeded, Is.True);
+            var heard = new List<string>();
+            using var runner = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
+                EffectExecutionMode.Gameplay, songEvents: new EffectSongEventRelay(
+                    (call, name) => heard.Add(call + ":" + name))));
+            runner.AdvanceTo(5000);
+
+            Assert.That(heard, Is.EqualTo(new[] { "Check:red-done", "Go:red-done" }));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
-        public void SongTakeoverPoint_AsksTheAppAndDoesNothingWhenDeclined(bool appAllows)
+        public void SongScriptGo_AsksTheAppForAHandoverAfterTheScriptRanAndDoesNothingWhenDeclined(bool appAllows)
         {
-            var snapshot = Snapshot(new ChartEffectEvent(480, "takeover", SongTakeoverEffect.TypeId, "", 0));
-            Assert.That(ChartEffectParameterCodec.TryDecode(SongTakeoverEffect.TypeId, "", "", "",
-                out object parameters, out string error), Is.True, error);
-            Assert.That(parameters, Is.Null);
-            var prepared = EffectPreparation.Prepare(snapshot.EffectEvents, null, EffectRegistry.CreateDefault(), "");
+            var snapshot = Snapshot(
+                new ChartEffectEvent(240, "check", SongEventEffect.CheckTypeId, "", 0),
+                new ChartEffectEvent(480, "go", SongEventEffect.GoTypeId, "", 0));
+            Assert.That(ChartEffectParameterCodec.TryDecode(SongEventEffect.GoTypeId, "", "",
+                "{\"name\":\"next\"}", out object parameters, out string error), Is.True, error);
+            var prepared = EffectPreparation.Prepare(snapshot.EffectEvents,
+                new Dictionary<string, object> { ["check"] = parameters, ["go"] = parameters },
+                EffectRegistry.CreateDefault(), "");
             Assert.That(prepared.Succeeded, Is.True);
             var services = new TakeoverServices { Allow = appAllows };
+            var order = new List<string>();
             using var runner = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
-                EffectExecutionMode.Gameplay, transitions: services));
+                EffectExecutionMode.Gameplay, transitions: services,
+                songEvents: new EffectSongEventRelay((call, name) =>
+                {
+                    order.Add(call + (services.Asked == null ? " before the ask" : " after the ask"));
+                })));
             runner.AdvanceTo(1000);
-            Assert.That(runner.TriggeredCount, Is.EqualTo(1));
+            Assert.That(runner.TriggeredCount, Is.EqualTo(2));
+            Assert.That(order, Is.EqualTo(new[] { "Check before the ask", "Go before the ask" }),
+                "A check never asks for a handover; a go asks only after the script ran.");
             Assert.That(runner.TransitionRequested, Is.EqualTo(appAllows));
             Assert.That(services.Asked, Is.EqualTo("|hard"), "The chart names no target; the difficulty is the session's.");
             Assert.That(services.Requested, Is.EqualTo(appAllows ? "|hard" : null));
 
-            // No app takeover at all (ChartMaker Preview): the point is a no-op.
+            // No app handover at all (ChartMaker Preview): the go is a no-op.
             using var preview = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
                 EffectExecutionMode.Preview));
             preview.AdvanceTo(1000);

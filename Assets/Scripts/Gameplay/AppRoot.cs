@@ -109,6 +109,18 @@ namespace REmind.Gameplay
         }
 
         /// <summary>
+        /// Covers the Game scene with the song intro while the play moves on
+        /// into the song that has just been selected as a takeover. False
+        /// when there is no cover to show; the caller then starts at once.
+        /// </summary>
+        public bool TryCoverNextSong(SongIntroInfo intro)
+        {
+            if (!hasSelection || !sceneTransition || intro == null) return false;
+            FillPlayerIntro(intro);
+            return sceneTransition.CoverInPlace(intro);
+        }
+
+        /// <summary>
         /// Called by a scene entered behind the cover once it can be shown.
         /// The cover's Out starts after this, and the transition ends with it.
         /// </summary>

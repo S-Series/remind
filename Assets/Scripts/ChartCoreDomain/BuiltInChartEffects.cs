@@ -99,31 +99,6 @@ namespace REmind.Charting
             }, supportsSeek: true);
     }
 
-    /// <summary>
-    /// Marks the point in a chart where the song may be taken over by another
-    /// one. The chart only says "here"; the app decides whether a takeover is
-    /// allowed right now and which song it leads to. When the app declines,
-    /// or has no takeover (ChartMaker Preview), nothing happens.
-    /// </summary>
-    public sealed class SongTakeoverEffect : Effect
-    {
-        public const string TypeId = "song.takeover";
-        /// <summary>Transition target meaning "the song the app's takeover rule names".</summary>
-        public const string AppDefinedTarget = "";
-
-        protected override void OnStart(EffectExecutionContext context)
-        {
-            string difficulty = context.Session.DifficultyId;
-            if (context.Session.CanTransitionTo(AppDefinedTarget, difficulty))
-                context.Session.RequestTransition(AppDefinedTarget, difficulty);
-            Complete();
-        }
-
-        public static EffectRegistration Registration() => new EffectRegistration(
-            TypeId, "Song takeover point", null, false, null, null,
-            _ => new SongTakeoverEffect(), supportsSeek: true);
-    }
-
     public sealed class SongEventParameters
     {
         public SongEventParameters(string name) { Name = name; }
@@ -133,29 +108,62 @@ namespace REmind.Charting
     /// <summary>
     /// Marks a named moment in a chart for the song's own script. The chart
     /// only says "this, here"; what happens is up to the app. Where nothing
-    /// listens (ChartMaker Preview) it does nothing.
+    /// listens (ChartMaker Preview) it does nothing. The three kinds share
+    /// one shape: an event for presentation, a check that decides a
+    /// condition, and a go that carries out a step whose check passed.
+    /// A go is also where the song can hand over to another one: once the
+    /// script has run, the app is asked whether it wants that, and which
+    /// song it leads to is the app's business.
     /// </summary>
     public sealed class SongEventEffect : Effect
     {
         public const string TypeId = "song.event";
+        public const string CheckTypeId = "song.check";
+        public const string GoTypeId = "song.go";
+        /// <summary>Transition target meaning "the song the app's script asked for".</summary>
+        public const string AppDefinedTarget = "";
         public const int MaximumNameLength = 64;
         private readonly SongEventParameters parameters;
-        public SongEventEffect(SongEventParameters parameters) { this.parameters = parameters; }
+        private readonly SongScriptCall call;
+        public SongEventEffect(SongEventParameters parameters,
+            SongScriptCall call = SongScriptCall.Event)
+        {
+            this.parameters = parameters;
+            this.call = call;
+        }
+
+        /// <summary>True for the three Effect types that call the song's script.</summary>
+        public static bool IsTypeId(string typeId) =>
+            typeId == TypeId || typeId == CheckTypeId || typeId == GoTypeId;
 
         protected override void OnStart(EffectExecutionContext context)
         {
-            context.Session.RaiseSongEvent(parameters.Name);
+            context.Session.RaiseSongEvent(parameters.Name, call);
+            if (call == SongScriptCall.Go)
+            {
+                string difficulty = context.Session.DifficultyId;
+                if (context.Session.CanTransitionTo(AppDefinedTarget, difficulty))
+                    context.Session.RequestTransition(AppDefinedTarget, difficulty);
+            }
             Complete();
         }
 
-        public static EffectRegistration Registration() => new EffectRegistration(
-            TypeId, "Song script event", typeof(SongEventParameters), true,
+        public static EffectRegistration Registration() =>
+            Registration(TypeId, "Song script event", SongScriptCall.Event);
+        public static EffectRegistration CheckRegistration() =>
+            Registration(CheckTypeId, "Song script check", SongScriptCall.Check);
+        public static EffectRegistration GoRegistration() =>
+            Registration(GoTypeId, "Song script go", SongScriptCall.Go);
+
+        private static EffectRegistration Registration(string typeId, string displayName,
+            SongScriptCall call) => new EffectRegistration(
+            typeId, displayName, typeof(SongEventParameters), true,
             () => new SongEventParameters("event"), value =>
             {
                 string name = ((SongEventParameters)value).Name;
                 return string.IsNullOrWhiteSpace(name) || name.Length > MaximumNameLength
                     ? "name is required and must be at most 64 characters." : null;
-            }, value => new SongEventEffect((SongEventParameters)value), supportsSeek: true,
+            }, value => new SongEventEffect((SongEventParameters)value, call), supportsSeek: true,
             copyParameters: value => new SongEventParameters(((SongEventParameters)value).Name));
     }
 

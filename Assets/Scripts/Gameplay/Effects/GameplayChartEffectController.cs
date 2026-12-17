@@ -43,7 +43,7 @@ namespace REmind.Gameplay.Effects
         /// <summary>Raised just before playback is stopped for an accepted transition.</summary>
         public event Action TransitionStopping;
         /// <summary>The chart reached a "Song script event"; the argument is its name.</summary>
-        public event Action<string> SongEventRaised;
+        public event Action<SongScriptCall, string> SongEventRaised;
         public event Action<string> PlaybackFailed;
         public bool IsPrepared => plan != null && LastError == null &&
             bound && acceptingStarts && !lifecycleStopping;
@@ -227,7 +227,7 @@ namespace REmind.Gameplay.Effects
                     judgementSystem.IsAutoPlayEnabled ? EffectExecutionMode.AutoPlay : EffectExecutionMode.Gameplay,
                     created.Camera, GameState ?? gameStateProvider as IEffectGameState,
                     created.Rules, created.Mailbox,
-                    new EffectSongEventRelay(name => SongEventRaised?.Invoke(name)));
+                    new EffectSongEventRelay((call, name) => SongEventRaised?.Invoke(call, name)));
                 created.Runner = new EffectRunner(plan, session, songTimeMs - chartOffsetMs);
                 return created;
             }

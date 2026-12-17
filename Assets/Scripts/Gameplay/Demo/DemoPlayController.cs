@@ -215,6 +215,31 @@ namespace REmind.Gameplay.Demo
                 entry.AudioClip.LoadAudioData();
         }
 
+        /// <summary>The song half of the song intro, or null when the song is unknown.</summary>
+        public REmind.Gameplay.Presentation.SongIntroInfo BuildSongIntro(
+            string musicId, string difficultyId)
+        {
+            MusicCatalogEntry entry = musicCatalog
+                ? musicCatalog.FindSong(musicId) : null;
+            if (entry == null || !entry.SongData) return null;
+            SongContent song;
+            try { song = entry.SongData.ToContent(); }
+            catch (System.FormatException) { return null; }
+            MusicDifficultyEntry chart = entry.FindDifficulty(difficultyId);
+            return new REmind.Gameplay.Presentation.SongIntroInfo
+            {
+                Title = song.Title,
+                Artist = song.Artist,
+                Jacket = entry.GetJacket(difficultyId),
+                DifficultyId = difficultyId,
+                DifficultyName = chart?.DisplayName,
+                Level = chart?.LevelText,
+                Charter = chart?.Author,
+                BpmMin = chart?.BpmMin ?? 0d,
+                BpmMax = chart?.BpmMax ?? 0d
+            };
+        }
+
         /// <summary>The song's own presentation prefab, or null when it has none.</summary>
         public GameObject FindSongPresentationPrefab(string musicId)
         {
@@ -294,7 +319,17 @@ namespace REmind.Gameplay.Demo
             legacyLinePath = BuildLegacyLinePath(preparedChart.Snapshot);
             chartView = new PlayableChartView(noteField, knobPathMaterial,
                 EffectiveSpeedMultiplier, preparedChart.Snapshot);
-            return chartView.Build(PrefabFor, judgementSystem.RegisterNoteView);
+            return chartView.Build(PrefabFor, judgementSystem.RegisterNoteView, StyleExtraNote);
+        }
+
+        // The song's SongData says how each of its extra note groups looks.
+        private void StyleExtraNote(string group, GameObject view)
+        {
+            MusicCatalogEntry entry = musicCatalog
+                ? musicCatalog.FindSong(preparedChart.Metadata.MusicId) : null;
+            if (entry != null && entry.SongData &&
+                entry.SongData.TryGetExtraNoteColor(group, out Color color))
+                NoteTint.Apply(view, color);
         }
 
         private static ScratchMotionPath BuildLegacyLinePath(PlayableChartSnapshot chart) =>

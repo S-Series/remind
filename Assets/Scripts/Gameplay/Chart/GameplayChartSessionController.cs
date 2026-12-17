@@ -234,7 +234,8 @@ namespace REmind.Gameplay.Chart
 
             if (gameManager.GamePlay.CurrentSong != null &&
                 !gameManager.GamePlay.SetCompletionTimeMs(
-                    lastJudgementMs + 1000d))
+                    PlayableChartEnd.RequiredTimeMs(prepared.Snapshot) +
+                    prepared.ChartOffsetMs))
                 return FailInvalidating(
                     "Could not extend playback through the final chart note.");
 

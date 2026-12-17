@@ -23,6 +23,8 @@ namespace REmind.Gameplay
         private AsyncOperation coveredLoad;
         private bool waitForDestination;
         private bool destinationReady;
+        // A cover over the scene that is already showing: nothing is loaded.
+        private bool inPlace;
 
         public bool IsTransitioning => transitioning;
 
@@ -56,8 +58,30 @@ namespace REmind.Gameplay
             if (!CanStart(sceneName)) return false;
             transitioning = true;
             coveredScene = sceneName;
+            inPlace = false;
             coveredLoad = null;
             waitForDestination = waitForDestinationReady;
+            destinationReady = false;
+            sequence.Begin(minimumCoverSeconds);
+            cover.PlayIn();
+            return true;
+        }
+
+        /// <summary>
+        /// Covers the scene that is showing, with no scene change: the play
+        /// moving from one song into the next. The cover stays until
+        /// <see cref="MarkDestinationReady"/> and <see cref="IsTransitioning"/>
+        /// ends with its Out. False when there is no cover or one is running.
+        /// </summary>
+        public bool CoverInPlace(SongIntroInfo intro)
+        {
+            if (!cover || intro == null || transitioning) return false;
+            cover.Show(intro);
+            transitioning = true;
+            coveredScene = null;
+            inPlace = true;
+            coveredLoad = null;
+            waitForDestination = true;
             destinationReady = false;
             sequence.Begin(minimumCoverSeconds);
             cover.PlayIn();
@@ -76,12 +100,13 @@ namespace REmind.Gameplay
             if (sequence.Current == CoverSequence.Phase.Idle) return;
             // A load that could not start counts as ready, so Out returns to the old screen.
             bool ready = sequence.Current == CoverSequence.Phase.Hold &&
-                (coveredLoad == null ||
+                (inPlace ? destinationReady : coveredLoad == null ||
                  coveredLoad.isDone && (destinationReady || !waitForDestination));
             switch (sequence.Tick(Time.unscaledDeltaTime,
                         cover.IsAnimationFinished, ready))
             {
                 case CoverSequence.Step.StartLoad:
+                    if (inPlace) break;
                     coveredLoad = SceneManager.LoadSceneAsync(coveredScene);
                     if (coveredLoad == null)
                         Debug.LogError("Covered scene load could not start: " +

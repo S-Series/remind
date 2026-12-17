@@ -36,10 +36,21 @@ namespace REmind.Charting
         bool RequestTransition(string musicId, string difficultyId, EffectExecutionMode mode);
     }
 
+    /// <summary>What a chart's Event Note asks of the song's own script.</summary>
+    public enum SongScriptCall
+    {
+        /// <summary>A named moment, for presentation.</summary>
+        Event = 0,
+        /// <summary>Decide now whether the named condition is met.</summary>
+        Check = 1,
+        /// <summary>Carry out the named step, if its condition was met.</summary>
+        Go = 2
+    }
+
     public interface IEffectSongEventService
     {
         // The chart only names the moment; the app decides what it means.
-        void Raise(string name);
+        void Raise(SongScriptCall call, string name);
     }
 
     /// <summary>Session-owned capabilities. No permanent-progress capability is exposed.</summary>
@@ -119,10 +130,11 @@ namespace REmind.Charting
         }
 
         /// <summary>Tells the app a named chart moment was reached. Nothing happens where the app does not listen (ChartMaker Preview).</summary>
-        public void RaiseSongEvent(string name)
+        public void RaiseSongEvent(string name,
+            SongScriptCall call = SongScriptCall.Event)
         {
             RequireActive();
-            songEvents?.Raise(name);
+            songEvents?.Raise(call, name);
         }
 
         public bool CanTransitionTo(string musicId, string difficultyId)

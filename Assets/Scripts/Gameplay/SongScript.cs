@@ -13,6 +13,15 @@ namespace REmind.Gameplay
         public SongScriptAttribute(string musicId) { MusicId = musicId; }
     }
 
+    /// <summary>How a play gets from one song into the next (<see cref="SongPlay.GoToSong"/>).</summary>
+    public enum SongTransition
+    {
+        /// <summary>The next song starts at once.</summary>
+        Immediate = 0,
+        /// <summary>The game's transition screen is shown first, then the next song starts.</summary>
+        Screen = 1
+    }
+
     /// <summary>
     /// What a song script can see of the play it runs in. The game refreshes
     /// the values just before each call into the script.
@@ -35,8 +44,53 @@ namespace REmind.Gameplay
         /// </summary>
         public GameObject Presentation { get; set; }
 
+        /// <summary>
+        /// A component of this song's Presentation Prefab, such as its
+        /// ScreenShatter, or null when there is none. Inactive parts count.
+        /// </summary>
+        public T Find<T>() where T : Component =>
+            Presentation ? Presentation.GetComponentInChildren<T>(true) : null;
+        /// <summary>Set by the game: reads an extra note group's count.</summary>
+        public Func<string, ExtraNoteCount> NoteCounts { get; set; }
+        /// <summary>Set by the game: shows (true) or hides (false) an extra note group.</summary>
+        public Action<string, bool> NoteSwitch { get; set; }
+        /// <summary>Set by the game: asks for a handover to a song; true means at the end of this song.</summary>
+        public Action<string, SongTransition, bool> SongRequest { get; set; }
+
         public double HealthPercent =>
             MaxHealth > 0d ? Health / MaxHealth * 100d : 0d;
+
+        /// <summary>
+        /// How the chart's extra note group has gone so far: notes in it,
+        /// notes finished without a Miss, and notes missed. All zero when the
+        /// chart has no such group.
+        /// </summary>
+        public ExtraNoteCount Notes(string group) =>
+            NoteCounts != null ? NoteCounts(group) : default;
+
+        /// <summary>
+        /// Brings an extra note group into play from now on. A note that has
+        /// already started is skipped, so call this before the group's first note.
+        /// </summary>
+        public void ShowNotes(string group) => NoteSwitch?.Invoke(group, true);
+
+        /// <summary>
+        /// Runs on into another song on the same difficulty, with no result
+        /// screen between them. Called from <see cref="SongScript.Go"/> it
+        /// happens right there, at the chart's go point; with atSongEnd, or
+        /// called from anywhere else, it happens when this song has been
+        /// played to its end. The song must be this script's
+        /// <see cref="SongScript.NextMusicId"/>. Nothing happens in Auto
+        /// Play or when that song's difficulty is already open. The
+        /// transition says whether the next song starts at once or after
+        /// the game's transition screen.
+        /// </summary>
+        public void GoToSong(string musicId,
+            SongTransition transition = SongTransition.Immediate, bool atSongEnd = false) =>
+            SongRequest?.Invoke(musicId, transition, atSongEnd);
+
+        /// <summary>Takes an extra note group out of play: its notes vanish and cannot be missed.</summary>
+        public void HideNotes(string group) => NoteSwitch?.Invoke(group, false);
     }
 
     /// <summary>
@@ -52,15 +106,15 @@ namespace REmind.Gameplay
     public abstract class SongScript
     {
         /// <summary>
-        /// Song this one can run on into, on the same difficulty and with no
-        /// result screen between them; null for none. That song stays closed
-        /// to direct play until it has been played to its end this way.
-        /// Must not depend on the state of a play.
+        /// Song this one can run on into (<see cref="SongPlay.GoToSong"/>),
+        /// on the same difficulty and with no result screen between them;
+        /// null for none. That song stays closed to direct play until it has
+        /// been played to its end this way. Must not depend on the state of a play.
         /// </summary>
         public virtual string NextMusicId => null;
 
         /// <summary>
-        /// When the chart hands over in the middle of the song: how long this
+        /// When a go point hands over in the middle of the song: how long this
         /// song keeps sounding and fades out under the next one. 0 cuts it.
         /// </summary>
         public virtual float NextFadeOutSeconds => 0f;
@@ -85,10 +139,18 @@ namespace REmind.Gameplay
         public virtual void OnChartEvent(SongPlay play, string name) { }
 
         /// <summary>
-        /// Asked at the chart's "Song takeover point", or at the end of the
-        /// song when the chart has none: run on into <see cref="NextMusicId"/>?
+        /// The chart reached a "Song script check" Event Note: is the
+        /// condition named key met right now? Only answer; change nothing
+        /// here. The answer is kept until the same key is checked again.
         /// </summary>
-        public virtual bool ShouldContinueIntoNext(SongPlay play) => false;
+        public virtual bool Check(SongPlay play, string key) => false;
+
+        /// <summary>
+        /// The chart reached a "Song script go" Event Note whose key passed
+        /// its last check: do what follows from it. Not called when the
+        /// check failed or was never reached.
+        /// </summary>
+        public virtual void Go(SongPlay play, string key) { }
 
         /// <summary>The play is over: finished, failed, handed over, restarted or left.</summary>
         public virtual void OnSongEnded(SongPlay play) { }
@@ -99,6 +161,43 @@ namespace REmind.Gameplay
         /// character's rules, so where both change the same thing the song wins.
         /// </summary>
         public virtual PlayRuleSession CreateRuleSession() => null;
+    }
+
+    /// <summary>
+    /// Keeps deciding apart from doing for one attempt: a check stores the
+    /// script's answer for its key, and a go reaches the script only when
+    /// that key's last check passed.
+    /// </summary>
+    public sealed class SongScriptGate
+    {
+        private readonly HashSet<string> passed = new HashSet<string>(StringComparer.Ordinal);
+
+        public void Clear() => passed.Clear();
+
+        /// <summary>
+        /// The key a name was checked under: a go named "key/step" belongs
+        /// to the check named "key", so one check can gate several steps.
+        /// </summary>
+        public static string CheckKeyOf(string name)
+        {
+            int slash = name == null ? -1 : name.IndexOf('/');
+            return slash < 0 ? name : name.Substring(0, slash);
+        }
+
+        public void Check(SongScript script, SongPlay play, string key)
+        {
+            // A check that throws counts as not passed.
+            passed.Remove(key);
+            if (script.Check(play, key)) passed.Add(key);
+        }
+
+        /// <summary>Returns true when the script's Go ran.</summary>
+        public bool Go(SongScript script, SongPlay play, string key)
+        {
+            if (!passed.Contains(CheckKeyOf(key))) return false;
+            script.Go(play, key);
+            return true;
+        }
     }
 
     /// <summary>The song scripts compiled into the game, by music ID.</summary>
