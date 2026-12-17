@@ -37,7 +37,7 @@ SongData는 Inspector에서 고친다. 여러 개를 함께 선택하면 한꺼�
 | Music Volume Multiplier | `0`~`2`. 음악 볼륨은 이 값 × 0.5 |
 | Preview Start / Duration Ms | 곡 선택 미리듣기. 길이는 0 초과 |
 | Hidden Type, Unlock Hint | 숨김 유형과 Puzzle 안내문 |
-| Requires Purchase, Purchase Price | 상점 구매 필요 여부와 가격(기억 조각, 기본 5) |
+| Requires Purchase, Price | 상점 구매 필요 여부와 가격 조합(Mode All = 모두 지불, Any = 하나만 지불. 기본 유료 재화 1) |
 | Date | 추가한 시각. 게임은 쓰지 않는다 |
 | Charts | 폴더의 `.rd`마다 한 줄. 카탈로그 갱신 때 다시 만든다 |
 
@@ -131,7 +131,7 @@ Assets/Data/Music/i/
   스크립트를 추가하되 Gameplay 어셈블리 귀속을 함께 연결한다. 빈 스크립트나 공통 코드 복제본은 두지 않는다.
   일반 Normal·Hard 공용 규칙은 기존 `Assets/Settings/Gameplay/Rules/`에 유지한다.
 - `requiresPurchase`는 곡의 이용 권한 정책이다. 참이면 사용자 `isOwned`가 있어야 플레이할 수 있다.
-  상점 가격은 `purchasePrice`(기억 조각 개수, 1 이상, 생략 시 5)로 곡마다 정한다. 재화는 기억 조각 하나다.
+  상점 가격은 곡 에셋의 `Price`(`ProductPrice`)로 곡마다 정한다. 단일, AND(All), OR(Any) 조합을 지원하고 재화는 일반 재화(`currency.regular`)와 유료 재화(`currency.paid`, 이름 임시)다. 기억 조각은 가격에 쓸 수 없다.
   소유와 해금은 독립적이다. 유료 히든곡은 소유만으로 공개되지 않으며, 해금만 된 경우 정보는 보이지만
   플레이에는 소유가 필요하다. 무료 일반곡은 두 사용자 값이 없어도 기존처럼 플레이할 수 있다.
   동일한 Game 정책을 곡 선택 화면과 선택한 곡의 Game 준비 경계에서 확인한다.
@@ -210,7 +210,7 @@ Assets/Data/Music/i/
   쓰기 전 임시 파일과 이전 파일 백업을 사용하며, 소유·해금 변경은 저장 성공 후 메모리에 반영한다.
   `LocalPlayerDataStore.SetSongOwned`는 해금을 보존해 소유만 변경한다. `SetSongUnlocked`는 소유를 유지하며
   전체 해금 또는 해금 초기화를 수행한다. 도전 성공 정산은 기존 해금 목록에 해당 난이도 이하를 추가한다.
-  `TryPurchaseSong`은 호출자가 정한 재화 아이템·가격을 차감하고 소유를 한 번의 쓰기로 저장한다.
+  `TryPurchaseSong`은 호출자가 정한 가격 조합(`ProductPrice`)을 차감하고 소유를 한 번의 쓰기로 저장한다. Any 가격은 적힌 순서대로 낼 수 있는 첫 재화로 낸다.
   이미 소유한 곡은 다시 차감하지 않고, 잔액 부족·쓰기 실패 시 메모리와 파일 모두 바뀌지 않는다.
   가격·재화 정책과 상점·스토리팩 UI 연결은 아직 없다.
   버전 7은 곡·난이도별 `bestLamp`(없음 0, Easy 1, Normal 2, Hard 3, AM 4, PM 5)를 저장한다.
@@ -220,6 +220,8 @@ Assets/Data/Music/i/
   실패도 플레이 횟수에 포함한다. Auto Play 결과는 Result에서 표시하되 진행에는
   기록하지 않는다. 첫 클리어는 저장 전 이력과 비교해 기억 조각 1개를 기록·해금과
   함께 저장한다. 보유 수량은 저장된 잔액을 읽으며, 소비 후 재클리어해도 재지급하지 않는다.
+  버전 10부터 기억 조각은 곡·난이도(Easy~Chaos)당 1개이고 클리어한 난이도 아래 것도 함께 지급한다(`memoryFragments`에 받은 난이도를 저장, Extra 제외, Normal 램프 이상만). 클리어마다 일반 재화 1을 함께 지급한다. `startingItemsGranted`는 시작 재화를 한 번만 주기 위한 표시다.
+  버전 1~9 파일은 클리어 기록으로 조각 수를 다시 계산한다(예전에 쓴 조각은 되돌아오고 Extra 클리어분은 빠진다).
   소비 API는 있으나 소비 UI와 추가 지급 정책은 아직 연결하지 않았다.
 - Game 설정은 `Application.persistentDataPath/player-settings-v1.json`에 별도 저장한다.
   내부 형식은 버전 4다. `GameSettings`가 v1~3을 순서대로 이행한다. v1·2의 Space Tap은 꺼지고,
