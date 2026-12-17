@@ -19,8 +19,11 @@ updated: 2026-12-17
 - 시작 재화: `ItemDefinitionAsset.startingQuantity`(재화마다 Inspector에서 변경). 일반 1, 유료 1, 기억 조각 0. 저장마다 한 번만 준다(`startingItemsGranted`). 이 기능 이전의 기존 저장도 다음 실행 때 한 번 받는다.
 - 저장 v10: v1~9는 클리어 기록으로 조각을 다시 계산한다(최고 램프가 Easy인 채보는 제외, 램프 기록이 없는 옛 클리어는 포함). 예전에 쓴 조각은 되돌아오고 Extra 클리어분은 빠진다.
 - 공용 해금 조건: `Assets/Scripts/Gameplay/Unlock/`로 옮기고 `IUnlockCondition`, `IUnlockFacts`, `PlayerDataUnlockFacts`로 이름을 바꿨다. `MemoryFragmentsAtLeastCondition(N)` 추가, `StoryCatalog` 규칙 종류에도 `MemoryFragmentsAtLeast`(count) 추가.
+- Storm 캐릭터(마스터 12-17, 임시): 이름 Storm, 초상화 없음, 처음부터 보유. `CharacterDefinitionAsset.ownedFromStart`를 켠 캐릭터는 실행 때 `LocalPlayerDataStore.GrantCharacters`로 모든 저장에 지급한다(기존 저장 포함). 규칙은 `StormGameRuleConfig.asset`. 가격은 비웠다(보유 중이라 쓰이지 않음). 초상화가 없으면 캐릭터 창은 초상화 칸을 숨긴다. 미커밋.
 - 결과 화면 보상 칸은 이번에 새로 얻은 조각 수를 보여 준다(`AppRoot.LastResultMemoryFragments`).
 - 상점·캐릭터 창은 문구만 새 가격·잔액 글자로 바꿨다.
+
+- 2026-12-17 Storm 초기 보유를 로컬 main에 커밋했다(0f88fbf, push 안 함).
 
 ## Next
 
