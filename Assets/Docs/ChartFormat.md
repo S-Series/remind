@@ -422,7 +422,7 @@ ChartMaker 편집(2026-12-17): Edit 메뉴 아래쪽의 Note group 항목에서 
 편집기 안에서는 모든 그룹의 노트가 같은 행 데이터(`ChartHolder.noteLayers`·`airLayers`)에 있고,
 저장할 때 `ChartExtraGroupState.Split`이 `notes`와 `extraNotes`로 나눈다. 열 때는 `Merge`가 합친다.
 
-현재 한계: ChartMaker의 Test Play와 Preview는 모든 그룹의 노트를 일반 노트처럼 보여 주고 판정한다
+현재 한계: ChartMaker의 Manual Test Play는 그룹을 Game처럼 따로 다루고 숨김 시작 그룹은 내보내지 않는다(곡 스크립트가 없어 켜지지 않는다). In-Game Test Play와 Preview는 모든 그룹의 노트를 일반 노트처럼 보여 준다
 (숨김 시작 그룹도 나오고 점수에도 들어간다). 그룹별 색은 채보가 아니라 SongData에 적는다([MusicContent.md](MusicContent.md)).
 
 ## 19. Effect 파라미터

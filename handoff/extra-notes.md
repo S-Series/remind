@@ -70,6 +70,14 @@ updated: 2026-12-17
 - 연출 부품(마스터 2026-12-17 "어노말리는 C로 할거야. 깨짐과 수복은 B로 해보자"). `SongAnomalyVolume`(실행 중 Volume·프로필 생성: ChromaticAberration, LensDistortion, FilmGrain, ColorAdjustments, 깜빡임), `ScreenShatter`(주 카메라를 RenderTexture로 돌리고, 멀리 둔 직교 카메라가 조각 메시를 그림. 순수 계산은 `ScreenShardLayout`), 셰이더 `Assets/Art/Rendering/ScreenShard.shader`, `SongPlay.Find<T>()`. Gameplay asmdef에 URP 런타임 참조 2개 추가. 프리팹 `Assets/Prefabs/Presentation/AnomalyVolume.prefab`·`ScreenShatter.prefab`은 일회성 에디터 스크립트(batchmode)로 만들고 스크립트는 지웠다. `lament_rain.asset`의 Presentation Prefab에 AnomalyVolume 연결. 수치 전부 임시.
 - 미검증(중요): 두 연출 모두 화면으로 본 적 없다. ScreenShatter는 RenderTexture 상하 뒤집힘·색, 후처리와의 조합, HUD 캔버스 방식에 따른 결과를 확인해야 한다. ScreenShatter를 쓰는 곡은 아직 없다.
 
+- A. `SongTransition.AfterResult`: 곡 끝 → 결과 저장 → `AppRoot.ReserveSongAfterResult` → Result 화면. `ResultMenuActions`의 Retry/Next/MusicSelect가 먼저 `TryStartSongAfterResult`(납치로 선택, 게이지 새로 시작, `TakeoverSourceMusicId` 기록)를 부른다. `DemoPlayController`는 납치 선택이면 잠긴 곡도 준비한다. `takeoverStartHealth`는 nullable이 됐다. 미검증: 실제 화면, Esc로 결과 화면을 나갈 때 경로.
+- B. `ChartMakerManualTestPlay`가 `Split` + `AddExtraGroups`로 그룹을 따로 넘긴다. `ManualTestPlayScene`은 숨김 시작 그룹의 뷰를 끈다. Manual Test Play에는 점수가 없다. In-Game Test Play(`ChartTestPlay`)와 Preview는 에디터 오브젝트 연결(`ViewBindings`) 때문에 그대로 뒀다.
+
+- C. `AppRoot.RecentSongs`(끝까지 플레이한 곡, 세션 한정, 최대 32) → `SongPlay.RecentSongs`, `PlayedJustBefore(...)`.
+- D. `SongScript.NextMusicIds`(기본은 `NextMusicId` 하나), `SongScripts.NextSongsOf`, `AppRoot.CanTakeOverTo(source, difficulty, wanted)`. `GameFlowController`는 스크립트가 고른 곡(`nextSongMusicId`)으로 넘어간다. 미리 불러 두기는 첫 후보만.
+- E. `SongDataAsset.anomalyGaugeRule`(Inspector `Anomaly Gauge Rule`): 다른 곡에서 넘어와 시작될 때만 쓰는 게이지. `GameFlowController.TakeoverConditions`가 능력 없음 + 게이지 시작값으로 시작하게 한다(마스터 2026-12-17 "곡전용게이지는 어노말리에만 있을거야"). 아직 값을 넣은 곡은 없다.
+- A~E 미검증: 실제 플레이로 확인한 것은 없다.
+
 ## Next
 
 - 마스터에게 물은 것: 판별·진행 지점 위치, 넘어가는 방식(즉시 / 어노말리 뒤 전환 화면).

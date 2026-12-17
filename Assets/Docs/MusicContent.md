@@ -100,6 +100,10 @@ Assets/Data/Music/i/
   넘어가는 방식은 `GoToSong`의 두 번째 인자다. `SongTransition.Immediate`(기본)는 바로 이어지고, `SongTransition.Screen`은 전환 화면을 거친 뒤 시작한다.
   전환 화면은 곡 선택에서 곡으로 들어갈 때 쓰는 공용 곡 진입 창(`SongIntroOverlay`)이다. 씬은 바꾸지 않고 `SceneTransitionController.CoverInPlace`로 Game 씬 위를 덮는다. 최소 표시 시간은 그 컨트롤러의 `minimumCoverSeconds`(2초)를 같이 쓰고, 다음 곡은 창의 Out이 끝난 뒤 시작한다. AppRoot 없이 Game 씬만 띄우면 창이 없어 바로 이어진다.
   Lament Rain의 어노말리 화면은 `Assets/Prefabs/Presentation/AnomalyVolume.prefab`(SongData의 `Presentation Prefab`에 연결됨)이다.
+  `SongTransition.AfterResult`는 이 곡을 평소대로 끝내고 결과 화면을 보여 준 뒤, 결과 화면의 어느 버튼(RETRY, NEXT, 곡 선택)을 눌러도 다음 곡을 시작한다. 항상 곡 끝에서 일어나고, 다음 곡은 게이지를 새로 시작하며 점수·콤보를 이어받지 않는다. 다음 곡의 스크립트는 `EnteredFromMusicId`로 어디서 왔는지 안다.
+  갈 수 있는 곡이 여럿이면 `NextMusicIds`를 override해 목록으로 적고, `GoToSong`에서 그중 하나를 고른다. 목록에 없는 곡은 무시된다(경고 로그). 미리 불러 두는 곡은 목록에서 아직 잠긴 첫 곡 하나뿐이라, 다른 곡으로 가면 음원을 읽는 동안 잠깐 기다릴 수 있다.
+  `play.RecentSongs`는 게임을 켠 뒤 끝까지 플레이한 곡의 목록이다(오래된 것부터, 최대 32곡, 오토 플레이와 코스는 제외, 저장되지 않음). `play.PlayedJustBefore("a", "b")`는 바로 앞에 a, b 순서로 플레이했는지 알려 준다.
+  SongData의 `Anomaly Gauge Rule`은 그 곡이 다른 곡에서 넘어와 시작될 때만 쓰는 게이지다. 정하면 캐릭터 능력 없이 그 게이지의 시작값으로 시작하고(앞 곡의 게이지를 이어받지 않음), 비우면 넘어온 게이지를 그대로 쓴다. 곡 선택에서 직접 고르면 쓰이지 않는다.
   진행 이름이 `키/단계` 꼴이면 `키`의 판별 하나가 그 단계들을 모두 연다(`SongScriptGate.CheckKeyOf`). 스크립트의 `Go`에는 이름 전체가 온다.
   Event Note는 음원이 끝난 뒤에 둬도 된다. 곡은 음원 길이와 채보의 마지막 노트(+1000ms)·추가 노트(+1000ms)·Event Note(+100ms) 중 가장 늦은 시각까지 이어진다(`PlayableChartEnd.RequiredTimeMs`). 음원이 끝난 뒤에는 소리 없이 같은 시계가 계속 흐른다.
   대상 곡의 그 난이도가 이미 해금돼 있으면 넘어가지 않는다. 오토 플레이와 연속 도전에서는 넘어가지 않는다.
