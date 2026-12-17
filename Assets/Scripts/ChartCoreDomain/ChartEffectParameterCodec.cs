@@ -38,6 +38,7 @@ public static class ChartEffectParameterCodec
         if (CustomDefaults.TryGetValue(Key(typeId, commandId, gimmickId), out string value)) return value;
         if (typeId == "camera.offset")
             return "{\"durationMs\":400,\"offsetX\":0,\"offsetY\":0,\"rollDegrees\":0,\"attackMs\":100,\"releaseMs\":100}";
+        if (typeId == SongEventEffect.TypeId) return "{\"name\":\"event\"}";
         if (typeId == "music.call" && gimmickId == "sample")
         {
             if (commandId == "begin-section") return "{\"minimumHealth\":30,\"damageMultiplier\":1.5}";
@@ -92,6 +93,14 @@ public static class ChartEffectParameterCodec
             if (!string.IsNullOrWhiteSpace(commandId)) throw new FormatException("Song takeover effect has no command ID.");
             if (!string.IsNullOrWhiteSpace(json)) Only(ReadObject(json));
             return ValidateDecoded(typeId, commandId, gimmickId, null, registry);
+        }
+        if (typeId == SongEventEffect.TypeId)
+        {
+            if (!string.IsNullOrWhiteSpace(commandId)) throw new FormatException("Song script event has no command ID.");
+            XElement data = ReadObject(json);
+            Only(data, "name");
+            return ValidateDecoded(typeId, commandId, gimmickId,
+                new SongEventParameters(String(data, "name")), registry);
         }
         if (typeId == "music.call" && gimmickId == "sample")
         {

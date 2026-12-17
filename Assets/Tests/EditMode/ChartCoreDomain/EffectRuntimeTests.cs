@@ -174,6 +174,40 @@ namespace REmind.Charting.Tests
             Assert.That(stops, Is.EqualTo(1));
             Assert.That(gimmick.DisposeCount, Is.EqualTo(1));
         }
+        [Test]
+        public void SongScriptEvent_HandsItsNameToTheAppOnceAndIsANoOpWithoutOne()
+        {
+            var snapshot = Snapshot(new ChartEffectEvent(480, "drop", SongEventEffect.TypeId, "", 0));
+            Assert.That(ChartEffectParameterCodec.TryDecode(SongEventEffect.TypeId, "", "",
+                "{\"name\":\"drop\"}", out object parameters, out string error), Is.True, error);
+            Assert.That(((SongEventParameters)parameters).Name, Is.EqualTo("drop"));
+            Assert.That(ChartEffectParameterCodec.TryDecode(SongEventEffect.TypeId, "", "",
+                ChartEffectParameterCodec.GetDefaultJson(SongEventEffect.TypeId, "", ""),
+                out _, out error), Is.True, error);
+            foreach (string bad in new[] { "", "{}", "{\"name\":\"\"}", "{\"name\":1}",
+                         "{\"name\":\"a\",\"other\":1}" })
+                Assert.That(ChartEffectParameterCodec.TryDecode(SongEventEffect.TypeId, "", "",
+                    bad, out _, out _), Is.False, bad);
+            var prepared = EffectPreparation.Prepare(snapshot.EffectEvents,
+                new Dictionary<string, object> { ["drop"] = parameters },
+                EffectRegistry.CreateDefault(), "");
+            Assert.That(prepared.Succeeded, Is.True);
+            var heard = new List<string>();
+            using var runner = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
+                EffectExecutionMode.Gameplay, songEvents: new EffectSongEventRelay(heard.Add)));
+            runner.AdvanceTo(100);
+            Assert.That(heard, Is.Empty, "Not before its chart time.");
+            runner.AdvanceTo(1000);
+            runner.AdvanceTo(2000);
+            Assert.That(heard, Is.EqualTo(new[] { "drop" }));
+
+            // Nothing listens (ChartMaker Preview): the event is a no-op.
+            using var preview = new EffectRunner(prepared.Plan, new EffectSessionContext("song", "hard",
+                EffectExecutionMode.Preview));
+            preview.AdvanceTo(1000);
+            Assert.That(preview.Failure, Is.Null);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void SongTakeoverPoint_AsksTheAppAndDoesNothingWhenDeclined(bool appAllows)

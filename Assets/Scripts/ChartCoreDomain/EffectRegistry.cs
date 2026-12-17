@@ -180,6 +180,7 @@ namespace REmind.Charting
             var registry = new EffectRegistry();
             registry.RegisterEffect(CameraEffect.Registration());
             registry.RegisterEffect(SongTakeoverEffect.Registration());
+            registry.RegisterEffect(SongEventEffect.Registration());
             registry.RegisterEffect(new EffectRegistration(CallMusicGimmickEffect.TypeId,
                 "Call Music Gimmick", null, false, null, null, null, supportsSeek: false));
             registry.RegisterGimmick(SampleMusicGimmick.Registration());

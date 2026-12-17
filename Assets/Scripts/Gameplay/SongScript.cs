@@ -79,6 +79,12 @@ namespace REmind.Gameplay
         public virtual void OnJudgement(SongPlay play, JudgeResult result) { }
 
         /// <summary>
+        /// The chart reached a "Song script event" Event Note; name is the
+        /// one written on it. Also runs in Auto Play.
+        /// </summary>
+        public virtual void OnChartEvent(SongPlay play, string name) { }
+
+        /// <summary>
         /// Asked at the chart's "Song takeover point", or at the end of the
         /// song when the chart has none: run on into <see cref="NextMusicId"/>?
         /// </summary>

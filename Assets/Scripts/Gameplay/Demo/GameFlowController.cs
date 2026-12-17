@@ -131,6 +131,7 @@ namespace REmind.Gameplay.Demo
                 effectController.CanTransitionTo = CanTakeOverAtChartPoint;
                 effectController.TransitionStopping += HandleTakeoverStopping;
                 effectController.TransitionRequested += HandleChartPointTakeover;
+                effectController.SongEventRaised += HandleSongEvent;
             }
             if (gameManager && gameManager.GamePlay)
             {
@@ -155,6 +156,7 @@ namespace REmind.Gameplay.Demo
                 effectController.CanTransitionTo = null;
                 effectController.TransitionStopping -= HandleTakeoverStopping;
                 effectController.TransitionRequested -= HandleChartPointTakeover;
+                effectController.SongEventRaised -= HandleSongEvent;
             }
             if (gameManager && gameManager.GamePlay)
             {
@@ -613,6 +615,12 @@ namespace REmind.Gameplay.Demo
             }
             songPlay.Presentation = songPresentation;
             return songPlay;
+        }
+
+        private void HandleSongEvent(string name)
+        {
+            if (songScriptStarted)
+                RunSongScript(() => songScript.OnChartEvent(RefreshSongPlay(), name));
         }
 
         // The script's own condition for running on into its next song.

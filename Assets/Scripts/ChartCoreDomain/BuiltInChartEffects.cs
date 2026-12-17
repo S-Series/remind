@@ -124,6 +124,41 @@ namespace REmind.Charting
             _ => new SongTakeoverEffect(), supportsSeek: true);
     }
 
+    public sealed class SongEventParameters
+    {
+        public SongEventParameters(string name) { Name = name; }
+        public string Name { get; }
+    }
+
+    /// <summary>
+    /// Marks a named moment in a chart for the song's own script. The chart
+    /// only says "this, here"; what happens is up to the app. Where nothing
+    /// listens (ChartMaker Preview) it does nothing.
+    /// </summary>
+    public sealed class SongEventEffect : Effect
+    {
+        public const string TypeId = "song.event";
+        public const int MaximumNameLength = 64;
+        private readonly SongEventParameters parameters;
+        public SongEventEffect(SongEventParameters parameters) { this.parameters = parameters; }
+
+        protected override void OnStart(EffectExecutionContext context)
+        {
+            context.Session.RaiseSongEvent(parameters.Name);
+            Complete();
+        }
+
+        public static EffectRegistration Registration() => new EffectRegistration(
+            TypeId, "Song script event", typeof(SongEventParameters), true,
+            () => new SongEventParameters("event"), value =>
+            {
+                string name = ((SongEventParameters)value).Name;
+                return string.IsNullOrWhiteSpace(name) || name.Length > MaximumNameLength
+                    ? "name is required and must be at most 64 characters." : null;
+            }, value => new SongEventEffect((SongEventParameters)value), supportsSeek: true,
+            copyParameters: value => new SongEventParameters(((SongEventParameters)value).Name));
+    }
+
     public sealed class CallMusicGimmickEffect : Effect
     {
         public const string TypeId = "music.call";

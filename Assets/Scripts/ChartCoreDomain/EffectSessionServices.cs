@@ -205,6 +205,19 @@ namespace REmind.Charting
         }
     }
 
+    /// <summary>Hands each named chart moment to the application as it is reached.</summary>
+    public sealed class EffectSongEventRelay : IEffectSongEventService
+    {
+        private readonly Action<string> raised;
+
+        public EffectSongEventRelay(Action<string> raised)
+        {
+            this.raised = raised ?? throw new ArgumentNullException(nameof(raised));
+        }
+
+        public void Raise(string name) => raised(name);
+    }
+
     /// <summary>
     /// Stores one transition intent.  Scene/audio replacement belongs to the
     /// application composition root after the chart frame has completed.

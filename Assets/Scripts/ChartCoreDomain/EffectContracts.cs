@@ -36,6 +36,12 @@ namespace REmind.Charting
         bool RequestTransition(string musicId, string difficultyId, EffectExecutionMode mode);
     }
 
+    public interface IEffectSongEventService
+    {
+        // The chart only names the moment; the app decides what it means.
+        void Raise(string name);
+    }
+
     /// <summary>Session-owned capabilities. No permanent-progress capability is exposed.</summary>
     public sealed class EffectSessionContext : IDisposable
     {
@@ -43,6 +49,7 @@ namespace REmind.Charting
         private readonly IEffectGameState gameState;
         private readonly IEffectRuleService rules;
         private readonly IEffectTransitionService transitions;
+        private readonly IEffectSongEventService songEvents;
         private readonly List<IDisposable> owned = new List<IDisposable>();
         private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
         private readonly CancellationToken cancellationToken;
@@ -50,7 +57,8 @@ namespace REmind.Charting
 
         public EffectSessionContext(string musicId, string difficultyId, EffectExecutionMode mode,
             IEffectCameraService camera = null, IEffectGameState gameState = null,
-            IEffectRuleService rules = null, IEffectTransitionService transitions = null)
+            IEffectRuleService rules = null, IEffectTransitionService transitions = null,
+            IEffectSongEventService songEvents = null)
         {
             MusicId = musicId ?? string.Empty;
             DifficultyId = difficultyId ?? string.Empty;
@@ -59,6 +67,7 @@ namespace REmind.Charting
             this.gameState = gameState;
             this.rules = rules;
             this.transitions = transitions;
+            this.songEvents = songEvents;
             cancellationToken = cancellation.Token;
         }
 
@@ -107,6 +116,13 @@ namespace REmind.Charting
             RequireActive();
             if (rules == null) throw new InvalidOperationException("Rule effect service is unavailable.");
             return Own(new ScopedRuleHandle(this, rules.AddDamageMultiplier(ownerId, multiplier, effectiveTimeMs)));
+        }
+
+        /// <summary>Tells the app a named chart moment was reached. Nothing happens where the app does not listen (ChartMaker Preview).</summary>
+        public void RaiseSongEvent(string name)
+        {
+            RequireActive();
+            songEvents?.Raise(name);
         }
 
         public bool CanTransitionTo(string musicId, string difficultyId)
