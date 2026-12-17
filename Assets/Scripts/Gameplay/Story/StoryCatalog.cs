@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using REmind.Charting;
+using REmind.Gameplay.Unlock;
 using UnityEngine;
 
 namespace REmind.Gameplay.Story
@@ -9,7 +10,9 @@ namespace REmind.Gameplay.Story
     {
         /// <summary>Song cleared on any difficulty, or on minimumDifficultyId and above.</summary>
         SongCleared = 0,
-        HiddenSongRevealed = 1
+        HiddenSongRevealed = 1,
+        /// <summary>The player has earned at least <c>count</c> memory fragments.</summary>
+        MemoryFragmentsAtLeast = 2
     }
 
     public enum StoryRuleMode
@@ -25,6 +28,8 @@ namespace REmind.Gameplay.Story
         public string musicId;
         [Tooltip("SongCleared only. Empty = any difficulty.")]
         public string minimumDifficultyId;
+        [Tooltip("MemoryFragmentsAtLeast only.")]
+        public long count;
     }
 
     [Serializable]
@@ -88,13 +93,21 @@ namespace REmind.Gameplay.Story
             return result;
         }
 
-        private static IStoryUnlockCondition BuildCondition(StoryEntryData data)
+        private static IUnlockCondition BuildCondition(StoryEntryData data)
         {
             if (data.rules == null || data.rules.Length == 0) return null;
-            var conditions = new IStoryUnlockCondition[data.rules.Length];
+            var conditions = new IUnlockCondition[data.rules.Length];
             for (int index = 0; index < conditions.Length; index++)
             {
                 StoryRuleData rule = data.rules[index];
+                if (rule != null && rule.kind == StoryRuleKind.MemoryFragmentsAtLeast)
+                {
+                    if (rule.count <= 0)
+                        throw new FormatException("Story entry '" + data.id +
+                            "' has a memory fragment rule without a count.");
+                    conditions[index] = new MemoryFragmentsAtLeastCondition(rule.count);
+                    continue;
+                }
                 if (rule == null || string.IsNullOrWhiteSpace(rule.musicId))
                     throw new FormatException(
                         "Story entry '" + data.id + "' has a rule without a musicId.");
@@ -108,7 +121,7 @@ namespace REmind.Gameplay.Story
             if (conditions.Length == 1) return conditions[0];
             return data.ruleMode == StoryRuleMode.Any
                 ? new AnyOfCondition(conditions)
-                : (IStoryUnlockCondition)new AllOfCondition(conditions);
+                : (IUnlockCondition)new AllOfCondition(conditions);
         }
     }
 }

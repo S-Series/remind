@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d291b6935474452197471ed4f4de5556, type: 3}
+  m_Name: currency.paid
+  m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Items.ItemDefinitionAsset
+  itemId: currency.paid
+  displayName: "\uC720\uB8CC \uC7AC\uD654"
+  icon: {fileID: 0}
+  kindId: currency
+  maxQuantity: 9223372036854775807
+  startingQuantity: 1

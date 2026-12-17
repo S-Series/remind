@@ -15,6 +15,7 @@ namespace REmind.Gameplay.Tests
             BindingFlags.Instance | BindingFlags.NonPublic;
         private string path;
         private ItemDefinitionAsset item;
+        private ItemDefinitionAsset regular;
         private ItemCatalog catalog;
 
         [SetUp]
@@ -28,7 +29,11 @@ namespace REmind.Gameplay.Tests
             SetField(item, "displayName", "기억 조각");
             SetField(item, "kindId", "currency");
             SetField(item, "maxQuantity", 10L);
-            SetField(catalog, "entries", new[] { item });
+            regular = ScriptableObject.CreateInstance<ItemDefinitionAsset>();
+            SetField(regular, "itemId", LocalPlayerDataStore.RegularCurrencyItemId);
+            SetField(regular, "displayName", "일반 재화");
+            SetField(regular, "kindId", "currency");
+            SetField(catalog, "entries", new[] { item, regular });
         }
 
         [TearDown]
@@ -36,6 +41,7 @@ namespace REmind.Gameplay.Tests
         {
             UnityEngine.Object.DestroyImmediate(catalog);
             UnityEngine.Object.DestroyImmediate(item);
+            UnityEngine.Object.DestroyImmediate(regular);
             foreach (string candidate in new[]
                 { path, path + ".bak", path + ".tmp" })
             {
@@ -58,6 +64,59 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual("currency", definition.KindId);
             Assert.AreEqual(0L, LocalPlayerDataStore.Load(path)
                 .GetItemQuantity("currency.memory_fragment"));
+        }
+
+        [Test]
+        public void AuthoredCurrenciesStartAtOneAndFragmentsAtZero()
+        {
+            ItemCatalog authored = AssetDatabase.LoadAssetAtPath<ItemCatalog>(
+                "Assets/Data/Items/ItemCatalog.asset");
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.GrantStartingItems(authored));
+            Assert.IsFalse(store.GrantStartingItems(authored));
+
+            LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
+            Assert.IsFalse(reloaded.GrantStartingItems(authored));
+            Assert.AreEqual(1L, reloaded.GetItemQuantity(
+                LocalPlayerDataStore.RegularCurrencyItemId));
+            Assert.AreEqual(1L, reloaded.GetItemQuantity(
+                LocalPlayerDataStore.PaidCurrencyItemId));
+            Assert.AreEqual(0L, reloaded.MemoryFragmentCount);
+        }
+
+        [Test]
+        public void StartingItemsAreGrantedOnceEvenAfterTheyAreSpent()
+        {
+            SetField(regular, "startingQuantity", 2L);
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            Assert.IsTrue(store.GrantStartingItems(catalog));
+            Assert.IsTrue(store.TryConsumeItem(catalog,
+                LocalPlayerDataStore.RegularCurrencyItemId, 2L));
+
+            LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
+            Assert.IsFalse(reloaded.GrantStartingItems(catalog));
+            Assert.AreEqual(0L, reloaded.GetItemQuantity(
+                LocalPlayerDataStore.RegularCurrencyItemId));
+
+            SetField(regular, "startingQuantity", -1L);
+            Assert.Throws<InvalidOperationException>(catalog.ValidateForUse);
+        }
+
+        [Test]
+        public void EveryClearEarnsOneRegularCurrencyAndFailuresEarnNone()
+        {
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            var failure = new GameResultSnapshot("song", "hard", 0d,
+                1_000_000, RankGrade.D, 0, 0, 0, 1, 0, 1, false, true);
+            var clear = new GameResultSnapshot("song", "hard", 750000d,
+                1_000_000, RankGrade.B, 1, 0, 0, 0, 1, 1, true, false);
+            store.RecordAndSaveResult(failure, null, catalog);
+            Assert.AreEqual(0L, store.GetItemQuantity(
+                LocalPlayerDataStore.RegularCurrencyItemId));
+            store.RecordAndSaveResult(clear, null, catalog);
+            store.RecordAndSaveResult(clear, null, catalog);
+            Assert.AreEqual(2L, LocalPlayerDataStore.Load(path).GetItemQuantity(
+                LocalPlayerDataStore.RegularCurrencyItemId));
         }
 
         [Test]
@@ -96,7 +155,7 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
-        public void FirstClearCommitPreservesExistingBalanceAndAwardsOne()
+        public void HardClearCommitPreservesExistingBalanceAndAwardsThree()
         {
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
             store.GrantItem(catalog, "currency.memory_fragment", 3L);
@@ -104,30 +163,8 @@ namespace REmind.Gameplay.Tests
                 "song", "hard", 750000d, 1_000_000, RankGrade.B,
                 1, 0, 0, 0, 1, 1, true, false), null, catalog);
 
-            Assert.AreEqual(4L, LocalPlayerDataStore.Load(path)
+            Assert.AreEqual(6L, LocalPlayerDataStore.Load(path)
                 .GetItemQuantity("currency.memory_fragment"));
-        }
-
-        [Test]
-        public void AppRootSpendsThroughItsLoadedPlayerStore()
-        {
-            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
-            store.GrantItem(catalog, "currency.memory_fragment", 2L);
-            var rootObject = new GameObject("Item owner");
-            rootObject.SetActive(false);
-            try
-            {
-                AppRoot app = rootObject.AddComponent<AppRoot>();
-                SetField(app, "playerData", store);
-                SetField(app, "itemCatalog", catalog);
-                Assert.AreEqual(2L, app.MemoryFragmentCount);
-                Assert.IsTrue(app.TrySpendMemoryFragments(1L));
-                Assert.AreEqual(1L, app.MemoryFragmentCount);
-                Assert.IsFalse(app.TrySpendMemoryFragments(2L));
-                Assert.AreEqual(1L, LocalPlayerDataStore.Load(path)
-                    .MemoryFragmentCount);
-            }
-            finally { UnityEngine.Object.DestroyImmediate(rootObject); }
         }
 
         [Test]
@@ -144,12 +181,12 @@ namespace REmind.Gameplay.Tests
                 "\"isOwned\":true,\"isUnlocked\":false," +
                 "\"unlockedDifficultyIds\":[\"hard\"]}]}");
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
-            Assert.AreEqual(1L, store.GetItemQuantity("currency.memory_fragment"));
+            Assert.AreEqual(3L, store.GetItemQuantity("currency.memory_fragment"));
             Assert.IsTrue(store.TryConsumeItem(catalog,
                 "currency.memory_fragment", 1L));
 
             LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
-            Assert.AreEqual(0L, reloaded.GetItemQuantity("currency.memory_fragment"));
+            Assert.AreEqual(2L, reloaded.GetItemQuantity("currency.memory_fragment"));
             Assert.IsTrue(reloaded.TryGetProgress("song", "hard",
                 out ChartProgressSnapshot progress));
             Assert.AreEqual(2, progress.PlayCount);
@@ -159,7 +196,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsTrue(reloaded.OwnsCharacter("non"));
             Assert.IsTrue(reloaded.OwnsSong("song"));
             Assert.IsTrue(reloaded.IsSongDifficultyUnlocked("song", "hard"));
-            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 10", File.ReadAllText(path));
         }
 
         [Test]
@@ -175,13 +212,13 @@ namespace REmind.Gameplay.Tests
             store.RecordAndSaveResult(failure, null, catalog);
             Assert.AreEqual(0L, store.MemoryFragmentCount);
             store.RecordAndSaveResult(clear, null, catalog);
-            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.AreEqual(3L, store.MemoryFragmentCount);
             Assert.IsTrue(store.TryConsumeItem(catalog,
                 "currency.memory_fragment", 1L));
             store.RecordAndSaveResult(clear, null, catalog);
 
             LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
-            Assert.AreEqual(0L, reloaded.MemoryFragmentCount);
+            Assert.AreEqual(2L, reloaded.MemoryFragmentCount);
             Assert.IsTrue(reloaded.TryGetProgress("song", "hard",
                 out ChartProgressSnapshot progress));
             Assert.AreEqual(3, progress.PlayCount);
@@ -207,7 +244,7 @@ namespace REmind.Gameplay.Tests
             finally { Directory.Delete(path + ".tmp"); }
 
             store.RecordAndSaveResult(clear, null, catalog);
-            Assert.AreEqual(1L, LocalPlayerDataStore.Load(path)
+            Assert.AreEqual(3L, LocalPlayerDataStore.Load(path)
                 .MemoryFragmentCount);
         }
 
@@ -232,7 +269,7 @@ namespace REmind.Gameplay.Tests
                 out bool reloadedApplied));
             Assert.IsFalse(reloadedApplied);
             Assert.AreEqual(saved, File.ReadAllText(path));
-            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.AreEqual(3L, store.MemoryFragmentCount);
             Assert.IsTrue(store.TryGetProgress("song", "hard",
                 out ChartProgressSnapshot progress));
             Assert.AreEqual(1, progress.PlayCount);
@@ -241,7 +278,7 @@ namespace REmind.Gameplay.Tests
                 AttemptResult(Guid.NewGuid()), null, catalog,
                 out bool nextApplied));
             Assert.IsTrue(nextApplied);
-            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.AreEqual(3L, store.MemoryFragmentCount);
             Assert.IsTrue(store.TryGetProgress("song", "hard",
                 out progress));
             Assert.AreEqual(2, progress.PlayCount);
@@ -277,7 +314,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(saved, File.ReadAllText(path));
 
             store = LocalPlayerDataStore.Load(path);
-            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.AreEqual(3L, store.MemoryFragmentCount);
             Assert.IsTrue(store.TryGetProgress("song", "hard",
                 out ChartProgressSnapshot progress));
             Assert.AreEqual(1, progress.PlayCount);
@@ -313,7 +350,7 @@ namespace REmind.Gameplay.Tests
                 Assert.IsFalse(app.LastResultWasFirstClear);
                 Assert.IsFalse(app.LastResultIsNewRecord);
                 Assert.AreEqual(saved, File.ReadAllText(path));
-                Assert.AreEqual(1L, app.MemoryFragmentCount);
+                Assert.AreEqual(3L, app.MemoryFragmentCount);
                 Assert.IsTrue(app.TryGetChartProgress("song", "hard",
                     out ChartProgressSnapshot progress));
                 Assert.AreEqual(1, progress.PlayCount);
@@ -344,7 +381,7 @@ namespace REmind.Gameplay.Tests
                 out bool applied);
             Assert.IsTrue(applied);
             store = LocalPlayerDataStore.Load(path);
-            Assert.AreEqual(1L, store.MemoryFragmentCount);
+            Assert.AreEqual(3L, store.MemoryFragmentCount);
             Assert.IsTrue(store.IsSongDifficultyUnlocked("designant", "hard"));
             Assert.IsFalse(store.RecordAndSaveResult(clear, "designant",
                 catalog, out applied));

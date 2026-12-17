@@ -26,7 +26,11 @@ MonoBehaviour:
   hiddenType: 0
   unlockHint: 
   requiresPurchase: 0
-  purchasePrice: 5
+  price:
+    mode: 0
+    costs:
+    - currencyItemId: currency.paid
+      amount: 1
   date: 2026-10-07 14:49:47
   charts:
   - difficultyId: hard

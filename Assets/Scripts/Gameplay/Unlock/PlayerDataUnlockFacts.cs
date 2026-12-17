@@ -1,13 +1,13 @@
 using System;
 
-namespace REmind.Gameplay.Story
+namespace REmind.Gameplay.Unlock
 {
-    /// <summary>Answers story unlock conditions from the saved player progress.</summary>
-    public sealed class PlayerDataStoryUnlockFacts : IStoryUnlockFacts
+    /// <summary>Answers unlock conditions from the saved player progress.</summary>
+    public sealed class PlayerDataUnlockFacts : IUnlockFacts
     {
         private readonly LocalPlayerDataStore playerData;
 
-        public PlayerDataStoryUnlockFacts(LocalPlayerDataStore playerData)
+        public PlayerDataUnlockFacts(LocalPlayerDataStore playerData)
         {
             this.playerData = playerData ??
                 throw new ArgumentNullException(nameof(playerData));
@@ -19,5 +19,7 @@ namespace REmind.Gameplay.Story
 
         public bool IsHiddenSongRevealed(string musicId) =>
             playerData.HasAnyUnlockedDifficulty(musicId);
+
+        public long MemoryFragmentCount => playerData.MemoryFragmentCount;
     }
 }

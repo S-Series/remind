@@ -4,6 +4,7 @@ using REmind.Charting;
 using REmind.Common.UI;
 using REmind.Gameplay.Demo;
 using REmind.Gameplay.Story;
+using REmind.Gameplay.Unlock;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
@@ -28,10 +29,11 @@ namespace REmind.Gameplay.Tests
                 new SongClearedCondition("song"))
         };
 
-        private sealed class NoFacts : IStoryUnlockFacts
+        private sealed class NoFacts : IUnlockFacts
         {
             public bool HasCleared(string musicId, string difficultyId) => false;
             public bool IsHiddenSongRevealed(string musicId) => false;
+            public long MemoryFragmentCount => 0L;
         }
 
         [SetUp]

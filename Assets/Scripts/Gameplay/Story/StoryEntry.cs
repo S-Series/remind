@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using REmind.Charting;
+using REmind.Gameplay.Unlock;
 
 namespace REmind.Gameplay.Story
 {
@@ -18,11 +19,11 @@ namespace REmind.Gameplay.Story
         /// <summary>Shown for a locked Puzzle entry.</summary>
         public string Hint { get; }
         /// <summary>Null means open from the start.</summary>
-        public IStoryUnlockCondition Condition { get; }
+        public IUnlockCondition Condition { get; }
 
         public StoryEntry(string id, string title, string characters,
             IReadOnlyList<string> paragraphs, SongHiddenType hiddenType,
-            string conditionText, string hint, IStoryUnlockCondition condition)
+            string conditionText, string hint, IUnlockCondition condition)
         {
             if (string.IsNullOrWhiteSpace(id))
                 throw new ArgumentException("A story entry needs an ID.", nameof(id));
@@ -39,7 +40,7 @@ namespace REmind.Gameplay.Story
             Condition = condition;
         }
 
-        public bool IsOpen(IStoryUnlockFacts facts) =>
+        public bool IsOpen(IUnlockFacts facts) =>
             Condition == null || Condition.IsMet(facts);
     }
 
@@ -85,7 +86,7 @@ namespace REmind.Gameplay.Story
     {
         /// <summary>Rows in catalog order. Locked Invisible entries are left out entirely.</summary>
         public static List<StoryRow> Build(IReadOnlyList<StoryEntry> entries,
-            IStoryUnlockFacts facts, Func<string, bool> isRead)
+            IUnlockFacts facts, Func<string, bool> isRead)
         {
             if (entries == null) throw new ArgumentNullException(nameof(entries));
             if (facts == null) throw new ArgumentNullException(nameof(facts));
@@ -122,7 +123,7 @@ namespace REmind.Gameplay.Story
 
         /// <summary>IDs of the entries that are open now, in catalog order.</summary>
         public static List<string> OpenIds(IReadOnlyList<StoryEntry> entries,
-            IStoryUnlockFacts facts)
+            IUnlockFacts facts)
         {
             if (entries == null) throw new ArgumentNullException(nameof(entries));
             if (facts == null) throw new ArgumentNullException(nameof(facts));
@@ -146,7 +147,7 @@ namespace REmind.Gameplay.Story
         }
 
         public static int CountUnread(IReadOnlyList<StoryEntry> entries,
-            IStoryUnlockFacts facts, Func<string, bool> isRead)
+            IUnlockFacts facts, Func<string, bool> isRead)
         {
             int count = 0;
             foreach (StoryRow row in Build(entries, facts, isRead))

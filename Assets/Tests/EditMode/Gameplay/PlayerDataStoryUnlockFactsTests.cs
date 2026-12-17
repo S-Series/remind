@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using NUnit.Framework;
 using REmind.Gameplay.Story;
+using REmind.Gameplay.Unlock;
 
 namespace REmind.Gameplay.Tests
 {
@@ -28,7 +29,7 @@ namespace REmind.Gameplay.Tests
                 "{\"musicId\":\"song\",\"difficultyId\":\"hard\",\"bestScore\":750000,\"rank\":1,\"cleared\":true,\"playCount\":2,\"maxCombo\":11}," +
                 "{\"musicId\":\"song\",\"difficultyId\":\"extra\",\"bestScore\":100,\"rank\":0,\"cleared\":false,\"playCount\":1,\"maxCombo\":1}" +
                 "],\"favoriteMusicIds\":[]}");
-            var facts = new PlayerDataStoryUnlockFacts(
+            var facts = new PlayerDataUnlockFacts(
                 LocalPlayerDataStore.Load(path));
 
             Assert.IsTrue(facts.HasCleared("song", "hard"));
@@ -42,7 +43,7 @@ namespace REmind.Gameplay.Tests
         public void HiddenRevealComesFromTheSavedUnlock()
         {
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
-            var facts = new PlayerDataStoryUnlockFacts(store);
+            var facts = new PlayerDataUnlockFacts(store);
 
             Assert.IsFalse(facts.IsHiddenSongRevealed("hidden"));
             store.SetSongUnlocked("hidden", true);
@@ -53,7 +54,7 @@ namespace REmind.Gameplay.Tests
         public void MissingPlayerDataIsRejected()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new PlayerDataStoryUnlockFacts(null));
+                () => new PlayerDataUnlockFacts(null));
         }
     }
 }

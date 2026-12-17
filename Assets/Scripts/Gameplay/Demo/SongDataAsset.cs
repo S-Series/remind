@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using REmind.Charting;
+using REmind.Gameplay.Shop;
 using UnityEngine;
 
 namespace REmind.Gameplay.Demo
@@ -49,9 +50,9 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private string unlockHint;
         [Tooltip("The song must be bought in the shop before it can be played.")]
         [SerializeField] private bool requiresPurchase;
-        [Tooltip("Shop price in memory fragments. Only used when Requires Purchase is on.")]
-        [Min(1)] [SerializeField] private int purchasePrice =
-            SongContentCodec.DefaultPurchasePrice;
+        [Tooltip("Shop price. All = every cost together, Any = one of them. Only used when Requires Purchase is on.")]
+        [SerializeField] private ProductPrice price = ProductPrice.Single(
+            LocalPlayerDataStore.PaidCurrencyItemId, 1);
 
         [Header("Song Script")]
         [Tooltip("This song's own background, VFX or HUD. Created hidden in the Game scene; the song's script (the .cs beside the charts) shows it.")]
@@ -94,6 +95,7 @@ namespace REmind.Gameplay.Demo
         public AudioClip AudioClip => audioClip;
         public Sprite Jacket => jacket;
         public GameObject PresentationPrefab => presentationPrefab;
+        public ProductPrice Price => price;
         /// <summary>Gauge used only when the play arrives from another song; null for none.</summary>
         public GameRuleConfig AnomalyGaugeRule => anomalyGaugeRule;
 
@@ -120,8 +122,7 @@ namespace REmind.Gameplay.Demo
             PreviewDurationMs = previewDurationMs,
             HiddenType = hiddenType,
             UnlockHint = unlockHint,
-            RequiresPurchase = requiresPurchase,
-            PurchasePrice = purchasePrice
+            RequiresPurchase = requiresPurchase
         };
 
         /// <summary>Validated metadata. Throws FormatException when a value is unusable.</summary>
@@ -145,7 +146,6 @@ namespace REmind.Gameplay.Demo
             hiddenType = song.HiddenType;
             unlockHint = song.UnlockHint;
             requiresPurchase = song.RequiresPurchase;
-            purchasePrice = song.PurchasePrice;
             date = createdDate ?? string.Empty;
         }
     }

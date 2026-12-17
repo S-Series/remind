@@ -119,7 +119,7 @@ namespace REmind.Gameplay.Demo
         {
             if (!AppRoot.Current.TryGetCharacterEntry(previewCharacterId,
                     out CharacterDefinitionAsset entry) ||
-                entry.PurchasePrice <= 0) return;
+                entry.Price.IsEmpty) return;
             if (errorMessage) errorMessage.text = string.Empty;
             if (purchaseArmedId != previewCharacterId)
             {
@@ -253,14 +253,14 @@ namespace REmind.Gameplay.Demo
                 RefreshStat(i, ability.Stats);
 
             bool owned = app.IsCharacterOwned(previewCharacterId);
-            int price = selected.PurchasePrice;
-            bool canBuy = !owned && price > 0;
+            string price = app.DescribePrice(selected.Price);
+            bool canBuy = !owned && !selected.Price.IsEmpty;
             if (beginButton) beginButton.interactable = owned || canBuy;
             if (equipStatus)
                 equipStatus.text = canBuy
                     ? purchaseArmedId == previewCharacterId
-                        ? $"한 번 더 누르면 구매 (기억 조각 {price}개, 보유 {app.MemoryFragmentCount}개)"
-                        : $"미해금 · 기억 조각 {price}개로 구매"
+                        ? $"한 번 더 누르면 구매 ({price} / 보유 {app.CurrencyBalanceText})"
+                        : $"미해금 · {price}(으)로 구매"
                     : !owned ? "미해금" :
                     string.Equals(app.EquippedCharacterId,
                         previewCharacterId, StringComparison.Ordinal)

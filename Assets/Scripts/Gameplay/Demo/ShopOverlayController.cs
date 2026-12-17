@@ -41,7 +41,8 @@ namespace REmind.Gameplay.Demo
         private List<ShopSongItem> items = new List<ShopSongItem>();
         private MenuNavigationController navigation;
         private Func<List<ShopSongItem>> itemSource;
-        private Func<long> balanceSource;
+        private Func<string> balanceSource;
+        private Func<ProductPrice, string> priceText;
         private Func<SongContent, string> purchase;
         private Action closed;
         private int shownRow = -1;
@@ -53,13 +54,16 @@ namespace REmind.Gameplay.Demo
         public NavigationScope ListScope => listScope;
         public NavigationScope ConfirmScope => confirmScope;
 
+        /// <param name="balance">The balance line, such as "일반 재화  3    유료 재화  1".</param>
+        /// <param name="describePrice">A price as text, such as "일반 재화 1 + 유료 재화 1".</param>
         /// <param name="buy">Returns null when bought and saved, or the message to show.</param>
         /// <param name="focusMusicId">Row to select first, when it is listed.</param>
         public bool Open(MenuNavigationController host, Func<List<ShopSongItem>> source,
-            Func<long> balance, Func<SongContent, string> buy, string focusMusicId,
-            Action onClosed)
+            Func<string> balance, Func<ProductPrice, string> describePrice,
+            Func<SongContent, string> buy, string focusMusicId, Action onClosed)
         {
-            if (IsOpen || !host || source == null || balance == null || buy == null)
+            if (IsOpen || !host || source == null || balance == null ||
+                describePrice == null || buy == null)
                 return false;
             // The overlay starts inactive, so Awake cannot do this.
             if (!wired)
@@ -74,6 +78,7 @@ namespace REmind.Gameplay.Demo
             navigation = host;
             itemSource = source;
             balanceSource = balance;
+            priceText = describePrice;
             purchase = buy;
             closed = onClosed;
             confirmRow = -1;
@@ -138,7 +143,7 @@ namespace REmind.Gameplay.Demo
             rowButtons.Clear();
             items = itemSource() ?? new List<ShopSongItem>();
             if (balanceLabel)
-                balanceLabel.text = "기억 조각  " + balanceSource().ToString("N0");
+                balanceLabel.text = balanceSource();
             var nodes = new List<NavigationNode>();
             int focus = -1;
             for (int index = 0; index < items.Count; index++)
@@ -150,7 +155,7 @@ namespace REmind.Gameplay.Demo
                 ((RectTransform)button.transform).anchoredPosition =
                     new Vector2(0f, -index * rowSpacing);
                 button.GetComponentInChildren<TMP_Text>(true).text = item.Song.Title +
-                    (item.Owned ? "    보유 중" : "    " + item.Price.ToString("N0"));
+                    (item.Owned ? "    보유 중" : "    " + priceText(item.Price));
                 button.onClick.AddListener(() => ChooseRow(captured));
                 button.gameObject.SetActive(true);
                 var node = button.GetComponent<NavigationNode>();
@@ -175,22 +180,20 @@ namespace REmind.Gameplay.Demo
             if (!IsOpen || navigation.ActiveScope != listScope ||
                 index < 0 || index >= items.Count) return;
             ShopSongItem item = items[index];
-            long balance = balanceSource();
             if (item.Owned)
             {
                 ShowDetail(index, "이미 보유한 곡입니다.");
                 return;
             }
-            if (balance < item.Price)
+            if (!item.CanAfford)
             {
-                ShowDetail(index, "기억 조각이 부족합니다. (보유 " +
-                    balance.ToString("N0") + " / 필요 " + item.Price.ToString("N0") + ")");
+                ShowDetail(index, "재화가 부족합니다. (보유 " + balanceSource() +
+                    " / 필요 " + priceText(item.Price) + ")");
                 return;
             }
             confirmRow = index;
-            confirmMessage.text = "「" + item.Song.Title + "」을(를) 기억 조각 " +
-                item.Price.ToString("N0") + "개로 구매할까요?\n구매 후 " +
-                (balance - item.Price).ToString("N0") + "개가 남습니다.";
+            confirmMessage.text = "「" + item.Song.Title + "」을(를) " +
+                priceText(item.Price) + "(으)로 구매할까요?";
             confirmPanel.SetActive(true);
             confirmScope.BindController(navigation);
             navigation.Push(confirmScope);
@@ -230,9 +233,9 @@ namespace REmind.Gameplay.Demo
             ShopSongItem item = items[index];
             Set(detailTitle, item.Song.Title);
             Set(detailArtist, item.Song.Artist);
-            Set(detailPrice, "기억 조각  " + item.Price.ToString("N0"));
+            Set(detailPrice, priceText(item.Price));
             Set(detailStatus, status ?? (item.Owned ? "보유 중"
-                : item.CanAfford ? "구매할 수 있습니다." : "기억 조각이 부족합니다."));
+                : item.CanAfford ? "구매할 수 있습니다." : "재화가 부족합니다."));
         }
 
         private static void Set(TMP_Text label, string text)

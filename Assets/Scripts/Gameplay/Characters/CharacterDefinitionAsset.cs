@@ -1,4 +1,5 @@
 using System;
+using REmind.Gameplay.Shop;
 using UnityEngine;
 
 namespace REmind.Gameplay.Characters
@@ -19,8 +20,8 @@ namespace REmind.Gameplay.Characters
         [SerializeField] private int worldUnlock;
         [SerializeField] private int regularCurrency;
         [SerializeField] private int hiddenUnlock;
-        [Tooltip("Price in memory fragments to unlock this character. 0 = cannot be bought.")]
-        [Min(0)] [SerializeField] private int purchasePrice;
+        [Tooltip("Price to unlock this character. All = every cost together, Any = one of them. No costs = cannot be bought.")]
+        [SerializeField] private ProductPrice price = new ProductPrice();
 
         public string CharacterId => characterId;
         public int DefinitionVersion => definitionVersion;
@@ -33,7 +34,7 @@ namespace REmind.Gameplay.Characters
         public int WorldUnlock => worldUnlock;
         public int RegularCurrency => regularCurrency;
         public int HiddenUnlock => hiddenUnlock;
-        public int PurchasePrice => purchasePrice;
+        public ProductPrice Price => price;
 
         public void ValidateForUse()
         {
@@ -53,9 +54,7 @@ namespace REmind.Gameplay.Characters
             if (worldUnlock < 0 || regularCurrency < 0 || hiddenUnlock < 0)
                 throw new InvalidOperationException(
                     $"Character '{characterId}' has a negative stat.");
-            if (purchasePrice < 0)
-                throw new InvalidOperationException(
-                    $"Character '{characterId}' has a negative price.");
+            price.Validate();
             if (float.IsNaN(portraitUv.x) ||
                 float.IsNaN(portraitUv.y) ||
                 float.IsNaN(portraitUv.width) ||

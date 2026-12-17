@@ -14,3 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Items.ItemCatalog
   entries:
   - {fileID: 11400000, guid: 425157beddfd4c3a8b5eec6df2a7a7dc, type: 2}
+  - {fileID: 11400000, guid: 5d2e8f1a7c3b4e69a1f0b6d4c8e27a31, type: 2}
+  - {fileID: 11400000, guid: 8b4c1e9f2a6d4d70b3e5a7f1c9d06b42, type: 2}

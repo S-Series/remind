@@ -15,10 +15,10 @@ public sealed class SongTableWindow : EditorWindow
     private const string MusicFolder = "Assets/Data/Music";
     private const float Pad = 4f;
     private const float IdWidth = 150f, TitleWidth = 170f, ArtistWidth = 130f, StatusWidth = 60f,
-        SeasonWidth = 50f, HiddenWidth = 90f, HintWidth = 140f, BuyWidth = 34f, PriceWidth = 50f,
+        SeasonWidth = 50f, HiddenWidth = 90f, HintWidth = 140f, BuyWidth = 34f,
         ChartWidth = 150f, ModeWidth = 58f;
     private const float TotalWidth = Pad + IdWidth + TitleWidth + ArtistWidth + StatusWidth +
-        SeasonWidth + HiddenWidth + HintWidth + BuyWidth + PriceWidth + Pad * 9 +
+        SeasonWidth + HiddenWidth + HintWidth + BuyWidth + Pad * 8 +
         (ChartWidth + Pad) * SongChartFiles.Count;
 
     private readonly List<SerializedObject> songs = new List<SerializedObject>();
@@ -140,9 +140,7 @@ public sealed class SongTableWindow : EditorWindow
         GUI.Label(Cell(ref x, y, HintWidth), new GUIContent("Unlock Hint",
             "Shown for a locked Puzzle song."), style);
         GUI.Label(Cell(ref x, y, BuyWidth), new GUIContent("Buy",
-            "Requires Purchase: the song must be bought in the shop."), style);
-        GUI.Label(Cell(ref x, y, PriceWidth), new GUIContent("Price",
-            "Shop price in memory fragments. Only used when Buy is on."), style);
+            "Requires Purchase: the song must be bought in the shop. The price is set in the song's Inspector."), style);
         for (int index = 0; index < SongChartFiles.Count; index++)
             GUI.Label(Cell(ref x, y, ChartWidth), new GUIContent(
                 SongChartFiles.GetDifficultyId(index).ToUpperInvariant() + " level",
@@ -174,10 +172,8 @@ public sealed class SongTableWindow : EditorWindow
         Field(song, "songSeason", Cell(ref x, y, SeasonWidth));
         Field(song, "hiddenType", Cell(ref x, y, HiddenWidth));
         Field(song, "unlockHint", Cell(ref x, y, HintWidth));
-        SerializedProperty requiresPurchase = song.FindProperty("requiresPurchase");
-        EditorGUI.PropertyField(Cell(ref x, y, BuyWidth), requiresPurchase, GUIContent.none);
-        using (new EditorGUI.DisabledScope(!requiresPurchase.boolValue))
-            Field(song, "purchasePrice", Cell(ref x, y, PriceWidth));
+        EditorGUI.PropertyField(Cell(ref x, y, BuyWidth),
+            song.FindProperty("requiresPurchase"), GUIContent.none);
 
         SerializedProperty charts = song.FindProperty("charts");
         for (int index = 0; index < SongChartFiles.Count; index++)

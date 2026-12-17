@@ -555,7 +555,7 @@ namespace REmind.Gameplay.Tests
                 Assert.IsTrue(saved.TryGetProgress("lament_rain", "hard",
                     out ChartProgressSnapshot progress));
                 Assert.AreEqual(1, progress.PlayCount);
-                Assert.AreEqual(1, saved.MemoryFragmentCount);
+                Assert.AreEqual(3, saved.MemoryFragmentCount);
             }
         }
 
@@ -631,7 +631,7 @@ namespace REmind.Gameplay.Tests
                     Assert.IsTrue(saved.TryGetProgress("lament_rain", "hard",
                         out ChartProgressSnapshot progress));
                     Assert.AreEqual(1, progress.PlayCount);
-                    Assert.AreEqual(1, saved.MemoryFragmentCount);
+                    Assert.AreEqual(3, saved.MemoryFragmentCount);
                     Assert.Throws<InvalidOperationException>(() =>
                         fixture.App.PublishResult(savedResult));
                 }

@@ -28,4 +28,8 @@ MonoBehaviour:
   worldUnlock: 50
   regularCurrency: 50
   hiddenUnlock: 50
-  purchasePrice: 5
+  price:
+    mode: 0
+    costs:
+    - currencyItemId: currency.paid
+      amount: 1

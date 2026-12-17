@@ -4,17 +4,19 @@ using System.IO;
 using NUnit.Framework;
 using REmind.Charting;
 using REmind.Gameplay.Story;
+using REmind.Gameplay.Unlock;
 
 namespace REmind.Gameplay.Tests
 {
     public sealed class StoryListTests
     {
-        private sealed class Facts : IStoryUnlockFacts
+        private sealed class Facts : IUnlockFacts
         {
             public readonly HashSet<string> Cleared = new HashSet<string>();
             public bool HasCleared(string musicId, string difficultyId) =>
                 Cleared.Contains(musicId);
             public bool IsHiddenSongRevealed(string musicId) => false;
+            public long MemoryFragmentCount => 0L;
         }
 
         private static StoryEntry Entry(string id, SongHiddenType hidden,

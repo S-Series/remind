@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using REmind.Charting;
 using REmind.Gameplay.Items;
+using REmind.Gameplay.Shop;
 using UnityEngine;
 
 namespace REmind.Gameplay
@@ -40,11 +41,22 @@ namespace REmind.Gameplay
     /// <summary>Local storage for Game-owned player progress.</summary>
     public sealed class LocalPlayerDataStore
     {
+        /// <summary>Earned once per song and difficulty; counted, never spent.</summary>
         public const string MemoryFragmentItemId = "currency.memory_fragment";
+        /// <summary>The free currency.</summary>
+        public const string RegularCurrencyItemId = "currency.regular";
+        /// <summary>The paid currency. The name is a placeholder.</summary>
+        public const string PaidCurrencyItemId = "currency.paid";
+        /// <summary>Easy, Normal, Hard and Chaos each hold one fragment. Extra holds none (on hold).</summary>
+        public const int MemoryFragmentDifficultyCount = 4;
+        /// <summary>The lowest clear lamp that earns memory fragments. An Easy gauge clear earns none.</summary>
+        public const ClearLamp MemoryFragmentMinimumLamp = ClearLamp.Normal;
+        /// <summary>Regular currency earned by each recorded clear. A placeholder amount.</summary>
+        public const long RegularCurrencyPerClear = 1L;
         /// <summary>File name inside Application.persistentDataPath.</summary>
         public const string DefaultFileName = "player-progress-v1.json";
 
-        private const int CurrentVersion = 9;
+        private const int CurrentVersion = 10;
 
         [Serializable]
         private sealed class SaveDocument
@@ -58,6 +70,10 @@ namespace REmind.Gameplay
             public List<ItemRecord> inventory = new List<ItemRecord>();
             public List<SettlementReceipt> settlements = new List<SettlementReceipt>();
             public List<string> readStoryIds = new List<string>();
+            public List<MemoryFragmentRecord> memoryFragments =
+                new List<MemoryFragmentRecord>();
+            // False in a new save and in one from before starting items existed.
+            public bool startingItemsGranted;
         }
 
         // JsonUtility normalizes missing/null lists to empty lists, hiding damaged saves.
@@ -72,6 +88,13 @@ namespace REmind.Gameplay
             [DataMember] public ItemProbe[] inventory;
             [DataMember] public SettlementReceiptProbe[] settlements;
             [DataMember] public object[] readStoryIds;
+            [DataMember] public MemoryFragmentProbe[] memoryFragments;
+        }
+
+        [DataContract]
+        private sealed class MemoryFragmentProbe
+        {
+            [DataMember] public object[] difficultyIds;
         }
 
         [DataContract]
@@ -117,6 +140,14 @@ namespace REmind.Gameplay
         {
             public string itemId;
             public long quantity;
+        }
+
+        // The difficulties of one song whose fragment was already earned.
+        [Serializable]
+        private sealed class MemoryFragmentRecord
+        {
+            public string musicId;
+            public List<string> difficultyIds = new List<string>();
         }
 
         [Serializable]
@@ -187,6 +218,26 @@ namespace REmind.Gameplay
             AddItem(candidate, definition, quantity);
             Persist(candidate);
             document = candidate;
+        }
+
+        /// <summary>
+        /// Gives each item's starting quantity once per save. A save from
+        /// before starting items existed receives them once too. Returns
+        /// false when this save already has them.
+        /// </summary>
+        public bool GrantStartingItems(ItemCatalog catalog)
+        {
+            if (!catalog) throw new ArgumentNullException(nameof(catalog));
+            catalog.ValidateForUse();
+            if (document.startingItemsGranted) return false;
+            SaveDocument candidate = CloneDocument();
+            foreach (ItemDefinitionAsset definition in catalog.Entries)
+                if (definition.StartingQuantity > 0)
+                    AddItem(candidate, definition, definition.StartingQuantity);
+            candidate.startingItemsGranted = true;
+            Persist(candidate);
+            document = candidate;
+            return true;
         }
 
         private static void AddItem(SaveDocument candidate,
@@ -278,33 +329,59 @@ namespace REmind.Gameplay
             SetSongAccess(musicId, OwnsSong(musicId), unlocked,
                 clearPartialUnlocks: !unlocked);
 
+        /// <summary>True when the balance covers the price. An empty price is never payable.</summary>
+        public bool CanPay(ProductPrice price)
+        {
+            if (price == null) throw new ArgumentNullException(nameof(price));
+            return price.ResolvePayment(GetItemQuantity) != null;
+        }
+
         /// <summary>
-        /// Spends the price and grants ownership in one write. Prices and the
-        /// currency item are caller policy; an owned song is never charged again.
+        /// Spends the price and grants ownership in one write. The price is
+        /// caller policy; an owned song is never charged again.
         /// </summary>
         public bool TryPurchaseSong(ItemCatalog catalog, string musicId,
-            string currencyItemId, long price)
+            ProductPrice price)
         {
             if (string.IsNullOrWhiteSpace(musicId))
                 throw new ArgumentException("A music ID is required.", nameof(musicId));
-            RequireItem(catalog, currencyItemId);
-            if (price <= 0)
-                throw new ArgumentOutOfRangeException(nameof(price));
-            if (OwnsSong(musicId) || GetItemQuantity(currencyItemId) < price)
-                return false;
+            return TryPurchase(catalog, price, OwnsSong(musicId), candidate =>
+            {
+                SongAccessRecord access = candidate.songAccess.Find(item =>
+                    string.Equals(item.musicId, musicId, StringComparison.Ordinal));
+                if (access == null)
+                {
+                    access = new SongAccessRecord { musicId = musicId };
+                    candidate.songAccess.Add(access);
+                }
+                access.isOwned = true;
+            });
+        }
+
+        // Pays every cost of an All price, or the first affordable cost of an
+        // Any price, and grants the product in the same write.
+        private bool TryPurchase(ItemCatalog catalog, ProductPrice price,
+            bool owned, Action<SaveDocument> grant)
+        {
+            if (!catalog) throw new ArgumentNullException(nameof(catalog));
+            if (price == null) throw new ArgumentNullException(nameof(price));
+            price.Validate();
+            if (price.IsEmpty)
+                throw new InvalidOperationException("The product has no price.");
+            foreach (PriceCost cost in price.Costs)
+                RequireItem(catalog, cost.currencyItemId);
+            if (owned) return false;
+            IReadOnlyList<PriceCost> payment = price.ResolvePayment(GetItemQuantity);
+            if (payment == null) return false;
 
             SaveDocument candidate = CloneDocument();
-            ItemRecord currency = FindItem(candidate, currencyItemId);
-            currency.quantity -= price;
-            if (currency.quantity == 0) candidate.inventory.Remove(currency);
-            SongAccessRecord access = candidate.songAccess.Find(item =>
-                string.Equals(item.musicId, musicId, StringComparison.Ordinal));
-            if (access == null)
+            foreach (PriceCost cost in payment)
             {
-                access = new SongAccessRecord { musicId = musicId };
-                candidate.songAccess.Add(access);
+                ItemRecord currency = FindItem(candidate, cost.currencyItemId);
+                currency.quantity -= cost.amount;
+                if (currency.quantity == 0) candidate.inventory.Remove(currency);
             }
-            access.isOwned = true;
+            grant(candidate);
             Persist(candidate);
             document = candidate;
             return true;
@@ -343,31 +420,17 @@ namespace REmind.Gameplay
             document.ownedCharacterIds.Contains(characterId);
 
         /// <summary>
-        /// Spends the price and grants the character in one write. The price and
-        /// the currency item are caller policy; an owned character is never
-        /// charged again.
+        /// Spends the price and grants the character in one write. The price is
+        /// caller policy; an owned character is never charged again.
         /// </summary>
         public bool TryPurchaseCharacter(ItemCatalog catalog, string characterId,
-            string currencyItemId, long price)
+            ProductPrice price)
         {
             if (string.IsNullOrWhiteSpace(characterId))
                 throw new ArgumentException("A character ID is required.",
                     nameof(characterId));
-            RequireItem(catalog, currencyItemId);
-            if (price <= 0)
-                throw new ArgumentOutOfRangeException(nameof(price));
-            if (OwnsCharacter(characterId) ||
-                GetItemQuantity(currencyItemId) < price)
-                return false;
-
-            SaveDocument candidate = CloneDocument();
-            ItemRecord currency = FindItem(candidate, currencyItemId);
-            currency.quantity -= price;
-            if (currency.quantity == 0) candidate.inventory.Remove(currency);
-            candidate.ownedCharacterIds.Add(characterId);
-            Persist(candidate);
-            document = candidate;
-            return true;
+            return TryPurchase(catalog, price, OwnsCharacter(characterId),
+                candidate => candidate.ownedCharacterIds.Add(characterId));
         }
 
         /// <summary>
@@ -459,8 +522,39 @@ namespace REmind.Gameplay
         public int GetFailCount(string musicId, string difficultyId) =>
             FindRecord(musicId, difficultyId)?.failCount ?? 0;
 
+        /// <summary>Fragments earned so far. Nothing spends them.</summary>
         public long MemoryFragmentCount =>
             GetItemQuantity(MemoryFragmentItemId);
+
+        public bool HasMemoryFragment(string musicId, string difficultyId) =>
+            document.memoryFragments.Find(record => string.Equals(record.musicId,
+                musicId, StringComparison.Ordinal))?.difficultyIds
+                .Contains(difficultyId) ?? false;
+
+        // Marks the fragment of this difficulty and of every lower one that
+        // was not earned yet, and returns how many were new.
+        private static int MarkMemoryFragments(SaveDocument target,
+            string musicId, string difficultyId)
+        {
+            int topIndex = SongUnlockDifficultyOrder.IndexOf(difficultyId);
+            if (topIndex < 0 || topIndex >= MemoryFragmentDifficultyCount) return 0;
+            MemoryFragmentRecord record = target.memoryFragments.Find(item =>
+                string.Equals(item.musicId, musicId, StringComparison.Ordinal));
+            if (record == null)
+            {
+                record = new MemoryFragmentRecord { musicId = musicId };
+                target.memoryFragments.Add(record);
+            }
+            int earned = 0;
+            for (int index = 0; index <= topIndex; index++)
+            {
+                string id = SongChartFiles.GetDifficultyId(index);
+                if (record.difficultyIds.Contains(id)) continue;
+                record.difficultyIds.Add(id);
+                earned++;
+            }
+            return earned;
+        }
 
         public bool IsFavorite(string musicId) =>
             !string.IsNullOrWhiteSpace(musicId) &&
@@ -510,7 +604,7 @@ namespace REmind.Gameplay
             return newBest;
         }
 
-        /// <summary>Commits the result, unlock, and first-clear fragment together.</summary>
+        /// <summary>Commits the result, unlock, clear currency and newly earned fragments together.</summary>
         public bool RecordAndSaveResult(GameResultSnapshot result,
             string unlockTargetMusicId, ItemCatalog itemCatalog)
             => RecordAndSaveResult(result, unlockTargetMusicId,
@@ -568,16 +662,23 @@ namespace REmind.Gameplay
                 };
             }
 
-            bool firstClear = result.IsCleared && !result.IsFailed &&
-                !(FindRecord(result.MusicId, result.DifficultyId)?.cleared ?? false);
             SaveDocument previous = document;
             document = CloneDocument();
             try
             {
                 bool newBest = RecordResult(result);
-                if (firstClear)
-                    AddItem(document,
-                        RequireItem(itemCatalog, MemoryFragmentItemId), 1L);
+                // Every clear earns the regular currency, whatever its lamp.
+                if (result.IsCleared && !result.IsFailed)
+                    AddItem(document, RequireItem(itemCatalog,
+                        RegularCurrencyItemId), RegularCurrencyPerClear);
+                if (result.Lamp >= MemoryFragmentMinimumLamp)
+                {
+                    int fragments = MarkMemoryFragments(document,
+                        result.MusicId, result.DifficultyId);
+                    if (fragments > 0)
+                        AddItem(document, RequireItem(itemCatalog,
+                            MemoryFragmentItemId), fragments);
+                }
                 if (result.IsCleared && !result.IsFailed &&
                     !string.IsNullOrEmpty(unlockTargetMusicId))
                     UnlockThroughDifficulty(unlockTargetMusicId,
@@ -747,7 +848,14 @@ namespace REmind.Gameplay
                     difficultyId = receipt.difficultyId,
                     resultHash = receipt.resultHash
                 }),
-            readStoryIds = new List<string>(document.readStoryIds)
+            readStoryIds = new List<string>(document.readStoryIds),
+            memoryFragments = document.memoryFragments.ConvertAll(record =>
+                new MemoryFragmentRecord
+                {
+                    musicId = record.musicId,
+                    difficultyIds = new List<string>(record.difficultyIds)
+                }),
+            startingItemsGranted = document.startingItemsGranted
         };
 
         private ChartRecord FindRecord(string musicId, string difficultyId)
@@ -809,8 +917,14 @@ namespace REmind.Gameplay
                 (header.version >= 3 && header.songAccess == null) ||
                 (header.version >= 5 && header.inventory == null) ||
                 (header.version >= 6 && header.settlements == null) ||
-                (header.version >= 8 && header.readStoryIds == null))
+                (header.version >= 8 && header.readStoryIds == null) ||
+                (header.version >= 10 && header.memoryFragments == null))
                 throw new FormatException("Player data fields are missing.");
+            if (header.version >= 10)
+                foreach (MemoryFragmentProbe fragment in header.memoryFragments)
+                    if (fragment == null || fragment.difficultyIds == null)
+                        throw new FormatException(
+                            "Memory fragment difficulty list is missing.");
             if (header.version >= 7)
                 foreach (ChartProbe chart in header.charts)
                     if (chart == null || !chart.bestLamp.HasValue ||
@@ -938,6 +1052,47 @@ namespace REmind.Gameplay
             foreach (string storyId in document.readStoryIds)
                 if (string.IsNullOrWhiteSpace(storyId) || !storyIds.Add(storyId))
                     throw new FormatException("Invalid or duplicate read story ID.");
+            if (document.version < 10)
+            {
+                // Fragments used to be one per first clear and could be spent.
+                // They are now counted per song and difficulty, lower
+                // difficulties included, so the count is rebuilt from the clears.
+                // A clear with no saved lamp counts; a best lamp of Easy does not.
+                document.memoryFragments = new List<MemoryFragmentRecord>();
+                long fragments = 0L;
+                foreach (ChartRecord record in document.charts)
+                    if (record.cleared && record.bestLamp != ClearLamp.Easy)
+                        fragments += MarkMemoryFragments(document,
+                            record.musicId, record.difficultyId);
+                document.inventory.RemoveAll(item => string.Equals(item.itemId,
+                    MemoryFragmentItemId, StringComparison.Ordinal));
+                if (fragments > 0L)
+                    document.inventory.Add(new ItemRecord
+                    {
+                        itemId = MemoryFragmentItemId,
+                        quantity = fragments
+                    });
+            }
+            if (document.memoryFragments == null)
+                throw new FormatException("Invalid memory fragment list.");
+            var fragmentSongIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MemoryFragmentRecord record in document.memoryFragments)
+            {
+                if (record == null || string.IsNullOrWhiteSpace(record.musicId) ||
+                    record.difficultyIds == null ||
+                    !fragmentSongIds.Add(record.musicId))
+                    throw new FormatException(
+                        "Invalid or duplicate memory fragment record.");
+                var difficultyIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string difficultyId in record.difficultyIds)
+                {
+                    int index = SongUnlockDifficultyOrder.IndexOf(difficultyId);
+                    if (index < 0 || index >= MemoryFragmentDifficultyCount ||
+                        !difficultyIds.Add(difficultyId))
+                        throw new FormatException(
+                            "Invalid or duplicate memory fragment difficulty.");
+                }
+            }
             document.version = CurrentVersion;
             return document;
         }

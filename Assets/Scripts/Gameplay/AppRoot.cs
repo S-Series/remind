@@ -8,6 +8,7 @@ using REmind.Gameplay.Items;
 using REmind.Gameplay.Presentation;
 using REmind.Gameplay.Shop;
 using REmind.Gameplay.Story;
+using REmind.Gameplay.Unlock;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -76,6 +77,8 @@ namespace REmind.Gameplay
 
         public bool LastResultIsNewRecord { get; private set; }
         public bool LastResultWasFirstClear { get; private set; }
+        /// <summary>Memory fragments the last saved result earned; 0 when none were new.</summary>
+        public long LastResultMemoryFragments { get; private set; }
         /// <summary>The last result was a takeover that did not unlock its song, so it cannot be retried.</summary>
         public bool LastResultLeftSongLocked { get; private set; }
         /// <summary>Story entries the last saved result opened, in reading order.</summary>
@@ -84,14 +87,26 @@ namespace REmind.Gameplay
         /// <summary>Raised when an entry is saved as read or the story screen closes.</summary>
         public event Action StoryStateChanged;
         public long MemoryFragmentCount => playerData?.MemoryFragmentCount ?? 0L;
-        public bool TrySpendMemoryFragments(long quantity)
-        {
-            if (playerData == null || !string.IsNullOrEmpty(playerDataError))
-                throw new InvalidOperationException(
-                    "Player data is unavailable; items cannot be spent.");
-            return playerData.TryConsumeItem(itemCatalog,
-                LocalPlayerDataStore.MemoryFragmentItemId, quantity);
-        }
+        /// <summary>Such as "일반 재화 1 + 유료 재화 1". Empty for a price with no costs.</summary>
+        public string DescribePrice(ProductPrice price) =>
+            price == null ? string.Empty : price.Describe(CurrencyName);
+        /// <summary>The two spendable currencies and how many the player holds.</summary>
+        public string CurrencyBalanceText =>
+            CurrencyName(LocalPlayerDataStore.RegularCurrencyItemId) + "  " +
+            GetCurrency(LocalPlayerDataStore.RegularCurrencyItemId).ToString("N0") +
+            "    " + CurrencyName(LocalPlayerDataStore.PaidCurrencyItemId) + "  " +
+            GetCurrency(LocalPlayerDataStore.PaidCurrencyItemId).ToString("N0");
+
+        /// <summary>Test help only: adds an item to the loaded save. The game never calls it.</summary>
+        public void GrantItemForTest(string itemId, long quantity) =>
+            playerData.GrantItem(itemCatalog, itemId, quantity);
+
+        private long GetCurrency(string itemId) =>
+            playerData?.GetItemQuantity(itemId) ?? 0L;
+
+        private string CurrencyName(string itemId) =>
+            itemCatalog && itemCatalog.TryGetEntry(itemId,
+                out ItemDefinitionAsset definition) ? definition.DisplayName : itemId;
         public string PlayerDataError => playerDataError;
         public string EquippedCharacterId => playerData?.EquippedCharacterId;
         public GameSettings Settings => settings;
@@ -452,8 +467,8 @@ namespace REmind.Gameplay
         }
 
         /// <summary>
-        /// Buys a locked character with memory fragments at the price on its
-        /// definition. Nothing is charged on failure.
+        /// Buys a locked character at the price on its definition. Nothing is
+        /// charged on failure.
         /// </summary>
         public bool TryPurchaseCharacter(string characterId, out string error)
         {
@@ -468,16 +483,15 @@ namespace REmind.Gameplay
             {
                 if (!characterCatalog.TryGetEntry(characterId,
                         out CharacterDefinitionAsset entry) ||
-                    entry.PurchasePrice <= 0)
+                    entry.Price.IsEmpty)
                 {
                     error = "구매할 수 없는 캐릭터입니다.";
                     return false;
                 }
                 if (!playerData.TryPurchaseCharacter(itemCatalog, characterId,
-                        LocalPlayerDataStore.MemoryFragmentItemId,
-                        entry.PurchasePrice))
+                        entry.Price))
                 {
-                    error = "구매하지 못했습니다. 기억 조각이 부족하거나 이미 보유한 캐릭터입니다.";
+                    error = "구매하지 못했습니다. 재화가 부족하거나 이미 보유한 캐릭터입니다.";
                     return false;
                 }
                 error = null;
@@ -486,7 +500,7 @@ namespace REmind.Gameplay
             catch (Exception exception)
             {
                 Debug.LogException(exception, this);
-                error = "저장하지 못했습니다. 기억 조각은 차감되지 않았습니다.";
+                error = "저장하지 못했습니다. 재화는 차감되지 않았습니다.";
                 return false;
             }
         }
@@ -557,6 +571,7 @@ namespace REmind.Gameplay
             pendingResult = null;
             LastResultIsNewRecord = false;
             LastResultWasFirstClear = false;
+            LastResultMemoryFragments = 0;
             LastResultNewStoryIds = Array.Empty<string>();
         }
 
@@ -837,6 +852,7 @@ namespace REmind.Gameplay
                 pendingResult = result;
                 LastResultIsNewRecord = false;
                 LastResultWasFirstClear = false;
+                LastResultMemoryFragments = 0;
                 LastResultNewStoryIds = Array.Empty<string>();
                 return;
             }
@@ -849,6 +865,7 @@ namespace REmind.Gameplay
                 pendingResult = result;
                 LastResultIsNewRecord = false;
                 LastResultWasFirstClear = false;
+                LastResultMemoryFragments = 0;
                 LastResultNewStoryIds = Array.Empty<string>();
                 EndTakeover(takeoverResult, result);
                 return;
@@ -858,6 +875,7 @@ namespace REmind.Gameplay
             bool previouslyCleared = playerData.TryGetProgress(result.MusicId,
                 result.DifficultyId, out ChartProgressSnapshot previous) &&
                 previous.Cleared;
+            long fragmentsBefore = playerData.MemoryFragmentCount;
             bool newRecord = playerData.RecordAndSaveResult(result,
                 result.AttemptStart?.UnlockTargetMusicId, itemCatalog,
                 out bool applied, takeoverResult && result.PlayedToEnd);
@@ -866,6 +884,8 @@ namespace REmind.Gameplay
             pendingResult = result;
             LastResultWasFirstClear = applied && result.IsCleared && !result.IsFailed &&
                 !previouslyCleared;
+            LastResultMemoryFragments =
+                playerData.MemoryFragmentCount - fragmentsBefore;
             LastResultIsNewRecord = newRecord;
             LastResultNewStoryIds = StoryList.NewlyOpened(storiesBefore,
                 OpenStoryIds());
@@ -913,7 +933,7 @@ namespace REmind.Gameplay
 
         /// <summary>
         /// Opens the song shop over the calling screen. Prices come from each
-        /// song's data; the only currency is the memory fragment.
+        /// song's data, in the regular and paid currencies.
         /// </summary>
         public bool TryOpenShop(MenuNavigationController navigation,
             string focusMusicId = null, Action onClosed = null)
@@ -927,20 +947,26 @@ namespace REmind.Gameplay
                 return false;
             if (shopOverlay.IsOpen) return true;
             return shopOverlay.Open(navigation, BuildShopItems,
-                () => MemoryFragmentCount, PurchaseSong, focusMusicId, onClosed);
+                () => CurrencyBalanceText, DescribePrice, PurchaseSong,
+                focusMusicId, onClosed);
         }
 
         private List<ShopSongItem> BuildShopItems()
         {
             var songs = new List<SongContent>();
+            var prices = new Dictionary<string, ProductPrice>(StringComparer.Ordinal);
             foreach (MusicCatalogEntry entry in shopCatalog.Songs)
             {
                 if (entry == null || !entry.SongData) continue;
                 try
                 {
-                    songs.Add(entry.SongData.ToContent());
+                    SongContent song = entry.SongData.ToContent();
+                    entry.SongData.Price.Validate();
+                    prices[song.MusicId] = entry.SongData.Price;
+                    songs.Add(song);
                 }
-                catch (FormatException exception)
+                catch (Exception exception) when (exception is FormatException ||
+                    exception is InvalidOperationException)
                 {
                     // Music Select skips the same broken entry.
                     Debug.LogWarning("Shop skipped " + entry.MusicId + ": " +
@@ -948,7 +974,16 @@ namespace REmind.Gameplay
                 }
             }
             return SongShop.Build(songs, GetSongAccess, playerData.OwnsSong,
-                MemoryFragmentCount);
+                song => prices[song.MusicId], playerData.GetItemQuantity);
+        }
+
+        private ProductPrice FindSongPrice(string musicId)
+        {
+            foreach (MusicCatalogEntry entry in shopCatalog.Songs)
+                if (entry != null && entry.SongData && string.Equals(entry.MusicId,
+                        musicId, StringComparison.Ordinal))
+                    return entry.SongData.Price;
+            return null;
         }
 
         /// <summary>Null on success; otherwise the message to show. Nothing is charged on failure.</summary>
@@ -956,15 +991,16 @@ namespace REmind.Gameplay
         {
             try
             {
-                if (!song.RequiresPurchase) return "구매할 수 없는 곡입니다.";
-                return playerData.TryPurchaseSong(itemCatalog, song.MusicId,
-                    LocalPlayerDataStore.MemoryFragmentItemId, song.PurchasePrice)
-                    ? null : "구매하지 못했습니다. 기억 조각이 부족하거나 이미 보유한 곡입니다.";
+                ProductPrice price = FindSongPrice(song.MusicId);
+                if (!song.RequiresPurchase || price == null || price.IsEmpty)
+                    return "구매할 수 없는 곡입니다.";
+                return playerData.TryPurchaseSong(itemCatalog, song.MusicId, price)
+                    ? null : "구매하지 못했습니다. 재화가 부족하거나 이미 보유한 곡입니다.";
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception, this);
-                return "저장하지 못했습니다. 기억 조각은 차감되지 않았습니다.";
+                return "저장하지 못했습니다. 재화는 차감되지 않았습니다.";
             }
         }
 
@@ -975,7 +1011,7 @@ namespace REmind.Gameplay
             try
             {
                 foreach (StoryRow row in StoryList.Build(storyCatalog.Entries,
-                    new PlayerDataStoryUnlockFacts(playerData),
+                    new PlayerDataUnlockFacts(playerData),
                     playerData.IsStoryRead))
                     if (onlyIds == null || Contains(onlyIds, row.Entry.Id))
                         rows.Add(row);
@@ -1084,6 +1120,11 @@ namespace REmind.Gameplay
                     LocalPlayerDataStore.MemoryFragmentItemId, out _))
                     throw new InvalidOperationException(
                         "Bootstrap AppRoot has no memory fragment item definition.");
+                if (!itemCatalog.TryGetEntry(
+                    LocalPlayerDataStore.RegularCurrencyItemId, out _))
+                    throw new InvalidOperationException(
+                        "Bootstrap AppRoot has no regular currency item definition.");
+                playerData.GrantStartingItems(itemCatalog);
                 if (!characterCatalog)
                     throw new InvalidOperationException(
                         "Bootstrap AppRoot has no character catalog.");

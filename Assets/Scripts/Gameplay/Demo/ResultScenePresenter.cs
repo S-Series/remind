@@ -163,11 +163,11 @@ namespace REmind.Gameplay.Demo
         private void PresentReward(GameResultSnapshot result)
         {
             if (!rewardSection || !AppRoot.Current || result.IsAutoPlay ||
-                !AppRoot.Current.LastResultWasFirstClear) return;
+                AppRoot.Current.LastResultMemoryFragments <= 0) return;
             Set(rewardLabel, "기억 조각 · 보유 " +
                 AppRoot.Current.MemoryFragmentCount);
-            Set(fragmentCount, "× 1");
-            Set(fragmentName, "첫 클리어");
+            Set(fragmentCount, "× " + AppRoot.Current.LastResultMemoryFragments);
+            Set(fragmentName, "기억 조각");
             Hide(otherReward);
             rewardSection.SetActive(true);
         }

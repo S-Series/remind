@@ -20,14 +20,25 @@ namespace REmind.Gameplay.Tests
                 "\",\"artist\":\"A\",\"previewStartMs\":0," +
                 "\"previewDurationMs\":15000" + extra + "}");
 
+        private const string Regular = LocalPlayerDataStore.RegularCurrencyItemId;
+        private const string Paid = LocalPlayerDataStore.PaidCurrencyItemId;
+
+        // "dear" costs 9 paid; every other song costs 5 paid.
+        private static ProductPrice PriceOf(SongContent song) =>
+            ProductPrice.Single(Paid, song.MusicId == "dear" ? 9 : 5);
+
         [Test]
-        public void PriceDefaultsToFiveAndCanBeSetPerSong()
+        public void PriceDescribesSingleAllAndAnyCombinations()
         {
-            Assert.AreEqual(5, Song("a", ",\"requiresPurchase\":true").PurchasePrice);
-            Assert.AreEqual(12, Song("a",
-                ",\"requiresPurchase\":true,\"purchasePrice\":12").PurchasePrice);
-            Assert.Throws<FormatException>(() => Song("a", ",\"purchasePrice\":0"));
-            Assert.Throws<FormatException>(() => Song("a", ",\"purchasePrice\":-3"));
+            string Name(string id) => id == Regular ? "일반" : "유료";
+            var both = new[] { new PriceCost(Regular, 1000), new PriceCost(Paid, 300) };
+
+            Assert.AreEqual("유료 300", ProductPrice.Single(Paid, 300).Describe(Name));
+            Assert.AreEqual("일반 1,000 + 유료 300",
+                ProductPrice.AllOf(both).Describe(Name));
+            Assert.AreEqual("일반 1,000 또는 유료 300",
+                ProductPrice.AnyOf(both).Describe(Name));
+            Assert.IsTrue(new ProductPrice().IsEmpty);
         }
 
         [Test]
@@ -37,21 +48,21 @@ namespace REmind.Gameplay.Tests
             {
                 Song("free", string.Empty),
                 Song("paid", ",\"requiresPurchase\":true"),
-                Song("dear", ",\"requiresPurchase\":true,\"purchasePrice\":9"),
+                Song("dear", ",\"requiresPurchase\":true"),
                 Song("owned", ",\"requiresPurchase\":true"),
                 Song("secret", ",\"requiresPurchase\":true,\"hiddenType\":\"Masked\"")
             };
 
             List<ShopSongItem> items = SongShop.Build(songs,
                 song => new SongAccessPolicy(song, song.MusicId == "owned", false),
-                id => id == "owned", 5);
+                id => id == "owned", PriceOf, id => id == Paid ? 5 : 0);
 
             Assert.AreEqual(3, items.Count, "Free and unrevealed songs are not sold.");
             Assert.AreEqual("paid", items[0].Song.MusicId);
-            Assert.AreEqual(5, items[0].Price);
+            Assert.AreEqual(5, items[0].Price.Costs[0].amount);
             Assert.IsTrue(items[0].CanBuy);
-            Assert.AreEqual(9, items[1].Price);
-            Assert.IsFalse(items[1].CanBuy, "5 fragments cannot pay 9.");
+            Assert.AreEqual(9, items[1].Price.Costs[0].amount);
+            Assert.IsFalse(items[1].CanBuy, "5 cannot pay 9.");
             Assert.IsTrue(items[2].Owned);
             Assert.IsFalse(items[2].CanBuy);
         }
@@ -72,18 +83,18 @@ namespace REmind.Gameplay.Tests
                         "Assets/Prefabs/UI/ShopOverlay.prefab"), canvas.transform);
                 SongContent paid = Song("paid", ",\"requiresPurchase\":true");
                 SongContent dear = Song("dear",
-                    ",\"requiresPurchase\":true,\"purchasePrice\":9");
+                    ",\"requiresPurchase\":true");
                 long balance = 7;
                 var owned = new HashSet<string>();
                 string failure = "save failed";
                 int closed = 0;
                 List<ShopSongItem> Items() => SongShop.Build(new[] { paid, dear },
                     song => new SongAccessPolicy(song, owned.Contains(song.MusicId), false),
-                    owned.Contains, balance);
+                    owned.Contains, PriceOf, id => id == Paid ? balance : 0);
                 string Buy(SongContent song)
                 {
                     if (failure != null) return failure;
-                    balance -= song.PurchasePrice;
+                    balance -= PriceOf(song).Costs[0].amount;
                     owned.Add(song.MusicId);
                     return null;
                 }
@@ -97,7 +108,8 @@ namespace REmind.Gameplay.Tests
                 string Status() => shop.transform.Find("List/Detail/Status")
                     .GetComponent<TMP_Text>().text;
 
-                Assert.IsTrue(shop.Open(navigation, Items, () => balance, Buy, "dear",
+                Assert.IsTrue(shop.Open(navigation, Items, () => balance.ToString(),
+                    price => price.Describe(id => id), Buy, "dear",
                     () => closed++));
                 Assert.AreEqual("Shop Row 1", shop.ListScope.FirstAvailableNode.name,
                     "The requested song is selected first.");

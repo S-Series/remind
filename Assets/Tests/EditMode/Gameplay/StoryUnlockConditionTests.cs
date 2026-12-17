@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using REmind.Gameplay.Story;
+using REmind.Gameplay.Unlock;
 
 namespace REmind.Gameplay.Tests
 {
@@ -102,7 +103,7 @@ namespace REmind.Gameplay.Tests
         [Test]
         public void GroupsKeepTheirOwnCopyOfTheChildren()
         {
-            var children = new IStoryUnlockCondition[]
+            var children = new IUnlockCondition[]
             {
                 new SongClearedCondition("a"),
             };
@@ -112,7 +113,24 @@ namespace REmind.Gameplay.Tests
             Assert.IsTrue(condition.IsMet(new Facts().Clear("a", "easy")));
         }
 
-        private sealed class Facts : IStoryUnlockFacts
+        [Test]
+        public void MemoryFragmentCountCombinesWithOtherConditions()
+        {
+            var two = new MemoryFragmentsAtLeastCondition(2);
+            Assert.IsFalse(two.IsMet(new Facts { MemoryFragmentCount = 1 }));
+            Assert.IsTrue(two.IsMet(new Facts { MemoryFragmentCount = 2 }));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => new MemoryFragmentsAtLeastCondition(0));
+
+            var both = new AllOfCondition(two, new SongClearedCondition("a"));
+            Assert.IsFalse(both.IsMet(new Facts { MemoryFragmentCount = 2 }));
+            Assert.IsTrue(both.IsMet(
+                new Facts { MemoryFragmentCount = 2 }.Clear("a", "easy")));
+            var either = new AnyOfCondition(two, new SongClearedCondition("a"));
+            Assert.IsTrue(either.IsMet(new Facts().Clear("a", "easy")));
+        }
+
+        private sealed class Facts : IUnlockFacts
         {
             private readonly HashSet<string> cleared = new HashSet<string>();
             private readonly HashSet<string> revealed = new HashSet<string>();
@@ -134,6 +152,8 @@ namespace REmind.Gameplay.Tests
 
             public bool IsHiddenSongRevealed(string musicId) =>
                 revealed.Contains(musicId);
+
+            public long MemoryFragmentCount { get; set; }
         }
     }
 }

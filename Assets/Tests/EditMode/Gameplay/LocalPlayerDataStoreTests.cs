@@ -46,11 +46,11 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(750000d, progress.BestScore);
             Assert.IsTrue(progress.Cleared);
             Assert.AreEqual(2, progress.PlayCount);
-            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
-            Assert.AreEqual(1L, reloaded.MemoryFragmentCount);
+            StringAssert.Contains("\"version\": 10", File.ReadAllText(path));
+            Assert.AreEqual(3L, reloaded.MemoryFragmentCount);
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
-            Assert.AreEqual(1L, reloaded.GetItemQuantity("currency.memory_fragment"));
+            Assert.AreEqual(3L, reloaded.GetItemQuantity("currency.memory_fragment"));
         }
 
         [Test]
@@ -70,7 +70,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsFalse(reloaded.OwnsSong("song"));
             Assert.IsFalse(reloaded.IsSongUnlocked("song"));
             Assert.AreEqual(0L, reloaded.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 10", File.ReadAllText(path));
         }
 
         [TestCase(true)]
@@ -98,7 +98,7 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(unlocked,
                 store.IsSongDifficultyUnlocked("designant", "extra"));
             Assert.AreEqual(0L, store.GetItemQuantity("currency.memory_fragment"));
-            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 10", File.ReadAllText(path));
         }
 
         [Test]
@@ -378,21 +378,96 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
-        public void MemoryFragmentsAreEarnedOncePerChartFirstClear()
+        public void MemoryFragmentsAreEarnedOncePerDifficultyWithLowerOnesIncluded()
         {
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
             store.RecordAndSaveResult(Result("hard", 0d, RankGrade.D,
                 cleared: false, combo: 0), null, MemoryCatalog);
             Assert.AreEqual(0, store.MemoryFragmentCount);
-            store.RecordAndSaveResult(Result("hard", 700000d, RankGrade.B),
-                null, MemoryCatalog);
-            store.RecordAndSaveResult(Result("hard", 800000d, RankGrade.A),
-                null, MemoryCatalog);
             store.RecordAndSaveResult(Result("easy", 500000d, RankGrade.C),
                 null, MemoryCatalog);
-            Assert.AreEqual(2, store.MemoryFragmentCount);
-            Assert.AreEqual(2, LocalPlayerDataStore.Load(path)
-                .MemoryFragmentCount);
+            Assert.AreEqual(1, store.MemoryFragmentCount);
+            store.RecordAndSaveResult(Result("hard", 700000d, RankGrade.B),
+                null, MemoryCatalog);
+            Assert.AreEqual(3, store.MemoryFragmentCount,
+                "Hard also earns Normal; Easy was already earned.");
+            Assert.IsTrue(store.HasMemoryFragment("song", "normal"));
+            Assert.IsFalse(store.HasMemoryFragment("song", "chaos"));
+            store.RecordAndSaveResult(Result("hard", 800000d, RankGrade.A),
+                null, MemoryCatalog);
+            store.RecordAndSaveResult(Result("normal", 800000d, RankGrade.A),
+                null, MemoryCatalog);
+            Assert.AreEqual(3, store.MemoryFragmentCount);
+            store.RecordAndSaveResult(Result("extra", 800000d, RankGrade.A),
+                null, MemoryCatalog);
+            Assert.AreEqual(3, store.MemoryFragmentCount, "Extra holds no fragment.");
+            store.RecordAndSaveResult(Result("chaos", 800000d, RankGrade.A),
+                null, MemoryCatalog);
+            Assert.AreEqual(4, store.MemoryFragmentCount);
+            LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(4, reloaded.MemoryFragmentCount);
+            Assert.IsTrue(reloaded.HasMemoryFragment("song", "chaos"));
+        }
+
+        [Test]
+        public void EasyLampClearEarnsNoFragmentUntilANormalLampOrBetter()
+        {
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+            store.RecordAndSaveResult(LampResult(HealthGaugeType.Easy, 700000,
+                7, 0, 0, 3), null, MemoryCatalog);
+            Assert.AreEqual(0, store.MemoryFragmentCount);
+            Assert.AreEqual(1L, store.GetItemQuantity(
+                LocalPlayerDataStore.RegularCurrencyItemId),
+                "The clear itself still earns the regular currency.");
+            store.RecordAndSaveResult(LampResult(HealthGaugeType.Normal, 700000,
+                7, 0, 0, 3), null, MemoryCatalog);
+            Assert.AreEqual(3, LocalPlayerDataStore.Load(path).MemoryFragmentCount);
+        }
+
+        [Test]
+        public void OlderSaveRebuildsFragmentsFromItsClears()
+        {
+            // Version 9: one fragment per first clear, and they could be spent.
+            File.WriteAllText(path, "{\"version\":9,\"charts\":[" +
+                Chart("a", "normal", true) + "," + Chart("a", "extra", true) + "," +
+                Chart("b", "chaos", true) + "," + Chart("c", "hard", false) + "," +
+                Chart("d", "hard", true).Replace("\"bestLamp\":0", "\"bestLamp\":1") +
+                "],\"favoriteMusicIds\":[],\"ownedCharacterIds\":[]," +
+                "\"songAccess\":[],\"inventory\":[{\"itemId\":" +
+                "\"currency.memory_fragment\",\"quantity\":1}]," +
+                "\"settlements\":[],\"readStoryIds\":[]}");
+            LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
+
+            Assert.AreEqual(6, store.MemoryFragmentCount,
+                "a: Easy and Normal, b: all four, c: not cleared, d: Easy lamp only.");
+            Assert.IsTrue(store.HasMemoryFragment("a", "easy"));
+            Assert.IsFalse(store.HasMemoryFragment("a", "extra"));
+            store.RecordAndSaveResult(Result("normal", 800000d, RankGrade.A),
+                null, MemoryCatalog);
+            LocalPlayerDataStore reloaded = LocalPlayerDataStore.Load(path);
+            Assert.AreEqual(8, reloaded.MemoryFragmentCount);
+            StringAssert.Contains("\"version\": 10", File.ReadAllText(path));
+        }
+
+        private static string Chart(string musicId, string difficultyId, bool cleared) =>
+            "{\"musicId\":\"" + musicId + "\",\"difficultyId\":\"" + difficultyId +
+            "\",\"bestScore\":1,\"rank\":1,\"cleared\":" +
+            (cleared ? "true" : "false") +
+            ",\"bestLamp\":0,\"playCount\":1,\"maxCombo\":1,\"failCount\":0}";
+
+        [TestCase("{\"musicId\":\"a\"}")]
+        [TestCase("{\"musicId\":\"a\",\"difficultyIds\":[\"extra\"]}")]
+        [TestCase("{\"musicId\":\"a\",\"difficultyIds\":[\"easy\",\"easy\"]}")]
+        [TestCase("{\"musicId\":\"\",\"difficultyIds\":[\"easy\"]}")]
+        [TestCase(null)]
+        public void VersionTenRejectsDamagedFragmentRecords(string record)
+        {
+            File.WriteAllText(path, "{\"version\":10,\"charts\":[]," +
+                "\"favoriteMusicIds\":[],\"ownedCharacterIds\":[]," +
+                "\"songAccess\":[],\"inventory\":[],\"settlements\":[]," +
+                "\"readStoryIds\":[]" + (record == null ? string.Empty
+                    : ",\"memoryFragments\":[" + record + "]") + "}");
+            Assert.Throws<InvalidDataException>(() => LocalPlayerDataStore.Load(path));
         }
 
         [TestCase("DefaultGameRuleConfig")]
@@ -420,7 +495,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsTrue(store.TryGetProgress("song", "hard", out var progress));
             Assert.AreEqual(960000, progress.BestScore);
             Assert.AreEqual(ClearLamp.Hard, progress.BestLamp);
-            Assert.AreEqual(1, store.MemoryFragmentCount);
+            Assert.AreEqual(3, store.MemoryFragmentCount);
 
             var am = LampResult(HealthGaugeType.Easy, 750000, 5, 0, 5, 0);
             Assert.IsFalse(store.RecordAndSaveResult(am, null, MemoryCatalog));
@@ -441,7 +516,8 @@ namespace REmind.Gameplay.Tests
             Assert.AreEqual(ClearLamp.PM, progress.BestLamp);
             Assert.IsTrue(store.TryGetProgress("other", "hard", out progress));
             Assert.AreEqual(ClearLamp.Easy, progress.BestLamp);
-            Assert.AreEqual(3, store.MemoryFragmentCount);
+            Assert.AreEqual(3, store.MemoryFragmentCount,
+                "The Easy lamp clear of the other song earns no fragment.");
         }
 
         [TestCase(HealthGaugeType.Easy, ClearLamp.Easy)]
@@ -461,7 +537,7 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
-        public void VersionSixClearKeepsItsRewardAndWaitsForAnObservedLamp()
+        public void VersionSixClearRebuildsFragmentsAndWaitsForAnObservedLamp()
         {
             File.WriteAllText(path, "{\"version\":6,\"charts\":[{\"musicId\":\"song\"," +
                 "\"difficultyId\":\"hard\",\"bestScore\":1000000,\"rank\":4,\"cleared\":true," +
@@ -477,7 +553,7 @@ namespace REmind.Gameplay.Tests
             Assert.IsTrue(store.TryGetProgress("song", "hard", out progress));
             Assert.AreEqual(1000000, progress.BestScore);
             Assert.AreEqual(ClearLamp.Normal, progress.BestLamp);
-            Assert.AreEqual(0, store.MemoryFragmentCount);
+            Assert.AreEqual(3, store.MemoryFragmentCount);
         }
 
         [TestCase("")]
@@ -520,7 +596,7 @@ namespace REmind.Gameplay.Tests
         }
 
         [Test]
-        public void VersionEightLoadsWithNoFailuresAndSavesAsNine()
+        public void VersionEightLoadsWithNoFailuresAndSavesAsTen()
         {
             File.WriteAllText(path, "{\"version\":8,\"charts\":[{\"bestLamp\":0," +
                 "\"musicId\":\"song\",\"difficultyId\":\"hard\",\"playCount\":3}]," +
@@ -529,7 +605,7 @@ namespace REmind.Gameplay.Tests
             LocalPlayerDataStore store = LocalPlayerDataStore.Load(path);
             Assert.AreEqual(0, store.GetFailCount("song", "hard"));
             store.Save();
-            StringAssert.Contains("\"version\": 9", File.ReadAllText(path));
+            StringAssert.Contains("\"version\": 10", File.ReadAllText(path));
             Assert.AreEqual(0, LocalPlayerDataStore.Load(path)
                 .GetFailCount("song", "hard"));
         }
