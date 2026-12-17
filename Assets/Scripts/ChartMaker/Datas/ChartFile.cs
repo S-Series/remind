@@ -20,4 +20,15 @@ public sealed class ChartFile
     public string GimmickId { get; internal set; }
     public string EffectRevision { get; internal set; }
     public ChartHolder[] chartDatas = Array.Empty<ChartHolder>();
+    /// <summary>Unscored notes by group, stored apart from the chart rows.</summary>
+    public ChartFileExtraGroup[] ExtraGroups = Array.Empty<ChartFileExtraGroup>();
+}
+
+/// <summary>One named group of extra notes. Its rows hold notes only.</summary>
+[Serializable]
+public sealed class ChartFileExtraGroup
+{
+    public string Name;
+    public bool StartsHidden;
+    public ChartHolder[] chartDatas = Array.Empty<ChartHolder>();
 }

@@ -205,7 +205,7 @@ public sealed class ChartNoteSelectionController : MonoBehaviour
             Collider2D hit = hits[i];
             ChartNoteSelectable selectable = hit.GetComponentInParent<ChartNoteSelectable>();
 
-            if (!selectable ||
+            if (!selectable || selectable.IsLocked ||
                 !selectable.transform.IsChildOf(noteField) ||
                 GetSelectionRank(selectable.NoteType) < 0)
             {

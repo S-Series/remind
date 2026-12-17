@@ -109,12 +109,17 @@ public sealed class ChartToFile : MonoBehaviour
                 "ChartToFile requires ChartCore to save timing metadata.");
         }
 
-        return ChartFileCodec.Serialize(
-            ChartManager.ChartHolders,
-            chartCore.Bpm,
-            chartCore.StartCorrectionMs,
-            ChartEffectDocumentState.Capture(),
-            jacketFile);
+        return Serialize(ChartManager.ChartHolders, ChartEffectDocumentState.Capture());
+    }
+
+    // The editor keeps every group's notes in the chart's rows; the file keeps them apart.
+    private string Serialize(IReadOnlyList<ChartHolder> holders,
+        ChartEffectDocumentState.Metadata metadata)
+    {
+        ChartExtraGroupState.Split(holders, out ChartHolder[] chartRows,
+            out ChartFileExtraGroup[] groups);
+        return ChartFileCodec.Serialize(chartRows, chartCore.Bpm,
+            chartCore.StartCorrectionMs, metadata, jacketFile, groups);
     }
 
     /// <summary>현재 채보를 지정한 경로에 UTF-8(BOM 없음)로 저장합니다.</summary>
@@ -174,8 +179,7 @@ public sealed class ChartToFile : MonoBehaviour
             {
                 try
                 {
-                    ChartFileCodec.Parse(ChartFileCodec.Serialize(candidate,
-                        chartCore.Bpm, chartCore.StartCorrectionMs, metadata, jacketFile));
+                    ChartFileCodec.Parse(Serialize(candidate, metadata));
                     return null;
                 }
                 catch (Exception exception) { return exception.Message; }
@@ -186,9 +190,8 @@ public sealed class ChartToFile : MonoBehaviour
             changedPositions.Count > 0
                 ? ChartEditHistory.BeginChange(changedPositions.ToArray())
                 : default;
-        string chartText = ChartFileCodec.Serialize(
-            sanitizePlan != null ? sanitizePlan.Holders : ChartManager.ChartHolders,
-            chartCore.Bpm, chartCore.StartCorrectionMs, metadata, jacketFile);
+        string chartText = Serialize(
+            sanitizePlan != null ? sanitizePlan.Holders : ChartManager.ChartHolders, metadata);
         ChartEffectFileStore.Save(fullPath, chartText);
         ChartEffectDocumentState.Restore(metadata);
         ApplySaveChanges(

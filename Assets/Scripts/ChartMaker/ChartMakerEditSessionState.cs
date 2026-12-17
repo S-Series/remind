@@ -7,6 +7,8 @@ internal sealed class ChartMakerEditSessionState
 {
     private readonly ChartHolder[] holders;
     private readonly ChartEffectDocumentState.Metadata metadata;
+    private readonly ChartExtraGroupState.Group[] extraGroups;
+    private readonly string activeExtraGroup;
     private readonly ChartEditHistory.HistorySnapshot history;
     private readonly ChartToFile.PersistenceState persistence;
     private readonly ChartNoteSelectionController.SelectedNote[] selection;
@@ -31,6 +33,8 @@ internal sealed class ChartMakerEditSessionState
         Scene scene = core.gameObject.scene;
         holders = ChartManager.ChartHolders.Select(holder => holder.CloneData()).ToArray();
         metadata = ChartEffectDocumentState.Capture();
+        extraGroups = ChartExtraGroupState.Groups.ToArray();
+        activeExtraGroup = ChartExtraGroupState.ActiveGroup;
         history = ChartEditHistory.Capture();
         persistence = Find<ChartToFile>(scene).CapturePersistence();
         selection = Find<ChartNoteSelectionController>(scene).CaptureSelection();
@@ -60,6 +64,7 @@ internal sealed class ChartMakerEditSessionState
         core.SetTestMs(testMs);
         ChartManager.ReplaceChartData(holders);
         ChartEffectDocumentState.Restore(metadata);
+        ChartExtraGroupState.Restore(extraGroups, activeExtraGroup);
         core.RestoreTransferredAudio(Music, audioPath, volume, false);
         Find<ChartToFile>(scene).RestorePersistence(persistence);
         Find<ChartPlacementController>(scene).RebuildChartViews();

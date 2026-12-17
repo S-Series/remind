@@ -17,7 +17,14 @@ public sealed class ChartNoteSelectable : MonoBehaviour
     private static readonly int EdgeColor = Shader.PropertyToID("_EdgeColor");
     private GameObject[] linkedNoteObjects;
 
+    // How much of a locked note's own colour stays.
+    private const float LockedAlpha = 0.3f;
+    private const float LockedBrightness = 0.35f;
+    private readonly List<MeshSelection> lockedMeshes = new List<MeshSelection>();
+
     public bool IsSelected { get; private set; }
+    /// <summary>Shown faded and left out of selection: a note outside the group being edited.</summary>
+    public bool IsLocked { get; private set; }
     public NoteType NoteType { get; private set; }
     internal GameObject[] LinkedNoteObjects => linkedNoteObjects;
 
@@ -38,11 +45,11 @@ public sealed class ChartNoteSelectable : MonoBehaviour
     /// <summary>원래 색상을 보존하면서 선택 강조 표시를 전환합니다.</summary>
     internal void SetSelected(bool selected)
     {
-        if (IsSelected == selected) return;
         if (spriteRenderers == null || normalColors == null)
         {
             CacheRendererColors();
         }
+        if (IsSelected == selected || (selected && IsLocked)) return;
 
         IsSelected = selected;
 
@@ -61,6 +68,58 @@ public sealed class ChartNoteSelectable : MonoBehaviour
             spriteRenderer.color = color;
         }
         SetMeshSelected(selected);
+    }
+
+    internal void SetLocked(bool locked)
+    {
+        if (IsLocked == locked) return;
+        SetSelected(false);
+        IsLocked = locked;
+
+        for (int i = 0; i < spriteRenderers.Length; i++)
+        {
+            if (!spriteRenderers[i]) continue;
+            Color color = normalColors[i];
+            if (locked) color.a *= LockedAlpha;
+            spriteRenderers[i].color = color;
+        }
+
+        if (!locked)
+        {
+            foreach (MeshSelection mesh in lockedMeshes)
+                if (mesh.Renderer)
+                    mesh.Renderer.SetPropertyBlock(mesh.Original.isEmpty ? null : mesh.Original,
+                        mesh.MaterialIndex);
+            lockedMeshes.Clear();
+            return;
+        }
+
+        foreach (MeshRenderer renderer in meshRenderers)
+        {
+            if (!renderer) continue;
+            Material[] materials = renderer.sharedMaterials;
+            for (int index = 0; index < materials.Length; index++)
+            {
+                Material material = materials[index];
+                if (!material || !material.HasProperty(TopColor)) continue;
+                var original = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(original, index);
+                var faded = new MaterialPropertyBlock();
+                if (original.isEmpty) renderer.GetPropertyBlock(faded);
+                else renderer.GetPropertyBlock(faded, index);
+                Darken(faded, material, TopColor);
+                if (material.HasProperty(EdgeColor)) Darken(faded, material, EdgeColor);
+                renderer.SetPropertyBlock(faded, index);
+                lockedMeshes.Add(new MeshSelection(renderer, index, original));
+            }
+        }
+    }
+
+    private static void Darken(MaterialPropertyBlock block, Material material, int property)
+    {
+        Color color = block.HasProperty(property) ? block.GetColor(property) : material.GetColor(property);
+        block.SetColor(property, new Color(color.r * LockedBrightness,
+            color.g * LockedBrightness, color.b * LockedBrightness, color.a * LockedAlpha));
     }
 
     private void SetMeshSelected(bool selected)

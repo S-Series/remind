@@ -184,9 +184,12 @@ public sealed class FileToChart : MonoBehaviour
 
     private ChartFile ApplyLoadedChart(ChartFile chartFile)
     {
+        // The groups' notes join the chart's rows; a file whose groups overlap is refused here.
+        ChartHolder[] rows = ChartExtraGroupState.Merge(chartFile);
         ApplyTimingMetadata(chartFile);
-        ChartManager.ReplaceChartData(chartFile.chartDatas);
+        ChartManager.ReplaceChartData(rows);
         ChartEffectDocumentState.Apply(chartFile);
+        ChartExtraGroupState.Apply(chartFile);
         chartToFile?.SetDocumentJacketFile(chartFile.JacketFile);
 
         if (placementController)

@@ -9,7 +9,7 @@ using UnityEditor;
 #endif
 
 [DisallowMultipleComponent]
-public sealed class ChartMakerTopMenuController : MonoBehaviour
+public sealed partial class ChartMakerTopMenuController : MonoBehaviour
 {
     private const string RuntimeThemeResourceName = "ChartMakerRuntimeTheme";
 
@@ -283,6 +283,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
         AddCenterToolButton("Knob Segment: Cos", () => placementController?.SelectKnobCos());
         AddCenterToolButton("Place Knob Start", () => placementController?.SelectKnobStart());
         AddCenterToolButton("Place Knob Middle", () => placementController?.SelectKnobMid());
+        BindNoteGroupMenu();
         noteEditPopup?.Initialize(
             RootVisualElement,
             selectionController,
@@ -363,6 +364,7 @@ public sealed class ChartMakerTopMenuController : MonoBehaviour
             chartCore.AudioLoadFailed -= HandleAudioLoadFailed;
         }
 
+        ChartExtraGroupState.Changed -= QueueNoteGroupMenuRebuild;
         isMenuBound = false;
     }
 

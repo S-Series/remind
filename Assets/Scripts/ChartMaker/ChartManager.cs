@@ -129,6 +129,7 @@ public static partial class ChartManager
 
         ChartHolderList.Clear();
         ChartEffectDocumentState.Reset();
+        ChartExtraGroupState.Reset();
         NotifyChartChanged();
     }
 
@@ -138,6 +139,9 @@ public static partial class ChartManager
         for (int i = 0; i < ChartHolderList.Count; i++)
         {
             ChartHolder holder = ChartHolderList[i];
+
+            // A note outside the group being edited cannot be touched.
+            if (holder.IsOutsideActiveLayer(noteObject)) return false;
 
             if (!holder.DeleteNote(noteObject))
             {
@@ -166,6 +170,7 @@ public static partial class ChartManager
 
             if (holder.ContainsNoteObject(noteObject))
             {
+                if (holder.IsOutsideActiveLayer(noteObject)) break;
                 absolutePosition = holder.AbsoluteChartPosition;
                 return true;
             }
@@ -197,6 +202,7 @@ public static partial class ChartManager
                 continue;
             }
 
+            if (candidate.IsOutsideActiveLayer(noteObject)) break;
             holder = candidate.IsSecondKnobObject(noteObject) ? candidate.secondKnobPoint : candidate;
             return true;
         }

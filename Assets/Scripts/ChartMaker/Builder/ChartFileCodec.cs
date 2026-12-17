@@ -39,7 +39,8 @@ public static partial class ChartFileCodec
         double baseBpm,
         double musicStartCorrectionMs,
         ChartEffectDocumentState.Metadata? effectMetadata = null,
-        string jacketFile = null)
+        string jacketFile = null,
+        IReadOnlyList<ChartFileExtraGroup> extraGroups = null)
     {
         // 기존 Native codec의 검증/정규화 규칙을 단일 기준으로 재사용한 뒤
         // 검증된 편집 데이터를 JSON DTO로 변환합니다.
@@ -63,6 +64,8 @@ public static partial class ChartFileCodec
         normalized.JacketFile = jacketFile;
         normalized.GimmickId = metadata.GimmickId;
         normalized.EffectRevision = metadata.Revision;
+        if (extraGroups != null)
+            normalized.ExtraGroups = new List<ChartFileExtraGroup>(extraGroups).ToArray();
         Dictionary<int, ChartHolder> sources = new Dictionary<int, ChartHolder>();
         foreach (ChartHolder source in holders)
         {
@@ -497,6 +500,8 @@ public static partial class ChartFileCodec
             root.Add(WriteCenterNotes(holders));
             root.Add(WriteCameraRanges(holders));
         }
+        if (chartFile.ExtraGroups != null && chartFile.ExtraGroups.Length > 0)
+            root.Add(WriteExtraNotes(chartFile.ExtraGroups, chartFile.BaseBpm));
         XElement entries = ChartEffectJsonCodec.Member(root, "eventDictionary");
         ChartEffectJsonCodec.RequireType(entries, "array");
         Dictionary<string, ChartHolder> effects = new Dictionary<string, ChartHolder>(StringComparer.Ordinal);
@@ -648,6 +653,7 @@ public static partial class ChartFileCodec
         parsed.JacketFile = document.jacketFile;
         parsed.GimmickId = document.gimmickId;
         parsed.EffectRevision = document.revision;
+        parsed.ExtraGroups = ReadExtraNotes(text, document.baseBpm);
         ApplyEffectDefinitions(parsed.chartDatas, document.eventDictionary,
             ReadInlineParameters(text, document.eventDictionary));
         ChartEffectJsonCodec.ValidateKnownParameters(parsed.chartDatas,
@@ -661,7 +667,8 @@ public static partial class ChartFileCodec
         XElement root = ChartEffectJsonCodec.ReadObject(text);
         List<string> allowed = new List<string> { "format", "formatVersion", "musicId",
             "difficultyId", "level", "author", "extraName", "jacketFile", "gimmickId", "baseBpm",
-            "musicStartCorrectionMs", "revision", "notes", "eventDictionary" };
+            "musicStartCorrectionMs", "revision", "notes", "eventDictionary",
+            ExtraNotesField };
         if (ChartEffectJsonCodec.Member(root, "formatVersion").Value is "2" or "3")
             allowed.Add("centerNotes");
         if (ChartEffectJsonCodec.Member(root, "formatVersion").Value == "3") allowed.Add("cameraRanges");

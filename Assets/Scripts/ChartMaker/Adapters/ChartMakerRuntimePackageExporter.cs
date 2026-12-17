@@ -38,6 +38,12 @@ public static class ChartMakerRuntimePackageExporter
                 beatsPerMeasure);
         if (!built.Succeeded)
             throw new FormatException(FirstError(built.Issues));
+        var extraIssues = new List<CompileIssue>();
+        ChartHolderDocumentAdapter.AddExtraGroups(built.Document, chart.ExtraGroups,
+            beatsPerMeasure, extraIssues);
+        foreach (CompileIssue issue in extraIssues)
+            if (issue.Severity == CompileIssueSeverity.Error)
+                throw new FormatException(FirstError(extraIssues));
         ChartCompileResult compiled = ChartCompiler.Compile(built.Document,
             1d / ChartHolder.PositionUnitsPerWorldUnit);
         if (!compiled.Succeeded)

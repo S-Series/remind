@@ -373,6 +373,8 @@ public partial class ChartHolder
         }
 
         noteTypes[index] = noteType;
+        // A new or moved note joins the group being edited.
+        noteLayers[index] = ChartExtraGroupState.ActiveGroup;
         isPoweredNotes[index] = isScratchLine &&
             storedScratchMotion.MotionType != ScratchMotionType.None;
 
@@ -429,6 +431,7 @@ public partial class ChartHolder
         }
 
         airNoteValues[index] = value;
+        airLayers[index] = ChartExtraGroupState.ActiveGroup;
         airNoteObjectGroups[index] = noteObjects;
         // CreateNoteObjects returns CM, hand CM, then the In-Game view.
         if (noteObjects.Length > 2) AirNoteHeight.Apply(noteObjects[2], value);
@@ -1269,6 +1272,8 @@ public partial class ChartHolder
         Resize(ref scratchMotions, ScratchLineCount);
         Resize(ref scratchPointTypes, ScratchLineCount);
         Resize(ref airNoteValues, AirNoteCount);
+        Resize(ref noteLayers, TotalLineCount);
+        Resize(ref airLayers, AirNoteCount);
         Resize(ref tapNoteObjectGroups, MainLineCount);
         Resize(ref scratchNoteObjectGroups, ScratchLineCount);
         Resize(ref airNoteObjectGroups, AirNoteCount);
@@ -1343,6 +1348,8 @@ public partial class ChartHolder
         Array.Copy(noteTypes, clone.noteTypes, TotalLineCount);
         Array.Copy(isPoweredNotes, clone.isPoweredNotes, TotalLineCount);
         Array.Copy(airNoteValues, clone.airNoteValues, AirNoteCount);
+        Array.Copy(noteLayers, clone.noteLayers, TotalLineCount);
+        Array.Copy(airLayers, clone.airLayers, AirNoteCount);
 
         for (int i = 0; i < ScratchLineCount; i++)
         {

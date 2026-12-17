@@ -168,6 +168,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     private void OnEnable()
     {
         ChartManager.ChartChanged += HandleCenterChartChanged;
+        ChartExtraGroupState.Changed += HandleNoteGroupChanged;
         SetInputRouterSubscription(true);
         SetActionSubscriptions(true);
         GuideGenerate.ReferenceYChanged += HandleScrollReferenceYChanged;
@@ -178,6 +179,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
     private void OnDisable()
     {
         ChartManager.ChartChanged -= HandleCenterChartChanged;
+        ChartExtraGroupState.Changed -= HandleNoteGroupChanged;
         ClearKnobPaths();
         CancelNoteDrag();
         CancelGroupDrag();
@@ -826,6 +828,9 @@ public sealed partial class ChartPlacementController : MonoBehaviour
             out Vector3 notePosition,
             out int line,
             out NoteHandleType handleType);
+        // An extra note group holds lane and Air notes only.
+        if (ChartExtraGroupState.ActiveGroup != null &&
+            (currentNoteType.IsCenter() || currentNoteType.IsChartEvent())) return;
         ChartHolder holder = ChartManager.GetOrCreateHolder(notePosition.y);
         notePosition.y = holder.WorldY;
         if (currentNoteType.IsCenter())
@@ -943,6 +948,10 @@ public sealed partial class ChartPlacementController : MonoBehaviour
             return;
         }
 
+        // A point that continues a long note of another group joins that group.
+        if (placementNoteType.IsLong() &&
+            ChartExtraGroupState.AlignLongNotes(ChartManager.ChartHolders))
+            RefreshLayerLocks();
         ChartManager.NotifyChartChanged();
         ChartEditHistory.CommitChange(editTransaction);
     }
@@ -2045,6 +2054,7 @@ public sealed partial class ChartPlacementController : MonoBehaviour
         ChartManager.RefreshLongNoteLengths(-1);
         ChartManager.RefreshLongNoteLengths(-2);
         RefreshKnobPaths();
+        RefreshLayerLocks();
         ChartManager.NotifyChartChanged();
     }
 
