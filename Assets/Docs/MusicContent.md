@@ -76,12 +76,20 @@ Assets/Data/Music/i/
   비어 있으면 "해금 조건이 아직 공개되지 않았습니다."를 표시한다. 안내문 자체가 조건을 판정하지는 않는다.
   `Invisible`은 해금 난이도가 없으면 모든 곡 목록과 분류에서 제외한다.
   히든곡은 난이도 하나 이상을 해금하면 곡 정보가 공개되지만, 일반 플레이에는 선택한 난이도의 해금이 필요하다.
-- 납치(곡 이어 넘어가기, 2026-12-16): 라이브러리의 `takeovers`에 `SongTakeoverDefinition`(추상)을 등록한다.
-  원본 곡이 끝까지 재생된 순간 조건이 맞으면 결과 화면 없이 같은 난이도의 대상 곡으로 Game 씬 안에서 바로 넘어간다.
-  현재 `designant/Takeover.asset`(`GaugeSongTakeoverDefinition`)은 lament_rain을 Normal 게이지 70% 이상으로 끝내면 designant로 넘어간다.
+- 곡 스크립트(2026-12-17): 곡마다 전용 규칙·발동 조건·연출을 코드로 쓴다. 곡 폴더(채보 옆)에 `SongScript`를 상속한 순수 C# 클래스를 두고
+  `[SongScript("곡 ID")]`로 곡과 잇는다(예: `lament_rain/LamentRain.cs`, `designant/Designant.cs`). 기반 클래스는 `Assets/Scripts/Gameplay/SongScript.cs`.
+  `Assets/Data/Music/REmind.Gameplay.asmref` 때문에 이 폴더의 `.cs`는 Game 어셈블리에 들어가고 ChartMaker 빌드에는 들어가지 않는다.
+  스크립트 객체는 시작(재시작 포함)마다 새로 만들므로 그 판의 상태를 필드에 적어도 된다. 수치는 코드에 쓰고, 프리팹은 SongData의 `Presentation Prefab` 칸으로 받는다.
+  쓸 수 있는 것: `OnSongStarted`, `OnJudgement`, `OnSongEnded`, `CreateRuleSession`(곡 전용 규칙. 캐릭터 규칙 뒤에 적용돼 겹치면 곡이 이긴다),
+  `ReplacesCharacterRule`(true면 캐릭터 능력 없이 기본 게이지로 시작), `NextMusicId`·`ShouldContinueIntoNext`·`NextFadeOutSeconds`(다음 곡으로 넘어가기).
+  난이도는 `SongPlay.DifficultyId`로 받는다. 스크립트 안에서 난 예외는 로그만 남기고 플레이는 계속된다.
+- 납치(곡 이어 넘어가기): 원본 곡 스크립트의 `NextMusicId`가 대상 곡이다. 채보의 `Song takeover point`(없으면 곡이 끝까지 재생된 순간)에
+  `ShouldContinueIntoNext`가 true면 결과 화면 없이 같은 난이도의 대상 곡으로 Game 씬 안에서 바로 넘어간다.
+  현재 `LamentRain.cs`는 Normal 게이지 70% 이상이면 designant로 넘어간다.
   대상 곡의 그 난이도가 이미 해금돼 있으면 넘어가지 않는다. 오토 플레이와 연속 도전에서는 넘어가지 않는다.
-  넘어간 곡은 일시정지와 빠른 재시작이 막히고, 게이지는 원본 곡이 끝난 값을 이어받는다(`targetGaugeRule`을 넣으면 그 규칙으로 바뀐다).
-  `anomalyPrefab`에 넣은 프리팹(그 곡 전용 배경·VFX, Anomaly 연출)은 원본 곡 시작 때 숨긴 채 만들어 두고 넘어가는 순간 켠다. 현재는 비어 있다.
+  넘어간 곡은 일시정지와 빠른 재시작이 막히고, 게이지는 원본 곡이 끝난 값을 이어받는다.
+  대상 곡 SongData의 `Presentation Prefab`(그 곡 전용 배경·VFX, Anomaly 연출)은 원본 곡 시작 때 숨긴 채 만들어 두고, 대상 곡 스크립트가 켠다.
+  `Designant.cs`는 다른 곡에서 넘어왔을 때만 켠다. 현재 designant의 칸은 비어 있다.
   대상 곡을 끝까지 재생하면 클리어 여부와 관계없이 그 난이도 이하를 해금한다. 중간에 끝나면 해금하지 않는다.
   이 방식이 들어오면서 designant의 Special Hard 도전(`Config.asset`)은 라이브러리 `entries`에서 뺐다. 에셋 파일은 남아 있다.
 - 도전 성공 시 대상 곡의 해당 난이도 이하를 누적 해금한다. 순서는 `Easy → Normal → Hard → Chaos → Extra`다.

@@ -320,8 +320,9 @@ Game Main Camera의 1280×720 대표 경로 렌더에서 금색 Ribbon 표시를
 - 해금 도전 선택은 Game 전용 `MusicUnlockLibrary`가 맡는다. Bootstrap의
   `AppRoot.musicUnlockLibrary`는 `Assets/Data/Music Unlock/MusicUnlockLibrary.asset`을
   참조하고, 라이브러리의 `entries`에는 곡별 `Config.asset`을 명시적으로 등록한다.
-  2026-12-16부터 designant는 `takeovers`의 납치 정의(`SongTakeoverDefinition`)로 열리고
-  `entries`는 비어 있다(자세한 규칙은 `MusicContent.md`). 실제 선택 곡·난이도와
+  2026-12-17부터 designant는 곡 스크립트(`SongScript`, lament_rain의 `NextMusicId`)로 열리고
+  `entries`는 비어 있다(자세한 규칙은 `MusicContent.md`). 곡 스크립트가 다음 곡으로 지목한 곡의
+  잠긴 난이도 직접 시작은 `AppRoot`가 막는다. 실제 선택 곡·난이도와
   대상 곡의 선택 난이도 해금 여부로 후보를 정하며, 둘 이상 맞으면 기존 시작 오류
   안내로 차단한다. 등록 순서는 우선순위가 아니다. null·중복 Config·잘못된 규칙과
   등록된 대상의 잠긴 난이도 직접 시작도 차단한다. 미연결/빈 라이브러리와 조건

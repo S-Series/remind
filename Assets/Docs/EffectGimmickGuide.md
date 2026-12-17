@@ -103,7 +103,7 @@ envelope를 사용한다. 프레임이 늦어져도 그 프레임의 실제 경�
 
 채보에서 "여기서 다른 곡으로 넘어갈 수 있다"는 지점만 표시한다. 파라미터와 명령이 없다.
 어느 곡으로 넘어가는지, 지금 넘어가도 되는지(게이지 조건, 해금 여부, 오토플레이 여부)는
-채보가 아니라 앱이 정한다. Game은 납치 정의(`SongTakeoverDefinition`)로 판단하고,
+채보가 아니라 앱이 정한다. Game은 그 곡의 곡 스크립트(`SongScript.NextMusicId`, `ShouldContinueIntoNext`)로 판단하고,
 조건이 맞으면 그 시각에 전환을 요청한다. 조건이 맞지 않거나 전환 capability가 없으면
 (ChartMaker Preview) 아무 일도 하지 않고 곡이 그대로 이어진다.
 
