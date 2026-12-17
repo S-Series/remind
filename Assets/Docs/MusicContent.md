@@ -81,11 +81,27 @@ Assets/Data/Music/i/
   `Assets/Data/Music/REmind.Gameplay.asmref` 때문에 이 폴더의 `.cs`는 Game 어셈블리에 들어가고 ChartMaker 빌드에는 들어가지 않는다.
   스크립트 객체는 시작(재시작 포함)마다 새로 만들므로 그 판의 상태를 필드에 적어도 된다. 수치는 코드에 쓰고, 프리팹은 SongData의 `Presentation Prefab` 칸으로 받는다.
   쓸 수 있는 것: `OnSongStarted`, `OnJudgement`, `OnSongEnded`, `OnChartEvent`(채보의 `Song script event` Event Note가 이름과 함께 부름), `CreateRuleSession`(곡 전용 규칙. 캐릭터 규칙 뒤에 적용돼 겹치면 곡이 이긴다),
-  `ReplacesCharacterRule`(true면 캐릭터 능력 없이 기본 게이지로 시작), `NextMusicId`·`ShouldContinueIntoNext`·`NextFadeOutSeconds`(다음 곡으로 넘어가기).
+  `ReplacesCharacterRule`(true면 캐릭터 능력 없이 기본 게이지로 시작), `NextMusicId`·`NextFadeOutSeconds`(다음 곡으로 넘어가기. 아래 납치 항목).
   난이도는 `SongPlay.DifficultyId`로 받는다. 스크립트 안에서 난 예외는 로그만 남기고 플레이는 계속된다.
-- 납치(곡 이어 넘어가기): 원본 곡 스크립트의 `NextMusicId`가 대상 곡이다. 채보의 `Song takeover point`(없으면 곡이 끝까지 재생된 순간)에
-  `ShouldContinueIntoNext`가 true면 결과 화면 없이 같은 난이도의 대상 곡으로 Game 씬 안에서 바로 넘어간다.
-  현재 `LamentRain.cs`는 Normal 게이지 70% 이상이면 designant로 넘어간다.
+- 판별과 진행(2026-12-17): 조건을 판별하는 `Check(play, key)`와 실제로 하는 일인 `Go(play, key)`를 나눈다.
+  언제 부를지는 채보의 Event Note `Song script check`·`Song script go`가 정한다([EffectGimmickGuide.md](EffectGimmickGuide.md)).
+  `Go`는 같은 키의 마지막 `Check`가 true였을 때만 불린다.
+- 추가 노트 그룹(2026-12-17): 채보의 `extraNotes`([ChartFormat.md](ChartFormat.md) 18.4절)를 곡 스크립트가 다룬다.
+  `play.Notes("red")`로 그룹의 전체·성공(`Hit`)·놓침(`Missed`) 노트 수를 읽고, `play.ShowNotes("anomaly")`·`play.HideNotes(...)`로 켜고 끈다.
+  추가 노트는 점수·콤보·판정 수·결과창 집계에 들지 않고 게이지에만 반영된다. 이미 시작 시각이 지난 노트는 켜도 나오지 않는다.
+  추가 노트의 판정은 `OnJudgement`로 오지 않는다.
+  그룹의 색은 SongData의 `Extra Note Looks`에 그룹 이름과 색으로 적는다(예: `red` → 빨강). 적지 않은 그룹은 일반 노트와 같은 모양이다.
+  색은 노트의 각 색(윗면·옆면·테두리·롱노트 몸통)의 밝기와 투명도는 그대로 두고 색조만 바꾼다(`NoteTint`).
+- 납치(곡 이어 넘어가기, 2026-12-17 판별·진행 구조로 바뀜): 원본 곡 스크립트의 `NextMusicId`가 대상 곡이다.
+  스크립트가 `play.GoToSong(대상 곡 ID)`를 부르면 결과 화면 없이 같은 난이도의 대상 곡으로 Game 씬 안에서 바로 넘어간다.
+  `Go` 안에서 부르면 채보의 그 진행 지점(`Song script go`)에서 곧바로 넘어가고, `GoToSong(id, atSongEnd: true)`거나 `Go` 밖에서 부르면 곡이 끝까지 재생된 뒤 넘어간다.
+  현재 `LamentRain.cs`는 키 `to-designant`의 판별 지점에서 Normal 게이지 70% 이상이면 통과다. 통과하면 진행 `to-designant/anomaly`에서 어노말리(자기 SongData의 `Presentation Prefab`)를 켜고, 진행 `to-designant`에서 전환 화면 없이 바로 designant로 넘어간다(마스터 2026-12-17). 두 진행 지점 사이가 어노말리 지속시간이다.
+  그래서 Lament Rain 채보에 Event Note 세 개(`Song script check` `to-designant`, `Song script go` `to-designant/anomaly`, `Song script go` `to-designant`)가 있어야 넘어간다. 없으면 넘어가지 않는다.
+  넘어가는 방식은 `GoToSong`의 두 번째 인자다. `SongTransition.Immediate`(기본)는 바로 이어지고, `SongTransition.Screen`은 전환 화면을 거친 뒤 시작한다.
+  전환 화면은 곡 선택에서 곡으로 들어갈 때 쓰는 공용 곡 진입 창(`SongIntroOverlay`)이다. 씬은 바꾸지 않고 `SceneTransitionController.CoverInPlace`로 Game 씬 위를 덮는다. 최소 표시 시간은 그 컨트롤러의 `minimumCoverSeconds`(2초)를 같이 쓰고, 다음 곡은 창의 Out이 끝난 뒤 시작한다. AppRoot 없이 Game 씬만 띄우면 창이 없어 바로 이어진다.
+  Lament Rain의 어노말리 화면은 `Assets/Prefabs/Presentation/AnomalyVolume.prefab`(SongData의 `Presentation Prefab`에 연결됨)이다.
+  진행 이름이 `키/단계` 꼴이면 `키`의 판별 하나가 그 단계들을 모두 연다(`SongScriptGate.CheckKeyOf`). 스크립트의 `Go`에는 이름 전체가 온다.
+  Event Note는 음원이 끝난 뒤에 둬도 된다. 곡은 음원 길이와 채보의 마지막 노트(+1000ms)·추가 노트(+1000ms)·Event Note(+100ms) 중 가장 늦은 시각까지 이어진다(`PlayableChartEnd.RequiredTimeMs`). 음원이 끝난 뒤에는 소리 없이 같은 시계가 계속 흐른다.
   대상 곡의 그 난이도가 이미 해금돼 있으면 넘어가지 않는다. 오토 플레이와 연속 도전에서는 넘어가지 않는다.
   넘어간 곡은 일시정지와 빠른 재시작이 막히고, 게이지는 원본 곡이 끝난 값을 이어받는다.
   대상 곡 SongData의 `Presentation Prefab`(그 곡 전용 배경·VFX, Anomaly 연출)은 원본 곡 시작 때 숨긴 채 만들어 두고, 대상 곡 스크립트가 켠다.
@@ -208,3 +224,12 @@ Assets/Data/Music/i/
 - `.rd`의 곡·난이도·타이밍 정보가 먼저 나오고, 긴 `notes`와
   `eventDictionary` 배열이 마지막에 나온다. 저장 중 실패에 대비한 `.rd.bak`은
   생길 수 있지만 별도 Effect 본문 파일은 만들지 않는다.
+
+## 곡 연출 부품 (Presentation Prefab에 넣는 것)
+
+둘 다 수치는 임시값이고(2026-12-17) Inspector에서 바꾼다. 프리팹은 `Assets/Prefabs/Presentation/`에 있다.
+
+- `SongAnomalyVolume`(`AnomalyVolume.prefab`): 어노말리(지직임). Volume 효과 조합이다(색 번짐, 화면 휨, 노이즈, 채도 낮춤, 세기 깜빡임). 오브젝트가 켜져 있는 동안 동작하므로 곡 스크립트는 `play.Presentation.SetActive(true)`로 켠다. Volume과 프로필은 실행 중에 만들어지고 씬이나 에셋을 바꾸지 않는다.
+- `ScreenShatter`(`ScreenShatter.prefab`): 화면 깨짐과 수복. `Shatter()`로 깨고 `Restore()`로 되돌린다. 깨진 동안 플레이 카메라는 텍스처에 그리고 조각들이 그 텍스처를 보여 주므로 조각 위에서도 플레이가 계속 보인다. 조각 수(`Columns`×`Rows`×2), 맞는 지점, 깨지는 시간·수복 시간, 날아가는 거리, 회전을 Inspector에서 정한다.
+  곡 스크립트에서는 `play.Find<ScreenShatter>()?.Shatter();`처럼 부른다. 시점은 채보의 Event Note(`Song script event`의 `OnChartEvent`, 또는 진행 `Go`)로 정한다.
+  화면 덮기 방식(Screen Space Overlay) UI는 카메라 뒤에 그려지므로 깨지지 않는다.

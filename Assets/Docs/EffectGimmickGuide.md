@@ -99,20 +99,27 @@ envelope를 사용한다. 프레임이 늦어져도 그 프레임의 실제 경�
 예외 시 자기 offset만 제거한다. 이 수학과 합성 수명은 Shared이고, ChartMaker와 Game은
 계산된 X/Y/roll을 각자의 Transform 계층에 적용한다.
 
-### `song.takeover`
-
-채보에서 "여기서 다른 곡으로 넘어갈 수 있다"는 지점만 표시한다. 파라미터와 명령이 없다.
-어느 곡으로 넘어가는지, 지금 넘어가도 되는지(게이지 조건, 해금 여부, 오토플레이 여부)는
-채보가 아니라 앱이 정한다. Game은 그 곡의 곡 스크립트(`SongScript.NextMusicId`, `ShouldContinueIntoNext`)로 판단하고,
-조건이 맞으면 그 시각에 전환을 요청한다. 조건이 맞지 않거나 전환 capability가 없으면
-(ChartMaker Preview) 아무 일도 하지 않고 곡이 그대로 이어진다.
-
 ### `song.event`
 
 채보에서 "곡 스크립트에 알릴 순간"을 이름과 함께 표시한다. 파라미터는 `{"name":"이름"}` 하나(필수, 64자 이하).
 그 순간 무슨 일이 일어나는지는 채보가 아니라 그 곡의 곡 스크립트(`SongScript.OnChartEvent(play, name)`)가 정한다.
 오토 플레이에서도 불린다. 곡 스크립트가 없거나 듣는 쪽이 없으면(ChartMaker Preview) 아무 일도 하지 않는다.
 ChartMaker에서는 Event Note의 종류 `Song script event`로 넣는다.
+
+### `song.check`, `song.go`
+
+곡 스크립트의 조건 판별과 그 뒤의 진행을 채보 위의 시각으로 나눠 표시한다. 둘 다 파라미터는
+`{"name":"키"}` 하나(필수, 64자 이하)이고, 같은 키끼리 짝이 된다. 시각은 코드가 아니라 이 Event Note의 위치가 정한다.
+
+- `song.check`(ChartMaker 종류 `Song script check`): 그 시각에 `SongScript.Check(play, key)`를 불러 답을 기억한다.
+  같은 키를 다시 판별하면 나중 답으로 바뀐다. 판별은 아무것도 바꾸지 않는다.
+- `song.go`(종류 `Song script go`): 그 키의 마지막 판별이 통과였을 때만 `SongScript.Go(play, key)`를 부른다.
+  통과하지 못했거나 판별 지점을 지나지 않았으면 아무 일도 없다.
+- 판별과 진행을 같은 시각에 두면 Effect의 `order`가 작은 쪽이 먼저 실행된다. 판별을 먼저 두어야 한다.
+- 판별 답은 그 판(재시작 포함 한 번의 시작) 안에서만 유지된다. 오토 플레이에서도 불린다.
+- 다른 곡으로 넘어가는 지점도 `song.go`다. 곡 스크립트가 `Go` 안에서 `play.GoToSong(...)`을 부르면 그 시각에 곡이 넘어간다.
+  어느 곡으로 가는지, 지금 가도 되는지는 채보가 아니라 앱이 정한다. 듣는 쪽이 없으면(ChartMaker Preview) 곡이 그대로 이어진다.
+  예전의 `song.takeover`(Song takeover point)는 이 구조로 합쳐져 없어졌다(2026-12-17). 그 종류를 쓰는 채보는 없었다.
 
 ### 개발용 `sample` MusicGimmick
 

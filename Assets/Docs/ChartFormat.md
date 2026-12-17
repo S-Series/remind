@@ -76,6 +76,7 @@ ChartMaker의 기본 저장 형식은 UTF-8 JSON이며 전용 확장자는 `.rd`
 | `revision` | 저장된 편집 문서 식별값 |
 | `notes` | 위치순 행 문자열 배열. 노트가 없어도 배열 자체는 필요 |
 | `eventDictionary` | Effect 정의와 파라미터 배열. Effect가 없으면 빈 배열 |
+| `extraNotes` | 선택. 점수에 들지 않는 추가 노트를 그룹별로 담는다(18.4절). 그룹이 없으면 필드를 쓰지 않는다 |
 
 새 `.rd`에는 `difficultyId`를 기록하지 않는다. 기존 파일의 `difficultyId`는
 이행을 위해 읽을 수 있지만, 곡 폴더에서는 파일명과 다른 값을 거부한다.
@@ -379,6 +380,51 @@ Game과 Maker에는 별도의 이동 커서나 방향 화살표가 없다. `knob
 흰색 경로를 표시하며 코드에서 Tint를 지정하지 않는다. 저장·출력·In-Game Test Play 검사의 범위와
 수동 검수는 [TASKS.md](TASKS.md)에 둔다.
 
+### 18.4 추가 노트 그룹 (`extraNotes`)
+
+원래 채보에는 없고 곡 연출에 따라 더 나오는 노트다. `notes`와 섞지 않고 그룹 이름별로
+따로 담는다. 그래서 원래 채보의 행 형식, 점수, 만점, 판정 수 계산은 바뀌지 않는다.
+
+```json
+"extraNotes": [
+  {
+    "group": "red",
+    "startsHidden": false,
+    "notes": [ "000|2400|--LF----|--------|00000000|-1|-|F|-" ]
+  },
+  { "group": "anomaly", "startsHidden": true, "notes": [] }
+]
+```
+
+- `group`: 문서 안에서 고유한 이름. 글자·숫자·`_`·`-`만 쓰고 32자 이하다.
+- `startsHidden`: `true`면 꺼진 채 시작하고 곡 스크립트가 켤 때까지 플레이에 나오지 않는다.
+- `notes`: 원래 채보와 같은 행 형식이다. Main·Scratch·Air 노트만 담을 수 있고,
+  BPM·Line Speed·Effect·Camera·Marker·중앙 노트(Floor, Knob)가 있으면 읽기와 저장을 거부한다.
+  타이밍은 원래 채보의 BPM을 그대로 따른다.
+- 추가 노트의 시작은 원래 채보나 다른 그룹의 노트 시작과 같은 레인·같은 시각에 놓을 수 없다
+  (`EXTRA_NOTE_LANE_TIME_COLLISION`). 한 번의 입력이 두 노트에 답할 수 없기 때문이다.
+- 노트 ID는 원래 채보와 모든 그룹을 통틀어 고유하다. ChartMaker는 `extra:<그룹>:` 접두사를 붙인다.
+- 형식 버전은 올리지 않는다. 이 필드를 모르는 이전 ChartMaker는 허용하지 않은 최상위 필드로
+  보고 파일을 거부한다.
+
+컴파일 결과에서는 `PlayableChartSnapshot.ExtraNoteGroups`에 그룹별 노트·판정 타깃·구간으로
+들어가며, `Notes`, `JudgementUnitCount`, `JudgementWeightTotal`에는 포함되지 않는다.
+
+Game에서는 원래 노트와 같은 판정 세션에서 시간순으로 같이 판정하되 게이지에만 반영한다.
+그룹을 켜고 끄는 것과 집계는 곡 스크립트가 한다([MusicContent.md](MusicContent.md)).
+
+ChartMaker 편집(2026-12-17): Edit 메뉴 아래쪽의 Note group 항목에서 편집할 그룹을 고른다(`Default`는 원래 채보).
+`New group`에 이름을 적고 `Add Group`으로 만들고, 그룹을 고른 상태에서 `Delete Group`(실행 취소 불가, 그 그룹의 노트도 지움),
+`Hide ... At The Start`(startsHidden)를 쓴다. 새로 찍는 노트는 고른 그룹에 들어간다.
+고른 그룹이 아닌 노트는 흐리게 보이고 선택·이동·삭제가 안 되지만 자리는 차지하므로, 같은 레인·같은 위치에는 다른 그룹 노트를 찍을 수 없다.
+추가 그룹을 고른 동안에는 Tap·Long·Scratch·Air만 찍을 수 있다.
+롱노트의 끝점을 다른 그룹에서 찍으면 그 끝점은 시작점의 그룹으로 들어간다.
+편집기 안에서는 모든 그룹의 노트가 같은 행 데이터(`ChartHolder.noteLayers`·`airLayers`)에 있고,
+저장할 때 `ChartExtraGroupState.Split`이 `notes`와 `extraNotes`로 나눈다. 열 때는 `Merge`가 합친다.
+
+현재 한계: ChartMaker의 Test Play와 Preview는 모든 그룹의 노트를 일반 노트처럼 보여 주고 판정한다
+(숨김 시작 그룹도 나오고 점수에도 들어간다). 그룹별 색은 채보가 아니라 SongData에 적는다([MusicContent.md](MusicContent.md)).
+
 ## 19. Effect 파라미터
 
 Effect의 조정값은 같은 `.rd`의 `eventDictionary[].parameters` 객체에 둔다.
@@ -396,6 +442,8 @@ Effect별 필드, 범위, ChartMaker 작업 순서, 실행·정리·In-Game Test
 구성하고 `RuntimeChartPackageCodec.Export`로 컴파일·직렬화한다.
 
 일반 채보는 `Version: 1`, Knob 경로나 유한 Camera를 포함하면 `Version: 3`을 사용한다.
+추가 노트 그룹이 있으면 `Version: 4`를 쓰고 선택 필드 `ExtraGroups`(`Name`, `StartsHidden`,
+`Notes`)에 담는다. 그룹이 없는 채보의 버전은 그대로다.
 `.rd` 버전과 별개이며 `MusicId`, `DifficultyId`, `ChartOffsetMs`, `Notes`, `Effects`,
 `Parameters`, `KnobPaths` 등 PascalCase 필드를 사용한다. Knob는 `Notes`나 판정 타깃에
 넣지 않는다. Camera는 선택적 `EndPosition/IsLegacyReference`로 범위를 보존한다.
