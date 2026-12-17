@@ -43,7 +43,13 @@ namespace REmind.Gameplay
         // Set while the selected song is being played as a takeover: the
         // song a song script ran on into.
         private string activeTakeoverMusicId;
-        private double takeoverStartHealth;
+        private double? takeoverStartHealth;
+        // A song the Result screen leads into (SongTransition.AfterResult).
+        private string afterResultMusicId;
+        private string afterResultDifficultyId;
+        private string afterResultSourceMusicId;
+        private CharacterAbilityDefinition afterResultAbility;
+        private GameRuleConfig afterResultRule;
         private GameAttemptStartSnapshot activeAttempt;
         private GameResultSnapshot pendingResult;
         private LocalPlayerDataStore playerData;
@@ -545,6 +551,8 @@ namespace REmind.Gameplay
             courseRun = null;
             courseRule = null;
             activeTakeoverMusicId = null;
+            TakeoverSourceMusicId = null;
+            afterResultMusicId = null;
             LastResultLeftSongLocked = false;
             pendingResult = null;
             LastResultIsNewRecord = false;
@@ -605,18 +613,61 @@ namespace REmind.Gameplay
             if (playerData == null || !string.IsNullOrEmpty(playerDataError) ||
                 courseRun != null || IsTakeoverPlay)
                 return false;
-            string found;
-            try { found = SongScripts.NextOf(musicId); }
+            IReadOnlyList<string> candidates;
+            try { candidates = SongScripts.NextSongsOf(musicId); }
             catch (Exception exception)
             {
                 Debug.LogError("Song scripts are invalid: " + exception, this);
                 return false;
             }
-            if (found == null ||
-                playerData.IsSongDifficultyUnlocked(found, difficultyId))
+            foreach (string candidate in candidates)
+                if (!playerData.IsSongDifficultyUnlocked(candidate, difficultyId))
+                {
+                    targetMusicId = candidate;
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>
+        /// True when this song can run on into the wanted song for the
+        /// current player: its script lists that song, and the song is still
+        /// locked on this difficulty.
+        /// </summary>
+        public bool CanTakeOverTo(string musicId, string difficultyId,
+            string wantedMusicId)
+        {
+            if (wantedMusicId == null || playerData == null ||
+                !string.IsNullOrEmpty(playerDataError) ||
+                courseRun != null || IsTakeoverPlay)
                 return false;
-            targetMusicId = found;
-            return true;
+            try
+            {
+                bool listed = false;
+                foreach (string candidate in SongScripts.NextSongsOf(musicId))
+                    listed |= string.Equals(candidate, wantedMusicId, StringComparison.Ordinal);
+                if (!listed) return false;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("Song scripts are invalid: " + exception, this);
+                return false;
+            }
+            return !playerData.IsSongDifficultyUnlocked(wantedMusicId, difficultyId);
+        }
+
+        // Songs played to the end since the game started, oldest first.
+        private readonly List<string> recentSongs = new List<string>();
+        private const int RecentSongLimit = 32;
+
+        /// <summary>Songs played to the end since the game started, oldest first.</summary>
+        public IReadOnlyList<string> RecentSongs => recentSongs;
+
+        private void RememberPlayedSong(GameResultSnapshot result)
+        {
+            if (!result.PlayedToEnd) return;
+            recentSongs.Add(result.MusicId);
+            if (recentSongs.Count > RecentSongLimit) recentSongs.RemoveAt(0);
         }
 
         /// <summary>
@@ -625,12 +676,48 @@ namespace REmind.Gameplay
         /// </summary>
         public void SelectTakeoverSong(string targetMusicId,
             string difficultyId, CharacterAbilityDefinition ability,
-            GameRuleConfig selectedRule, double startHealth)
+            GameRuleConfig selectedRule, double? startHealth)
         {
             // SelectSong drops any takeover, so it is attached afterwards.
             SelectSong(targetMusicId, difficultyId, ability, selectedRule);
             activeTakeoverMusicId = targetMusicId;
             takeoverStartHealth = startHealth;
+        }
+
+        /// <summary>The song the play came from when the Result screen led into this one; else null.</summary>
+        public string TakeoverSourceMusicId { get; private set; }
+
+        /// <summary>True while the Result screen is to lead into another song.</summary>
+        public bool HasSongAfterResult => afterResultMusicId != null;
+
+        /// <summary>
+        /// Books the song that the Result screen of the song just finished
+        /// leads into. Call it after that song's result has been published.
+        /// </summary>
+        public void ReserveSongAfterResult(string sourceMusicId, string targetMusicId,
+            string difficultyId, CharacterAbilityDefinition ability,
+            GameRuleConfig selectedRule)
+        {
+            afterResultSourceMusicId = sourceMusicId;
+            afterResultMusicId = targetMusicId;
+            afterResultDifficultyId = difficultyId;
+            afterResultAbility = ability;
+            afterResultRule = selectedRule;
+        }
+
+        /// <summary>
+        /// Starts the booked song as a takeover with a fresh gauge. False
+        /// when nothing is booked or the Game scene could not be entered.
+        /// </summary>
+        public bool TryStartSongAfterResult()
+        {
+            if (afterResultMusicId == null) return false;
+            string source = afterResultSourceMusicId;
+            // SelectSong clears the booking, so it is read first.
+            SelectTakeoverSong(afterResultMusicId, afterResultDifficultyId,
+                afterResultAbility, afterResultRule, null);
+            TakeoverSourceMusicId = source;
+            return TryTransitionToScene("Game");
         }
 
         /// <summary>
@@ -766,6 +853,7 @@ namespace REmind.Gameplay
                 EndTakeover(takeoverResult, result);
                 return;
             }
+            RememberPlayedSong(result);
             List<string> storiesBefore = OpenStoryIds();
             bool previouslyCleared = playerData.TryGetProgress(result.MusicId,
                 result.DifficultyId, out ChartProgressSnapshot previous) &&

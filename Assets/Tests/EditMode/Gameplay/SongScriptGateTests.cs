@@ -69,6 +69,39 @@ namespace REmind.Gameplay.Tests
                 "The script is told the whole name, step included.");
         }
 
+        // Runs on into "b" after "x" then "y" were played, otherwise into "a".
+        private sealed class TwoWays : SongScript
+        {
+            public override IReadOnlyList<string> NextMusicIds => new[] { "a", "b" };
+            public override bool Check(SongPlay play, string key) => true;
+            public override void Go(SongPlay play, string key) =>
+                play.GoToSong(play.PlayedJustBefore("x", "y") ? "b" : "a");
+        }
+
+        [Test]
+        public void AScriptPicksItsNextSongFromTheSongsPlayedJustBefore()
+        {
+            var asked = new List<string>();
+            var play = new SongPlay { SongRequest = (music, _, __) => asked.Add(music) };
+            var script = new TwoWays();
+
+            script.Go(play, "end");
+            play.RecentSongs = new[] { "x", "y", "z" };
+            script.Go(play, "end");
+            play.RecentSongs = new[] { "q", "x", "y" };
+            script.Go(play, "end");
+
+            Assert.That(asked, Is.EqualTo(new[] { "a", "a", "b" }));
+            Assert.That(play.PlayedJustBefore(), Is.True);
+            Assert.That(play.PlayedJustBefore("q", "x", "y", "z"), Is.False);
+            Assert.That(new LamentRainLike().NextMusicIds, Is.EqualTo(new[] { "designant" }));
+        }
+
+        private sealed class LamentRainLike : SongScript
+        {
+            public override string NextMusicId => "designant";
+        }
+
         [Test]
         public void ALaterCheckReplacesTheAnswerAndClearForgetsAll()
         {

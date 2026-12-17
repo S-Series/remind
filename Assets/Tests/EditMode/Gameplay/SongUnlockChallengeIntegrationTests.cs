@@ -777,6 +777,33 @@ namespace REmind.Gameplay.Tests
                         "hard", out _));
                     Assert.IsTrue(fixture.App.TryFindTakeover("lament_rain",
                         "extra", out _));
+
+                    Assert.IsTrue(fixture.App.CanTakeOverTo("lament_rain", "extra", "designant"));
+                    Assert.IsFalse(fixture.App.CanTakeOverTo("lament_rain", "hard", "designant"),
+                        "Already unlocked on hard.");
+                    Assert.IsFalse(fixture.App.CanTakeOverTo("lament_rain", "extra", "chroma"),
+                        "Not a song its script lists.");
+                    // Only the play that reached the end is remembered.
+                    CollectionAssert.AreEqual(new[] { "designant" }, fixture.App.RecentSongs);
+
+                    // Booked for after the Result screen: starts as a takeover
+                    // with a fresh gauge and remembers where the play came from.
+                    fixture.App.ReserveSongAfterResult("lament_rain", "designant",
+                        "extra", null, fixture.NormalRule);
+                    Assert.IsTrue(fixture.App.HasSongAfterResult);
+                    fixture.App.TryStartSongAfterResult();
+                    Assert.IsFalse(fixture.App.HasSongAfterResult);
+                    Assert.IsTrue(fixture.App.IsTakeoverPlay);
+                    Assert.IsNull(fixture.App.SelectedStartHealth);
+                    Assert.AreEqual("lament_rain", fixture.App.TakeoverSourceMusicId);
+                    Assert.IsTrue(fixture.App.TryGetSelectedSong(out AppRoot.SongSelection booked));
+                    Assert.AreEqual("designant", booked.MusicId);
+                    // Choosing another song drops a booking.
+                    fixture.App.ReserveSongAfterResult("lament_rain", "designant",
+                        "extra", null, fixture.NormalRule);
+                    fixture.App.SelectSong("lament_rain", "hard");
+                    Assert.IsFalse(fixture.App.HasSongAfterResult);
+                    Assert.IsNull(fixture.App.TakeoverSourceMusicId);
                 }
             }
         }

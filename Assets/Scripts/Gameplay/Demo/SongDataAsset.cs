@@ -58,6 +58,8 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private GameObject presentationPrefab;
         [Tooltip("Colour of each extra note group of this song's charts, by group name (\"red\"). A group not listed looks like an ordinary note.")]
         [SerializeField] private List<ExtraNoteLook> extraNoteLooks = new List<ExtraNoteLook>();
+        [Tooltip("Gauge this song is played on when the play arrives from another song (an anomaly). It replaces the character's gauge and ability and starts at its own start value. Empty keeps the gauge the play came with. Not used when the song is chosen in song select.")]
+        [SerializeField] private GameRuleConfig anomalyGaugeRule;
 
         [Header("Record")]
         [Tooltip("When the song was added, yyyy-MM-dd HH:mm:ss. Not used by the game.")]
@@ -92,6 +94,8 @@ namespace REmind.Gameplay.Demo
         public AudioClip AudioClip => audioClip;
         public Sprite Jacket => jacket;
         public GameObject PresentationPrefab => presentationPrefab;
+        /// <summary>Gauge used only when the play arrives from another song; null for none.</summary>
+        public GameRuleConfig AnomalyGaugeRule => anomalyGaugeRule;
 
         /// <summary>The colour this song gives an extra note group, when it sets one.</summary>
         public bool TryGetExtraNoteColor(string group, out Color color)

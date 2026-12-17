@@ -25,8 +25,13 @@ namespace REmind.Gameplay.Demo
         private static bool SongStillLocked =>
             AppRoot.Current && AppRoot.Current.LastResultLeftSongLocked;
 
+        // A song script booked the next song: every button leads into it.
+        private static bool StartBookedSong() =>
+            AppRoot.Current && AppRoot.Current.TryStartSongAfterResult();
+
         public void Retry()
         {
+            if (StartBookedSong()) return;
             if (AppRoot.Current && AppRoot.Current.ActiveCourse != null) return;
             if (SongStillLocked) return;
             AppRoot.NavigateToScene("Game");
@@ -35,10 +40,15 @@ namespace REmind.Gameplay.Demo
         /// <summary>Starts the next course stage; outside a course it returns to Music Select.</summary>
         public void Next()
         {
+            if (StartBookedSong()) return;
             if (AppRoot.Current && AppRoot.Current.TryStartNextCourseStage()) return;
             AppRoot.NavigateToScene("MusicSelect");
         }
-        public void MusicSelect() => AppRoot.NavigateToScene("MusicSelect");
+        public void MusicSelect()
+        {
+            if (StartBookedSong()) return;
+            AppRoot.NavigateToScene("MusicSelect");
+        }
 
         /// <summary>Opens the entries this result unlocked, over the Result screen.</summary>
         public void OpenNewStory()

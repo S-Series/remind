@@ -19,7 +19,13 @@ namespace REmind.Gameplay
         /// <summary>The next song starts at once.</summary>
         Immediate = 0,
         /// <summary>The game's transition screen is shown first, then the next song starts.</summary>
-        Screen = 1
+        Screen = 1,
+        /// <summary>
+        /// This song ends as usual and its result screen is shown; whichever
+        /// button the player then presses starts the next song. Always
+        /// happens at the end of the song.
+        /// </summary>
+        AfterResult = 2
     }
 
     /// <summary>
@@ -37,6 +43,25 @@ namespace REmind.Gameplay
         public double MaxHealth { get; set; }
         public double Score { get; set; }
         public int Combo { get; set; }
+        /// <summary>
+        /// Songs played to the end before this one since the game was
+        /// started, oldest first. Auto Play and course stages are left out.
+        /// </summary>
+        public IReadOnlyList<string> RecentSongs { get; set; } = Array.Empty<string>();
+
+        /// <summary>
+        /// True when the songs played just before this one were exactly
+        /// these, in this order: the last name is the song played right before.
+        /// </summary>
+        public bool PlayedJustBefore(params string[] musicIds)
+        {
+            if (musicIds == null || musicIds.Length > RecentSongs.Count) return false;
+            int offset = RecentSongs.Count - musicIds.Length;
+            for (int i = 0; i < musicIds.Length; i++)
+                if (!string.Equals(RecentSongs[offset + i], musicIds[i], StringComparison.Ordinal))
+                    return false;
+            return true;
+        }
         /// <summary>
         /// This song's own background, VFX or HUD: the Presentation Prefab of
         /// its SongData, created hidden. The script shows and hides it. Null
@@ -80,7 +105,8 @@ namespace REmind.Gameplay
         /// happens right there, at the chart's go point; with atSongEnd, or
         /// called from anywhere else, it happens when this song has been
         /// played to its end. The song must be this script's
-        /// <see cref="SongScript.NextMusicId"/>. Nothing happens in Auto
+        /// <see cref="SongScript.NextMusicId"/> or one of its
+        /// <see cref="SongScript.NextMusicIds"/>. Nothing happens in Auto
         /// Play or when that song's difficulty is already open. The
         /// transition says whether the next song starts at once or after
         /// the game's transition screen.
@@ -112,6 +138,15 @@ namespace REmind.Gameplay
         /// been played to its end this way. Must not depend on the state of a play.
         /// </summary>
         public virtual string NextMusicId => null;
+
+        /// <summary>
+        /// Every song this one can run on into, when there is more than
+        /// one; the script picks among them when it calls
+        /// <see cref="SongPlay.GoToSong"/>. Defaults to <see cref="NextMusicId"/>
+        /// alone. Must not depend on the state of a play.
+        /// </summary>
+        public virtual IReadOnlyList<string> NextMusicIds =>
+            NextMusicId != null ? new[] { NextMusicId } : Array.Empty<string>();
 
         /// <summary>
         /// When a go point hands over in the middle of the song: how long this
@@ -205,7 +240,7 @@ namespace REmind.Gameplay
     {
         // Built once from the compiled classes and never changed afterwards.
         private static Dictionary<string, Type> types;
-        private static Dictionary<string, string> nextBySource;
+        private static Dictionary<string, string[]> nextBySource;
         private static HashSet<string> withoutCharacter;
 
         /// <summary>A new script for one attempt of the song, or null when the song has none.</summary>
@@ -216,19 +251,29 @@ namespace REmind.Gameplay
                 ? (SongScript)Activator.CreateInstance(type) : null;
         }
 
-        /// <summary>The song this one can run on into, or null.</summary>
+        /// <summary>The first song this one can run on into, or null.</summary>
         public static string NextOf(string musicId)
+        {
+            IReadOnlyList<string> all = NextSongsOf(musicId);
+            return all.Count > 0 ? all[0] : null;
+        }
+
+        /// <summary>Every song this one can run on into; empty for none.</summary>
+        public static IReadOnlyList<string> NextSongsOf(string musicId)
         {
             Load();
             return musicId != null &&
-                nextBySource.TryGetValue(musicId, out string next) ? next : null;
+                nextBySource.TryGetValue(musicId, out string[] next)
+                    ? next : Array.Empty<string>();
         }
 
         /// <summary>True when some song runs on into this one.</summary>
         public static bool IsNextOfAnySong(string musicId)
         {
             Load();
-            return nextBySource.ContainsValue(musicId);
+            foreach (string[] targets in nextBySource.Values)
+                if (Array.IndexOf(targets, musicId) >= 0) return true;
+            return false;
         }
 
         /// <summary>True when the song is played without the equipped character.</summary>
@@ -242,7 +287,7 @@ namespace REmind.Gameplay
         {
             if (types != null) return;
             var found = new Dictionary<string, Type>(StringComparer.Ordinal);
-            var next = new Dictionary<string, string>(StringComparer.Ordinal);
+            var next = new Dictionary<string, string[]>(StringComparer.Ordinal);
             var replacing = new HashSet<string>(StringComparer.Ordinal);
             // Song scripts are compiled into this assembly (an asmref in
             // Assets/Data/Music), so no other assembly needs searching.
@@ -261,12 +306,16 @@ namespace REmind.Gameplay
                 found.Add(mark.MusicId, type);
                 var script = (SongScript)Activator.CreateInstance(type);
                 if (script.ReplacesCharacterRule) replacing.Add(mark.MusicId);
-                string target = script.NextMusicId;
-                if (string.IsNullOrWhiteSpace(target)) continue;
-                if (string.Equals(target, mark.MusicId, StringComparison.Ordinal))
-                    throw new InvalidOperationException(type.FullName +
-                        " cannot run on into its own song.");
-                next.Add(mark.MusicId, target);
+                var targets = new List<string>();
+                foreach (string target in script.NextMusicIds ?? Array.Empty<string>())
+                {
+                    if (string.IsNullOrWhiteSpace(target) || targets.Contains(target)) continue;
+                    if (string.Equals(target, mark.MusicId, StringComparison.Ordinal))
+                        throw new InvalidOperationException(type.FullName +
+                            " cannot run on into its own song.");
+                    targets.Add(target);
+                }
+                if (targets.Count > 0) next.Add(mark.MusicId, targets.ToArray());
             }
             nextBySource = next;
             withoutCharacter = replacing;

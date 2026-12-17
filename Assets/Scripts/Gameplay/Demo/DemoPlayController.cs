@@ -78,8 +78,10 @@ namespace REmind.Gameplay.Demo
                         musicId = selection.MusicId;
                         difficultyId = selection.DifficultyId;
                     }
+                    // A takeover entered from the Result screen plays a song that is still locked.
                     chartReady = chartSession.TryPrepareSelectedChart(
-                        musicCatalog, musicId, difficultyId);
+                        musicCatalog, musicId, difficultyId,
+                        AppRoot.Current && AppRoot.Current.IsTakeoverPlay);
                 }
                 else
                     chartReady = chartSession.TryPrepareConfiguredChart();
@@ -238,6 +240,15 @@ namespace REmind.Gameplay.Demo
                 BpmMin = chart?.BpmMin ?? 0d,
                 BpmMax = chart?.BpmMax ?? 0d
             };
+        }
+
+        /// <summary>The gauge the song is played on when the play arrives from another song, or null.</summary>
+        public GameRuleConfig FindSongAnomalyGaugeRule(string musicId)
+        {
+            MusicCatalogEntry entry = musicCatalog
+                ? musicCatalog.FindSong(musicId) : null;
+            return entry != null && entry.SongData
+                ? entry.SongData.AnomalyGaugeRule : null;
         }
 
         /// <summary>The song's own presentation prefab, or null when it has none.</summary>
