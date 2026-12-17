@@ -27,11 +27,11 @@ updated: 2026-12-17
 - 테스트: `SongUnlockChallengeIntegrationTests`의 납치 테스트를 스크립트 기준으로 고침. `TwoTakeoversFromOneSourceMakeTheLibraryInvalid`는 삭제(곡당 스크립트 하나에 `NextMusicId` 하나라 그 상황이 구조적으로 불가능). `EverySongScriptStartIsANewObject`, `DesignantShowsItsPresentationOnlyWhenEnteredFromAnotherSong` 추가.
 - `Assets/Editor/SongTakeoverSmokeRunner.cs`: Anomaly를 designant SongData의 연출 프리팹 칸에 빌려주도록 수정.
 - 문서: `MusicContent.md`, `ARCHITECTURE.md`, `EffectGimmickGuide.md`.
+- 채보 이벤트(2026-12-17): 공용 이펙트 `song.event`(`SongEventEffect`, 파라미터 `name`)를 추가했다. `EffectSessionContext.RaiseSongEvent` → `GameplayChartEffectController.SongEventRaised` → `SongScript.OnChartEvent(play, name)`. ChartMaker Preview에서는 듣는 쪽이 없어 아무 일도 없다. 테스트 `EffectRuntimeTests.SongScriptEvent_HandsItsNameToTheAppOnceAndIsANoOpWithoutOne`.
 
 ## Next
 
 - 곡 규칙(`CreateRuleSession`)과 `ReplacesCharacterRule`을 실제로 쓰는 곡이 아직 없다. 첫 곡을 만들 때 실제 플레이로 확인.
-- 스크립트가 채보의 Event Note를 받는 훅(`OnChartEvent`)은 넣지 않았다. 필요한 곡이 생기면 추가.
 - designant 연출 프리팹, designant 채보, Lament Rain 채보의 `Song takeover point`는 마스터 작업.
 
 ## Blockers

@@ -107,6 +107,13 @@ envelope를 사용한다. 프레임이 늦어져도 그 프레임의 실제 경�
 조건이 맞으면 그 시각에 전환을 요청한다. 조건이 맞지 않거나 전환 capability가 없으면
 (ChartMaker Preview) 아무 일도 하지 않고 곡이 그대로 이어진다.
 
+### `song.event`
+
+채보에서 "곡 스크립트에 알릴 순간"을 이름과 함께 표시한다. 파라미터는 `{"name":"이름"}` 하나(필수, 64자 이하).
+그 순간 무슨 일이 일어나는지는 채보가 아니라 그 곡의 곡 스크립트(`SongScript.OnChartEvent(play, name)`)가 정한다.
+오토 플레이에서도 불린다. 곡 스크립트가 없거나 듣는 쪽이 없으면(ChartMaker Preview) 아무 일도 하지 않는다.
+ChartMaker에서는 Event Note의 종류 `Song script event`로 넣는다.
+
 ### 개발용 `sample` MusicGimmick
 
 `sample`은 구조 검증용이며 실제 곡 규칙이나 영구 진행을 정의하지 않는다.

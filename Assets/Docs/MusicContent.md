@@ -80,7 +80,7 @@ Assets/Data/Music/i/
   `[SongScript("곡 ID")]`로 곡과 잇는다(예: `lament_rain/LamentRain.cs`, `designant/Designant.cs`). 기반 클래스는 `Assets/Scripts/Gameplay/SongScript.cs`.
   `Assets/Data/Music/REmind.Gameplay.asmref` 때문에 이 폴더의 `.cs`는 Game 어셈블리에 들어가고 ChartMaker 빌드에는 들어가지 않는다.
   스크립트 객체는 시작(재시작 포함)마다 새로 만들므로 그 판의 상태를 필드에 적어도 된다. 수치는 코드에 쓰고, 프리팹은 SongData의 `Presentation Prefab` 칸으로 받는다.
-  쓸 수 있는 것: `OnSongStarted`, `OnJudgement`, `OnSongEnded`, `CreateRuleSession`(곡 전용 규칙. 캐릭터 규칙 뒤에 적용돼 겹치면 곡이 이긴다),
+  쓸 수 있는 것: `OnSongStarted`, `OnJudgement`, `OnSongEnded`, `OnChartEvent`(채보의 `Song script event` Event Note가 이름과 함께 부름), `CreateRuleSession`(곡 전용 규칙. 캐릭터 규칙 뒤에 적용돼 겹치면 곡이 이긴다),
   `ReplacesCharacterRule`(true면 캐릭터 능력 없이 기본 게이지로 시작), `NextMusicId`·`ShouldContinueIntoNext`·`NextFadeOutSeconds`(다음 곡으로 넘어가기).
   난이도는 `SongPlay.DifficultyId`로 받는다. 스크립트 안에서 난 예외는 로그만 남기고 플레이는 계속된다.
 - 납치(곡 이어 넘어가기): 원본 곡 스크립트의 `NextMusicId`가 대상 곡이다. 채보의 `Song takeover point`(없으면 곡이 끝까지 재생된 순간)에
