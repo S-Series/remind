@@ -66,18 +66,28 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## 5. Handoff
 
-Claude, Codex and Gemini work in the same repository. Work is recorded in `handoff/`.
+Claude, Codex and Gemini work in the same repository. Work is recorded in `handoff/`: one file per task, plus the append-only `handoff/work-log.md`.
 
-- A new session reads `handoff/` first to learn what changed. Do not scan the rest of the repository (code, assets, docs); read only the files you will actually work on, when you need them.
-- Keep the detailed record of each task in `handoff/<slug>.md`. Start a new task by copying `handoff/_TEMPLATE.md`. Front-matter: `owner` (claude | codex | gemini | human), `status`, `branch`, `updated`.
-- Status flow: `todo -> in-progress -> blocked / review -> done`. Write `done` only after the master has checked and committed the work.
-- When you start a task, or its owner or status changes, update the task file and append one row to the end of the table in `handoff/work-log.md`.
-  Format: `| date | owner · role | [task name](slug.md) | status | result and what is unverified |`
-  Write the row so that it alone tells a reader what changed.
-- Never delete or edit an earlier row. If one is wrong, append a correction row. Where the log and the task file disagree, the task file wins.
+The relay plugin holds the procedure. Use its skills instead of doing these by hand:
+
+- `/relay:handoff`: start a task, change its owner or status, or stop. It holds the task file layout, the log row format and the status flow.
+- `/relay:commit`: split pending changes into local commits and update the task file and the log.
+- `/relay:handoff-compress`: move old history to archive files when a task file passes about 150 lines or the log passes about 200 rows.
+
+An agent without the plugin follows `handoff/README.md`, which states the same rules.
+
+Rules that hold in this project whichever way the work is done:
+
+- A new session reads `handoff/` first to learn what changed (`current-state.md`, the end of `work-log.md`, then its task file). Do not scan the rest of the repository (code, assets, docs); read only the files you will actually work on, when you need them.
+- The owner is `claude`, `codex`, `gemini` or `human`. In a log row, write `owner · role` so two conversations of one agent can be told apart.
+- Write `done` only after the master has checked and committed the work. An agent leaves the status at `review`.
+- Never delete or edit an earlier log row. If one is wrong, append a correction row. Where the log and the task file disagree, the task file wins.
 - In parallel work, each worktree appends only its own rows, and a merge keeps the history of both sides.
 - Do not touch the files or branch of a task another agent holds as `in-progress`. Ask the master if you need to.
 - When you stop, fill in Done / Next / Blockers. Mark anything you did not verify as unverified.
+- Commit only when the master tells you to, and never push. One commit has one purpose, `handoff/` changes go in their own last commit, and the message ends with an `Agent: <name>` trailer.
+- Leave out of commits the files Unity rewrites by itself: `remind.slnx` and `Assets/Art/Fonts/NanumMyeongjo SDF.asset`.
+- After a change, run only the related tests. Run the whole EditMode suite only when the master asks.
 
 ## 6. Grill Before Work
 
