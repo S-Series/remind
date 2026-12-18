@@ -3536,14 +3536,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::REmind.Gameplay.Presentation.LaneHoldEffect
   playController: {fileID: 2200000002}
   inputRouter: {fileID: 1721417055}
+  judgementSystem: {fileID: 1721417054}
   beamSprite: {fileID: 0}
   color: {r: 1, g: 1, b: 1, a: 0.35}
   widthRatio: 0.9
-  length: 40
-  height: 0.05
+  length: 20
   fadeInSeconds: 0.03
   fadeOutSeconds: 0.12
-  sortingOrder: 0
+  sortingOrder: 3
 --- !u!114 &2200000004
 MonoBehaviour:
   m_ObjectHideFlags: 0
