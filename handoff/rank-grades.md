@@ -1,8 +1,8 @@
 ---
-owner: codex
+owner: claude
 status: review
 branch: main
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # SS+부터 A까지 랭크 기준 적용

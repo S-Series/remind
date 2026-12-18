@@ -124,8 +124,14 @@ updated: 2026-12-16
 - https://www.fmod.com/docs/2.03/api/core-api-system.html (FMOD_OUTPUTTYPE, setDSPBufferSize)
 - https://learn.microsoft.com/en-us/windows/win32/CoreAudio/exclusive-mode-streams (독점 모드 동작)
 
-## Done / Next / Blockers
+## Done
 
-- Done: 조사, 설계 문서, 지연 측정 도구.
-- Next: 마스터가 측정. 그 값으로 목표 수치(2)와 FMOD 여부(3) 결정.
-- Blockers: 실제 지연 미측정. Unity 내장 오디오의 독점 모드/ASIO 지원 여부 미확정. FMOD for Unity 설정 화면에서 ASIO를 고를 수 있는지(코드 콜백이 필요한지) 미확인. FAQ의 매출·예산 정의 미확인.
+- 조사, 설계 문서, 지연 측정 도구.
+
+## Next
+
+- 마스터가 측정. 그 값으로 목표 수치(2)와 FMOD 여부(3) 결정.
+
+## Blockers
+
+- 실제 지연 미측정. Unity 내장 오디오의 독점 모드/ASIO 지원 여부 미확정. FMOD for Unity 설정 화면에서 ASIO를 고를 수 있는지(코드 콜백이 필요한지) 미확인. FAQ의 매출·예산 정의 미확인.

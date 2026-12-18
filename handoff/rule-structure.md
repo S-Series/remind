@@ -100,6 +100,10 @@ updated: 2026-12-16
 - `PlayGauge.DebugAdd`, `GameplaySessionState.DebugAddHealth`. 판정을 거치지 않으므로 0으로 내려도 그것만으로는 실패하지 않는다.
 - **미검증:** 추가할 때 마스터의 Unity Editor가 열려 있어서 batch 테스트를 돌리지 못했다. 컴파일과 새 테스트 `DebugGaugeChangeSurvivesTheNextJudgement`는 미실행이다.
 
+## Done
+
+- 위 1~8절이 한 일이다.
+
 ## 하지 않은 것 (마스터 결정 필요)
 
 - 액션 키 묶기.
@@ -122,3 +126,7 @@ updated: 2026-12-16
 
 - 마스터: Unity에서 한 판 쳐서 노트가 평소처럼 보이는지 확인.
 - 첫 실제 규칙을 정하면 그 규칙 에셋을 만든다(수치 필요).
+
+## Blockers
+
+- 없음. 결정이 필요한 것은 "하지 않은 것"에 있다.

@@ -147,6 +147,10 @@ updated: 2026-12-15
 - 경로를 고친 코드: `ResultSceneDataBinder`(랭크 글자 경로를 `Art/UI/Rank`로), `GallerySceneLayoutBuilder`와 `ResultSceneLayoutBuilder`(배경 경로. 원래 적혀 있던 `Art/Sprites/AI Generated/HomeBackground.png`는 없는 경로였다). `Art/UI/ResultUI/README.md`의 랭크 경로도 고쳤다.
 - 손대지 않은 것: `Art/icon`의 나머지(`Astral`, `Selenite`, `medal.psd`), `Art/PSD`에 남은 1개, 폴더별 `README.md`(지운 이미지 이름이 표에 남아 있을 수 있다).
 
+## Done
+
+- 조사와 실행이 끝났다. 내용은 위 "실행 결과"에 있다.
+
 ## 검증
 
 - 참조 재분석: 이미지 182개 중 쓰임 169개(실행 전과 같음), 미사용은 랭크 보류분 13개뿐(머티리얼이 참조하는 2개는 쓰임 사슬 밖).

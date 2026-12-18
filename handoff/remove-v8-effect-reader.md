@@ -1,6 +1,6 @@
 ---
-owner: claude        # claude | codex | gemini | human
-status: done       # todo | in-progress | blocked | review | done
+owner: claude
+status: done
 branch: main
 updated: 2026-12-14
 ---

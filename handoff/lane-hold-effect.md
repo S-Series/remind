@@ -2,7 +2,7 @@
 owner: claude
 status: review
 branch: main
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # 레인 키 홀드 임시 이펙트
@@ -19,6 +19,14 @@ updated: 2026-12-17
 - Auto Play는 키 입력이 없어 빛줄기가 나오지 않는다.
 - ChartMaker Test Play에는 넣지 않았다. 그쪽은 `RhythmInputRouter`를 쓰지 않아 따로 연결해야 한다.
 - 선별 EditMode 86개 중 85 통과(Logs/EffectBaselineResults/20261217-161511-lanehold). 실패 1개는 기존의 의도된 `EffectBaselineTests.Acceptance("GameScene_WiresFullSongAndFlow")`다.
+
+- 2026-12-18 마스터 실화면 확인: 빛줄기는 나오지만 레인보다 아래에 그려져 플레이 중 안 보였다. 원인은 레인 캔버스(Play Canvas)가 Default 레이어 order 2인데 빛줄기가 order 0이었던 것. 기본값과 Game 씬 값을 3으로 올렸다(노트는 그 위의 Notes 레이어). 미커밋. 마스터의 Unity가 열려 있어 batch 테스트를 못 돌렸다. **`LaneHoldEffectTests` 미실행, 실화면 재확인 필요.**
+
+- 2026-12-18 마스터 결정 "위로 세우자": 빛줄기를 바닥에 눕히지 않고 판정선에 세운다(바닥에 수직). Knob 경로로 레인이 휘어도 어긋나지 않게 하려는 것이다. `height` 값은 없앴고 `length`는 기둥 높이가 됐다(임시 20). 미커밋, Unity가 열려 있어 테스트 미실행.
+- 2026-12-18 마스터 결정: 판정이 처리되면 그 레인에서 판정 색 빛줄기를 위로 강하게 띄우고 ease-out으로 사라지게 한다. `LaneHoldEffect`가 `NoteJudgementSystem.NoteJudged`를 받는다. 임시값은 P+ 하늘색, P 노랑, Great 초록, Miss 빨강(알파 0.9), 높이 20에서 45로, 0.25초. 모두 Inspector에서 바꾼다.
+  - 띄우지 않는 것: 롱노트 틱, 놓쳐서 난 자동 Miss(마스터 지시), Auto Play, 중앙 레인. 키를 누르지 않은 레인도 판정되면 띄운다. 잘못 눌러서 난 Miss는 빨강으로 띄운다.
+  - 미커밋, Unity가 열려 있어 테스트 미실행.
+- 2026-12-18 커밋: 정렬 순서·세로 기둥·판정 색 버스트를 로컬 main에 328d49b로 커밋했다(push 안 함). 커밋 전 `LaneHoldEffectTests` 3개 통과(Logs/EffectBaselineResults/20261218-lanehold-commit2). 첫 실행에서 기둥 두께 검증 1개가 틀려(스프라이트 bounds 두께 0.2) 테스트만 고쳤다. 실화면·전체 EditMode 미검증.
 
 ## Next
 

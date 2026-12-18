@@ -19,7 +19,7 @@ updated: 2026-12-16
 6. 강제 종료되면 해금하지 않는다. 그래서 해금은 Designant 플레이가 끝날 때.
 7. 추상 클래스로 만든다.
 
-## 만든 것
+## Done
 
 - `SongTakeoverDefinition`(추상 ScriptableObject): 원본 곡, 대상 곡, 선택 항목 `targetGaugeRule`. 조건은 하위 클래스가 `ConditionMet`으로 정한다.
 - `GaugeSongTakeoverDefinition`: 필요한 게이지 종류와 최소 게이지 %.
@@ -74,3 +74,7 @@ updated: 2026-12-16
 
 - 마스터가 실제로 쳐 보고 멈춤이 거슬리면 "다음 채보 미리 준비" 구조를 검토한다(큰 작업).
 - Anomaly 프리팹 제작(배경, VFX).
+
+## Blockers
+
+- 없음. 확인이 필요한 것은 위 "내가 정한 것"과 "미검증"에 있다.

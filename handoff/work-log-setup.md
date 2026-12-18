@@ -1,8 +1,8 @@
 ---
-owner: codex
+owner: claude
 status: review
 branch: main
-updated: 2026-12-14
+updated: 2026-12-18
 ---
 
 # 공동 작업 기록 도입
@@ -12,6 +12,7 @@ updated: 2026-12-14
 ## Done
 
 - [공동 작업 기록](work-log.md)에 작업별 담당과 상태를 모았다. AGENTS.md 13.4절과 README에 누적 방법을 반영했다.
+- 2026-12-17 claude: 마스터가 줄인 AGENTS.md에 handoff 규칙을 5절 Handoff로 다시 적었다. 예전 "13.4절" 참조는 이제 5절이다.
 
 ## Next
 
