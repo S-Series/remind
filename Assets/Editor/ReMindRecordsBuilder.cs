@@ -130,10 +130,6 @@ public static class ReMindRecordsBuilder
             : (GameObject)PrefabUtility.InstantiatePrefab(prefab, canvas.transform);
         instance.transform.SetAsLastSibling();
 
-        var records = new SerializedObject(instance.GetComponent<ReMindRecordsController>());
-        records.FindProperty("catalog").objectReferenceValue =
-            AssetDatabase.LoadAssetAtPath<MusicCatalog>("Assets/Data/Music/MusicCatalog.asset");
-        records.ApplyModifiedPropertiesWithoutUndo();
         NavigationScope scope = instance.GetComponent<NavigationScope>();
         var scopeData = new SerializedObject(scope);
         scopeData.FindProperty("controller").objectReferenceValue = controller;

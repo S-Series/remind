@@ -34,7 +34,8 @@ namespace REmind.Gameplay.Demo
         }
 
         [Header("Song List")]
-        [SerializeField] private MusicCatalog catalog;
+        // Taken from SongContentLibrary in Awake.
+        private MusicCatalog catalog;
         [SerializeField] private MusicTrackRow trackPrefab;
         [SerializeField] private RectTransform trackContainer;
         [SerializeField] private Button[] categoryButtons;
@@ -133,6 +134,7 @@ namespace REmind.Gameplay.Demo
             }
             InitializeDifficultySlots();
             InitializeNavigation();
+            catalog = SongContentLibrary.Catalog;
             if (!catalog || !trackPrefab || !trackContainer)
             {
                 Debug.LogError("Music Select needs a catalog, track prefab and row container.", this);

@@ -2516,9 +2516,10 @@ public static class REmindBaselineChecks
                 ReferenceEquals(GetFieldValue(flow, "judgementSystem"),
                     judgement),
                 "Game menu, playback, judgement and result state are disconnected.");
-            var catalog = (MusicCatalog)GetFieldValue(presenter,
-                "musicCatalog");
-            Require(catalog && catalog.Songs.Count >= 2 &&
+            // The scene holds no catalog; the game loads it from Addressables.
+            MusicCatalog catalog = MusicCatalogBuilder.LoadCatalog();
+            Require((bool)GetFieldValue(presenter, "playsCatalogSong") &&
+                catalog.Songs.Count >= 2 &&
                 (string)GetFieldValue(presenter, "defaultMusicId") == "i" &&
                 (string)GetFieldValue(presenter, "defaultDifficultyId") == "hard",
                 "Game scene does not resolve a selected song from the catalog.");

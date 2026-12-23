@@ -2,19 +2,31 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using REmind.Charting;
+using REmind.Gameplay;
 using REmind.Gameplay.Demo;
 using UnityEditor;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Settings;
+using UnityEditor.AddressableAssets.Settings.GroupSchemas;
 using UnityEditor.Build;
 using UnityEditor.Build.Profile;
-using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.SceneManagement;
 
-/// <summary>Turns song folders into build-safe Unity references for Music Select.</summary>
+/// <summary>
+/// Turns each song folder into a catalog entry asset and an Addressables
+/// group, one bundle per song. The game reads them through SongContentLibrary.
+/// </summary>
 public static class MusicCatalogBuilder
 {
     private const string MusicFolder = "Assets/Data/Music";
-    private const string CatalogPath = MusicFolder + "/MusicCatalog.asset";
+    /// <summary>The generated entry asset in every listed song's folder.</summary>
+    public const string EntryFileName = "CatalogEntry.asset";
+    private const string UnlockLibraryPath =
+        "Assets/Data/Music Unlock/MusicUnlockLibrary.asset";
+    // One Addressables group per song, named with this in front of the music ID.
+    private const string GroupPrefix = "Song-";
 
     [MenuItem("REmind/Music/Rebuild Catalog")]
     public static void Rebuild()
@@ -24,7 +36,7 @@ public static class MusicCatalogBuilder
         if (!Directory.Exists(musicDirectory))
             throw new DirectoryNotFoundException(musicDirectory);
 
-        var songs = new List<(string id, SongDataAsset data, Sprite jacket, AudioClip audio,
+        var songs = new List<(string id, string folder, SongDataAsset data, Sprite jacket, AudioClip audio,
             IReadOnlyList<(string id, int level, string author, string extraName,
                 Sprite jacket, TextAsset package, double bpmMin, double bpmMax)> difficulties)>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -148,22 +160,23 @@ public static class MusicCatalogBuilder
                 levelLabels[song.MusicId + "/" + chart.id] = info.LevelLabel;
             }
             if (dataAsset.SetCharts(chartInfos)) EditorUtility.SetDirty(dataAsset);
-            songs.Add((song.MusicId, dataAsset, jacketAsset, audioAsset, difficulties));
+            songs.Add((song.MusicId, folderAsset, dataAsset, jacketAsset, audioAsset, difficulties));
         }
         songs.Sort((a, b) => string.CompareOrdinal(a.id, b.id));
 
-        MusicCatalog catalog = AssetDatabase.LoadAssetAtPath<MusicCatalog>(CatalogPath);
-        if (!catalog)
-        {
-            catalog = ScriptableObject.CreateInstance<MusicCatalog>();
-            AssetDatabase.CreateAsset(catalog, CatalogPath);
-        }
-        var serialized = new SerializedObject(catalog);
-        SerializedProperty entries = serialized.FindProperty("songs");
-        entries.arraySize = songs.Count;
+        var entryPaths = new Dictionary<string, string>(StringComparer.Ordinal);
         for (int index = 0; index < songs.Count; index++)
         {
-            SerializedProperty entry = entries.GetArrayElementAtIndex(index);
+            string entryPath = songs[index].folder + "/" + EntryFileName;
+            entryPaths[songs[index].id] = entryPath;
+            MusicCatalogSong asset = AssetDatabase.LoadAssetAtPath<MusicCatalogSong>(entryPath);
+            if (!asset)
+            {
+                asset = ScriptableObject.CreateInstance<MusicCatalogSong>();
+                AssetDatabase.CreateAsset(asset, entryPath);
+            }
+            var serialized = new SerializedObject(asset);
+            SerializedProperty entry = serialized.FindProperty("entry");
             entry.FindPropertyRelative("musicId").stringValue = songs[index].id;
             entry.FindPropertyRelative("songData").objectReferenceValue = songs[index].data;
             entry.FindPropertyRelative("jacket").objectReferenceValue = songs[index].jacket;
@@ -185,12 +198,112 @@ public static class MusicCatalogBuilder
                 difficulty.FindPropertyRelative("bpmMin").doubleValue = chart.bpmMin;
                 difficulty.FindPropertyRelative("bpmMax").doubleValue = chart.bpmMax;
             }
+            if (serialized.ApplyModifiedPropertiesWithoutUndo())
+                EditorUtility.SetDirty(asset);
         }
-        serialized.ApplyModifiedPropertiesWithoutUndo();
-        EditorUtility.SetDirty(catalog);
+        // A song that left the catalog (draft, or its SongData is gone) keeps no entry.
+        foreach (string guid in AssetDatabase.FindAssets("t:MusicCatalogSong",
+                     new[] { MusicFolder }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!entryPaths.ContainsValue(path)) AssetDatabase.DeleteAsset(path);
+        }
+        SyncAddressables(entryPaths);
         AssetDatabase.SaveAssets();
         MusicCatalogPlayGuard.Clear();
         Debug.Log("Music catalog rebuilt: " + songs.Count + " songs.");
+    }
+
+    /// <summary>
+    /// The catalog as the game builds it, read straight from the entry
+    /// assets. For editor checks, which run outside Play.
+    /// </summary>
+    public static MusicCatalog LoadCatalog()
+    {
+        var entries = new List<MusicCatalogEntry>();
+        foreach (string guid in AssetDatabase.FindAssets("t:MusicCatalogSong",
+                     new[] { MusicFolder }))
+            entries.Add(AssetDatabase.LoadAssetAtPath<MusicCatalogSong>(
+                AssetDatabase.GUIDToAssetPath(guid)).Entry);
+        return MusicCatalog.Create(entries);
+    }
+
+    // Each song is one group, so one bundle. Only the entry asset is listed;
+    // what it points at follows it into the bundle. The unlock challenges in
+    // MusicUnlockLibrary.asset go into the group of the song they unlock.
+    private static void SyncAddressables(Dictionary<string, string> entryPaths)
+    {
+        AddressableAssetSettings settings =
+            AddressableAssetSettingsDefaultObject.GetSettings(true);
+        // The Game build carries the song bundles it was built with.
+        settings.BuildAddressablesWithPlayerBuild =
+            AddressableAssetSettings.PlayerBuildOption.BuildWithPlayer;
+        var groups = new Dictionary<string, AddressableAssetGroup>(StringComparer.Ordinal);
+        var listed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, string> song in entryPaths)
+        {
+            string groupName = GroupPrefix + song.Key;
+            AddressableAssetGroup group = settings.FindGroup(groupName);
+            if (!group)
+            {
+                group = settings.CreateGroup(groupName, false, false, false, null,
+                    typeof(BundledAssetGroupSchema), typeof(ContentUpdateGroupSchema));
+                // Shipped inside the build. Prevent Updates: a later change
+                // to the song goes out as a content update, not in this bundle.
+                BundledAssetGroupSchema bundle = group.GetSchema<BundledAssetGroupSchema>();
+                bundle.BundleMode = BundledAssetGroupSchema.BundlePackingMode.PackTogether;
+                bundle.BuildPath.SetVariableByName(settings,
+                    AddressableAssetSettings.kLocalBuildPath);
+                bundle.LoadPath.SetVariableByName(settings,
+                    AddressableAssetSettings.kLocalLoadPath);
+                group.GetSchema<ContentUpdateGroupSchema>().StaticContent = true;
+            }
+            groups[song.Key] = group;
+            ListEntry(settings, group, song.Value, SongContentLibrary.SongLabel, listed);
+        }
+
+        MusicUnlockLibrary unlocks =
+            AssetDatabase.LoadAssetAtPath<MusicUnlockLibrary>(UnlockLibraryPath);
+        if (unlocks)
+        {
+            unlocks.ValidateForUse();
+            foreach (SongUnlockChallengeDefinition definition in unlocks.Entries)
+            {
+                if (!groups.TryGetValue(definition.TargetMusicId,
+                        out AddressableAssetGroup group))
+                    throw new FormatException(
+                        "An unlock challenge targets a song that is not in the catalog: " +
+                        definition.TargetMusicId);
+                ListEntry(settings, group, AssetDatabase.GetAssetPath(definition),
+                    SongContentLibrary.UnlockLabel, listed);
+            }
+        }
+
+        foreach (AddressableAssetGroup group in settings.groups.ToArray())
+        {
+            if (!group || !group.Name.StartsWith(GroupPrefix, StringComparison.Ordinal))
+                continue;
+            if (!groups.ContainsValue(group))
+            {
+                settings.RemoveGroup(group);
+                continue;
+            }
+            foreach (AddressableAssetEntry entry in
+                     new List<AddressableAssetEntry>(group.entries))
+                if (!listed.Contains(entry.guid)) settings.RemoveAssetEntry(entry.guid);
+        }
+    }
+
+    private static void ListEntry(AddressableAssetSettings settings,
+        AddressableAssetGroup group, string assetPath, string label,
+        HashSet<string> listed)
+    {
+        string guid = AssetDatabase.AssetPathToGUID(assetPath);
+        AddressableAssetEntry entry = settings.FindAssetEntry(guid);
+        if (entry == null || entry.parentGroup != group)
+            entry = settings.CreateOrMoveEntry(guid, group);
+        if (!entry.labels.Contains(label)) entry.SetLabel(label, true, true);
+        listed.Add(guid);
     }
 
     /// <summary>The one SongData asset directly inside a song folder, or null.</summary>
@@ -236,7 +349,7 @@ public sealed class MusicCatalogAssetPostprocessor : AssetPostprocessor
                 // The catalog keeps pointing at the previous rmp files, so say so
                 // instead of leaving only a stack trace.
                 Debug.LogError("Music catalog rebuild FAILED: " + exception.Message +
-                    "\nMusicCatalog.asset and rmp/*.rmp.json are out of date, so the " +
+                    "\nThe catalog entries and rmp/*.rmp.json are out of date, so the " +
                     "game still plays the previous charts. Fix the error above, then " +
                     "run REmind/Music/Rebuild Catalog. Game builds stop until it succeeds.");
             }
@@ -245,26 +358,41 @@ public sealed class MusicCatalogAssetPostprocessor : AssetPostprocessor
 
     private static bool ContainsSongChange(string[] paths)
     {
+        // The entry assets are the rebuild's own output.
         foreach (string path in paths)
             if (path.StartsWith("Assets/Data/Music/", StringComparison.Ordinal) &&
-                !string.Equals(path, "Assets/Data/Music/MusicCatalog.asset", StringComparison.Ordinal))
+                !path.EndsWith("/" + MusicCatalogBuilder.EntryFileName, StringComparison.Ordinal))
                 return true;
         return false;
     }
 }
 
-/// <summary>Rebuilds the catalog before every Game build, whichever way the build starts.</summary>
-public sealed class MusicCatalogBuildPreprocessor : IPreprocessBuildWithReport
+/// <summary>
+/// Rebuilds the catalog before every Game build, whichever way the build
+/// starts. Addressables builds the song bundles in the same step at order 1,
+/// so this runs at order 0 to hand it the rebuilt catalog.
+/// </summary>
+public sealed class MusicCatalogBuildPreprocessor : BuildPlayerProcessor
 {
-    public int callbackOrder => 0;
+    public override int callbackOrder => 0;
 
-    public void OnPreprocessBuild(BuildReport report)
+    public override void PrepareForBuild(BuildPlayerContext buildPlayerContext)
     {
         // Only ChartMaker is skipped: it does not ship the catalog. A build with
         // no profile counts as Game so a stale catalog can never slip through.
         BuildProfile profile = BuildProfile.GetActiveBuildProfile();
         if (profile && profile.scriptingDefines != null &&
-            Array.IndexOf(profile.scriptingDefines, "REMIND_CHARTMAKER") >= 0) return;
+            Array.IndexOf(profile.scriptingDefines, "REMIND_CHARTMAKER") >= 0)
+        {
+            // ChartMaker ships no songs: no bundles are built for it, and the
+            // ones an earlier Game build left are removed because Addressables
+            // copies whatever is in its build folder into the player.
+            AddressablesPlayerBuildProcessor.BuildAddressablesOverride = _ => null;
+            if (Directory.Exists(Addressables.BuildPath))
+                Directory.Delete(Addressables.BuildPath, true);
+            return;
+        }
+        AddressablesPlayerBuildProcessor.BuildAddressablesOverride = null;
         try { MusicCatalogBuilder.Rebuild(); }
         catch (Exception exception)
         {

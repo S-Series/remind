@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Song-i
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Song-i
+  m_GUID: 833b83c3791313b4e8c78ead48b0f0ac
+  m_SerializeEntries:
+  - m_GUID: 92e2c6a80f863a54582bafea2d8f8311
+    m_Address: Assets/Data/Music/i/CatalogEntry.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - song
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: b3639733564bb124ea27b0a465544252, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 737503c3414b30940af58461bb85207d, type: 2}
+    - {fileID: 11400000, guid: cfe7c0336d3f45540b37ec63c0935fe3, type: 2}

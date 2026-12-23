@@ -79,12 +79,25 @@ namespace REmind.Gameplay.Demo
         }
     }
 
-    /// <summary>Build-safe references generated from the SongData asset in each Assets/Data/Music folder.</summary>
+    /// <summary>
+    /// The songs the game has. Not an asset: SongContentLibrary puts it
+    /// together from each song's MusicCatalogSong.
+    /// </summary>
     public sealed class MusicCatalog : ScriptableObject
     {
         [SerializeField] private MusicCatalogEntry[] songs = Array.Empty<MusicCatalogEntry>();
 
         public IReadOnlyList<MusicCatalogEntry> Songs => songs;
+
+        /// <summary>A catalog of the given songs, ordered by music ID.</summary>
+        public static MusicCatalog Create(IEnumerable<MusicCatalogEntry> entries)
+        {
+            var sorted = new List<MusicCatalogEntry>(entries);
+            sorted.Sort((a, b) => string.CompareOrdinal(a.MusicId, b.MusicId));
+            MusicCatalog catalog = CreateInstance<MusicCatalog>();
+            catalog.songs = sorted.ToArray();
+            return catalog;
+        }
 
         public MusicCatalogEntry FindSong(string musicId)
         {

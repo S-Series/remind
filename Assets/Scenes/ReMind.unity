@@ -17159,10 +17159,6 @@ PrefabInstance:
       propertyPath: controller
       value: 
       objectReference: {fileID: 9100000200}
-    - target: {fileID: 5611738316250748425, guid: 4836d17bbd9616543ab43c43723647b4, type: 3}
-      propertyPath: catalog
-      value: 
-      objectReference: {fileID: 11400000, guid: 2aa562f8971e4fb194194407a7b18c1e, type: 2}
     - target: {fileID: 7140921003404351601, guid: 4836d17bbd9616543ab43c43723647b4, type: 3}
       propertyPath: m_Name
       value: ReMindRecords

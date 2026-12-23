@@ -10,7 +10,8 @@ namespace REmind.Gameplay.Demo
     /// <summary>Displays a finished Game session without retaining its live systems.</summary>
     public sealed class ResultScenePresenter : MonoBehaviour
     {
-        [SerializeField] private MusicCatalog catalog;
+        // Taken from SongContentLibrary in Start.
+        private MusicCatalog catalog;
         [SerializeField] private TMP_Text songTitle;
         [SerializeField] private TMP_Text songArtist;
         [SerializeField] private TMP_Text jacketIllustrator;
@@ -64,6 +65,7 @@ namespace REmind.Gameplay.Demo
         private void Start()
         {
             HideUnbackedContent();
+            catalog = SongContentLibrary.Catalog;
             if (AppRoot.Current && AppRoot.Current.TryTakeResult(out GameResultSnapshot result))
                 Present(result);
             else

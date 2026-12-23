@@ -158,8 +158,11 @@ Assets/Data/Music/i/
   세션별 판정 상태는 이 파일에 저장하지 않는다.
 - ChartMaker는 곡 폴더 여부를 확인하지 않는다. 고정 파일명·식별자 검사는 카탈로그 갱신이 한다.
   Effect의 정의와 파라미터는 `eventDictionary` 항목 안에서 함께 저장한다.
-- Music Select는 각 곡 폴더의 SongData를 기준으로 만든
-  `MusicCatalog.asset`의 곡마다 `Music Track.prefab`을 실행 중 인스턴스화한다.
+- 카탈로그 갱신은 곡 폴더마다 `CatalogEntry.asset`(곡 단위 항목)을 만들고 Addressables 그룹
+  `Song-<musicId>`(곡 하나에 번들 하나, 라벨 `song`)에 등록한다. 게임은 `SongContentLibrary`가
+  이 라벨로 읽어 만든 카탈로그를 쓰며, 씬은 곡 데이터를 직접 참조하지 않는다.
+  해금 도전은 `MusicUnlockLibrary.asset`에 넣은 정의가 대상 곡 그룹에 라벨 `song-unlock`으로 등록된다.
+- Music Select는 그 카탈로그의 곡마다 `Music Track.prefab`을 실행 중 인스턴스화한다.
   곡명·아티스트·기본 재킷·음악은 같은 SongData에서 온다. 카탈로그 생성 시 고정 이름의 채보 파일을 찾고 ID를 확인하고
   난이도 전용 재킷 또는 기본 재킷을 연결하며,
   난이도 ID·레벨·제작자·Extra 표시명을 기록한다. Music Select는
@@ -185,8 +188,9 @@ Assets/Data/Music/i/
   `REmind/Music/Rebuild Catalog` 메뉴를 쓴다. 여러 곡의 레벨·가격·히든 같은 값은
   `REmind/Music/Song Table` 창에서 표로 고치고 같은 창의 버튼으로 저장과 재생성을 한다. Game 빌드는 메뉴로 시작하든
   Build Profiles 창에서 시작하든 빌드 직전에 반드시 재생성하고
-  (`MusicCatalogBuildPreprocessor`), 재생성이 실패하면 빌드를 멈춘다. ChartMaker
-  빌드는 재생성하지 않는다. 잘못된 곡 식별자나 누락된 재킷·음악·채보는 오류로
+  (`MusicCatalogBuildPreprocessor`), 재생성이 실패하면 빌드를 멈춘다. 곡 번들은 재생성 직후
+  Addressables가 같은 빌드 안에서 만들어 `StreamingAssets/aa`에 넣는다. ChartMaker
+  빌드는 재생성하지 않고 곡 번들도 넣지 않는다. 잘못된 곡 식별자나 누락된 재킷·음악·채보는 오류로
   알린다. 파일을 가져올 때의 자동 재생성이 실패하면 카탈로그와 `rmp/`가 이전
   내용으로 남으며, Console에 "Music catalog rebuild FAILED" 오류가 뜬다.
   그 상태로 에디터에서 Play를 누르면 `MusicCatalogPlayGuard`가 창을 띄워 Play를

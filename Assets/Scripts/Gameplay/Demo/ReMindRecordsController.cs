@@ -18,7 +18,8 @@ namespace REmind.Gameplay.Demo
     [DisallowMultipleComponent]
     public sealed class ReMindRecordsController : MonoBehaviour
     {
-        [SerializeField] private MusicCatalog catalog;
+        // Taken from SongContentLibrary in Start.
+        private MusicCatalog catalog;
         [SerializeField] private NavigationScope scope;
         // Overview, Songs, Collection, in that order.
         [SerializeField] private Button[] tabButtons = new Button[0];
@@ -53,6 +54,7 @@ namespace REmind.Gameplay.Demo
         private void Start()
         {
             AppRoot app = AppRoot.Current;
+            catalog = SongContentLibrary.Catalog;
             Present(app && catalog ? LoadSongs(app) : null, app);
         }
 

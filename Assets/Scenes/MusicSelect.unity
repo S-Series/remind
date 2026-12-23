@@ -1565,7 +1565,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7f0312bf9bf6e64a9fc6ce273ebec22, type: 3}
   m_Name: 
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Demo.MusicSelectController
-  catalog: {fileID: 11400000, guid: 2aa562f8971e4fb194194407a7b18c1e, type: 2}
   trackPrefab: {fileID: 5653975040341828669, guid: a2c6056b86523dd40a3f544f544d13b9, type: 3}
   trackContainer: {fileID: 1405454904}
   categoryButtons:

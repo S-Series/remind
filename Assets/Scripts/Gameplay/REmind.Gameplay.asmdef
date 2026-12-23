@@ -6,6 +6,8 @@
     "REmind.NoteRules",
     "REmind.Common",
     "REmind.Presentation",
+    "Unity.Addressables",
+    "Unity.ResourceManager",
     "Unity.InputSystem",
     "Unity.TextMeshPro",
     "Unity.RenderPipelines.Core.Runtime",

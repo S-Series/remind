@@ -3486,7 +3486,7 @@ MonoBehaviour:
   gameManager: {fileID: 1721417052}
   judgementSystem: {fileID: 1721417054}
   chartSession: {fileID: 2200000003}
-  musicCatalog: {fileID: 11400000, guid: 2aa562f8971e4fb194194407a7b18c1e, type: 2}
+  playsCatalogSong: 1
   defaultMusicId: i
   defaultDifficultyId: hard
   cameraTransform: {fileID: 248921289}

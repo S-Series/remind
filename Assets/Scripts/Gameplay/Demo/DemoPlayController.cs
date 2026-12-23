@@ -14,7 +14,10 @@ namespace REmind.Gameplay.Demo
         [SerializeField] private GameManager gameManager;
         [SerializeField] private NoteJudgementSystem judgementSystem;
         [SerializeField] private GameplayChartSessionController chartSession;
-        [SerializeField] private MusicCatalog musicCatalog;
+        [Tooltip("On: play the selected song from the song catalog. Off: play the chart set on the chart session (fixture scenes).")]
+        [SerializeField] private bool playsCatalogSong;
+        // Taken from SongContentLibrary in Start when playsCatalogSong is on.
+        private MusicCatalog musicCatalog;
         [SerializeField] private string defaultMusicId = "i";
         [SerializeField] private string defaultDifficultyId = "hard";
 
@@ -65,6 +68,7 @@ namespace REmind.Gameplay.Demo
                 speedMultiplier = AppRoot.Current.Settings.NoteSpeed;
             ApplySpeedMultiplier();
 
+            if (playsCatalogSong) musicCatalog = SongContentLibrary.Catalog;
             bool chartReady = false;
             if (chartSession)
             {

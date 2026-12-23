@@ -106,31 +106,8 @@ namespace REmind.Gameplay.Tests
                     out string error), error);
                 Assert.IsNull(selected, difficulty);
             }
-
-            const string scenePath = "Assets/Scenes/Bootstrap.unity";
-            Scene scene = SceneManager.GetSceneByPath(scenePath);
-            bool openedForTest = !scene.isLoaded;
-            if (openedForTest)
-                scene = EditorSceneManager.OpenScene(scenePath,
-                    OpenSceneMode.Additive);
-            try
-            {
-                AppRoot app = null;
-                foreach (GameObject root in scene.GetRootGameObjects())
-                    if (root.TryGetComponent(out AppRoot candidate))
-                    {
-                        app = candidate;
-                        break;
-                    }
-                Assert.IsNotNull(app);
-                Assert.AreSame(library, GetField(app,
-                    "musicUnlockLibrary"));
-            }
-            finally
-            {
-                if (openedForTest)
-                    EditorSceneManager.CloseScene(scene, true);
-            }
+            // The Bootstrap scene no longer holds the library: the catalog
+            // rebuild lists its entries in Addressables and AppRoot loads them.
         }
 
         [Test]

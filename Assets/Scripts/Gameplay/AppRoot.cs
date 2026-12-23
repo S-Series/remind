@@ -66,11 +66,12 @@ namespace REmind.Gameplay
         [SerializeField] private StoryCatalog storyCatalog;
         [SerializeField] private StoryOverlayController storyOverlay;
         // The shop lists songs from this catalog; nothing else here reads it.
-        [SerializeField] private MusicCatalog shopCatalog;
+        // Awake takes it and the unlock library from SongContentLibrary.
+        private MusicCatalog shopCatalog;
         [SerializeField] private ShopOverlayController shopOverlay;
         [SerializeField] private CharacterCatalog characterCatalog;
         [SerializeField] private ItemCatalog itemCatalog;
-        [SerializeField] private MusicUnlockLibrary musicUnlockLibrary;
+        private MusicUnlockLibrary musicUnlockLibrary;
         [SerializeField] private bool autoEnterHomeOnStart = true;
         private bool duplicate;
         private string playerDataError;
@@ -1111,6 +1112,8 @@ namespace REmind.Gameplay
 
             Current = this;
             DontDestroyOnLoad(gameObject);
+            shopCatalog = SongContentLibrary.Catalog;
+            musicUnlockLibrary = SongContentLibrary.Unlocks;
             try
             {
                 playerData = LocalPlayerDataStore.Load(

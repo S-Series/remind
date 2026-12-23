@@ -146,12 +146,8 @@ public static class ShopOverlayPrefabBuilder
         Transform existing = parent.Find(prefab.name);
         GameObject instance = existing ? existing.gameObject
             : (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-        var catalog = AssetDatabase.LoadAssetAtPath<MusicCatalog>(
-            "Assets/Data/Music/MusicCatalog.asset");
-        if (!catalog) throw new InvalidOperationException("MusicCatalog.asset is missing.");
         serialized.FindProperty("shopOverlay").objectReferenceValue =
             instance.GetComponent<ShopOverlayController>();
-        serialized.FindProperty("shopCatalog").objectReferenceValue = catalog;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene))

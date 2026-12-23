@@ -10116,7 +10116,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fefe700ef21770c4c835add2e9fa7c98, type: 3}
   m_Name: 
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Demo.ResultScenePresenter
-  catalog: {fileID: 11400000, guid: 2aa562f8971e4fb194194407a7b18c1e, type: 2}
   songTitle: {fileID: 1123155155}
   songArtist: {fileID: 1904082638}
   jacketIllustrator: {fileID: 1313461774}

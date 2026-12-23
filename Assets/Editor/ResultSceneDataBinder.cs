@@ -36,10 +36,6 @@ public static class ResultSceneDataBinder
             ResultScenePresenter presenter = layout.GetComponent<ResultScenePresenter>() ??
                 layout.gameObject.AddComponent<ResultScenePresenter>();
             var serialized = new SerializedObject(presenter);
-            var catalog = AssetDatabase.LoadAssetAtPath<MusicCatalog>(
-                "Assets/Data/Music/MusicCatalog.asset");
-            if (!catalog) throw new InvalidOperationException("MusicCatalog is missing.");
-            serialized.FindProperty("catalog").objectReferenceValue = catalog;
 
             Set<TMP_Text>(serialized, layout, "songTitle", "02_SongInformation/Music Title");
             Set<TMP_Text>(serialized, layout, "songArtist", "02_SongInformation/Music Artist");

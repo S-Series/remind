@@ -2353,7 +2353,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 90b35e9d47fc715479aa5d65707bcf83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Demo.ReMindRecordsController
-  catalog: {fileID: 0}
   scope: {fileID: 2274987796260055302}
   tabButtons:
   - {fileID: 6605494850201366663}

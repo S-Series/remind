@@ -15,6 +15,15 @@ namespace REmind.Gameplay
         public IReadOnlyList<SongUnlockChallengeDefinition> Entries =>
             Array.AsReadOnly(entries ?? Array.Empty<SongUnlockChallengeDefinition>());
 
+        /// <summary>A library of the given definitions, as SongContentLibrary loads them.</summary>
+        public static MusicUnlockLibrary Create(
+            IEnumerable<SongUnlockChallengeDefinition> definitions)
+        {
+            MusicUnlockLibrary library = CreateInstance<MusicUnlockLibrary>();
+            library.entries = new List<SongUnlockChallengeDefinition>(definitions).ToArray();
+            return library;
+        }
+
         public void ValidateForUse()
         {
             if (entries == null)

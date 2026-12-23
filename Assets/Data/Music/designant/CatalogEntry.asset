@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3db95865d5297747801fa776276ab63, type: 3}
+  m_Name: CatalogEntry
+  m_EditorClassIdentifier: REmind.Gameplay::REmind.Gameplay.Demo.MusicCatalogSong
+  entry:
+    musicId: designant
+    songData: {fileID: 11400000, guid: ffbf4a280f9b87b40b1edfcbffb7309c, type: 2}
+    jacket: {fileID: 21300000, guid: fd82148dbfdc3d748808e2d939ed91cb, type: 3}
+    audioClip: {fileID: 8300000, guid: 1ba2c0e17d00c664083f42e44cf9d6aa, type: 3}
+    difficulties:
+    - difficultyId: easy
+      level: 8
+      levelText: 8.0
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: fd82148dbfdc3d748808e2d939ed91cb, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 44a805156884d85459c67527b617d100, type: 3}
+      bpmMin: 225
+      bpmMax: 225
+    - difficultyId: normal
+      level: 11
+      levelText: 11.0
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: fd82148dbfdc3d748808e2d939ed91cb, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 1504faaec6a1f1042a84d86c23c71e42, type: 3}
+      bpmMin: 225
+      bpmMax: 225
+    - difficultyId: hard
+      level: 13
+      levelText: 13.0
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: fd82148dbfdc3d748808e2d939ed91cb, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 60fbe34fbf7092543a71a911fa83313e, type: 3}
+      bpmMin: 225
+      bpmMax: 225
+    - difficultyId: chaos
+      level: 16
+      levelText: 16.0
+      author: Unknown
+      extraName: 
+      jacket: {fileID: 21300000, guid: fd82148dbfdc3d748808e2d939ed91cb, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 0bd7ed546fb6be746bc196e661f05cc5, type: 3}
+      bpmMin: 225
+      bpmMax: 225
+    - difficultyId: extra
+      level: 20
+      levelText: 20.0
+      author: Unknown
+      extraName: DREAM
+      jacket: {fileID: 21300000, guid: fd82148dbfdc3d748808e2d939ed91cb, type: 3}
+      runtimePackage: {fileID: 4900000, guid: 1a2c8eac713dd4445859af5d6b8e7193, type: 3}
+      bpmMin: 225
+      bpmMax: 225
